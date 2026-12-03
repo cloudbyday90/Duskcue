@@ -12,7 +12,7 @@ Follow the Research → Document → Implement methodology in [CONTEXT.md](CONTE
 
 ## December 2 Android ambient Start recovery
 
-The [design and outcome](docs/design/ANDROID_AMBIENT_START_RECOVERY.md) record the Astra review, explicit status recovery gates and an eighth ambient journey that drops the accepted Start response after Duskcue returns a complete 202. Source and local host/Flutter checks are in place. The Windows commit guard held the formatter, analyzer and APK before execution. Next, qualify the APKs and combined twenty-journey Android run under the existing guard, then test recovery from a lost accepted seek response.
+The [design and outcome](docs/design/ANDROID_AMBIENT_START_RECOVERY.md) record the Astra review, explicit status recovery gates and an eighth ambient journey that drops the accepted Start response after Duskcue returns a complete 202. After the memory block cleared, analysis, 21 focused tests, both APKs and all twenty real Android journeys plus the worker guard passed. PostgreSQL confirmed one additional viewer, settled cleanup and unchanged ambient history. Next, test recovery from a lost accepted seek response.
 
 ## October 31 repository cleanup (COMPLETE)
 

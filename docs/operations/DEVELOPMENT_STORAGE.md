@@ -4,7 +4,9 @@
 
 Verified completed ownership for the November passing focused and combined Android runs before removing five regenerable media paths under their exact VOD qualification roots. The files totaled **4,591,790 logical bytes**. Observed host free space increased by **4,628,480 bytes** during removal. The run receipts, source hashes, reusable toolchain, authored inputs and APKs remain available. The AVD inventory found no remaining per-run disks, and the Duskcue Docker inventory found no images outside the existing retention policy.
 
-Windows still had **7.22 GiB** of commit headroom after cleanup. The test guard requires **12 GiB** of headroom and usage below **85%**. Disk recovery and Windows commit are independent measurements. The [December Android qualification](../design/ANDROID_AMBIENT_START_RECOVERY.md#december-2-outcome) remains pending.
+Windows still had **7.22 GiB** of commit headroom after that disk cleanup. The test guard requires **12 GiB** of headroom and usage below **85%**. Disk recovery and Windows commit are independent measurements.
+
+After the stalled game process disappeared, the [resumed Android run](../design/ANDROID_AMBIENT_START_RECOVERY.md#resumed-verification) passed. The runner closed the app, driver and emulator owners and removed the PostgreSQL fixture. The installed manager retired the four exact AVDs after process and listener checks, removing **14.14 GiB logical** and increasing measured disk free space by **13.90 GiB** during removal. Private receipts and current compiler, APK and source inputs are retained.
 
 ## Android ambient runtime maintenance
 

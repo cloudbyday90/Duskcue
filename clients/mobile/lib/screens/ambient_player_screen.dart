@@ -111,15 +111,19 @@ class _AmbientPlayerScreenState extends ConsumerState<AmbientPlayerScreen> {
       if (!mounted || epoch != _service.epoch) return;
       setState(() => _problem = null);
       await _refreshStatus();
-    } catch (_) {
+    } catch (error) {
       if (mounted && epoch == _service.epoch) {
         setState(() {
           _problem =
               'That action is not yet confirmed. Check status or stop the channel.';
           _failedRead = true;
         });
+        if (error is TimeoutException) {
+          await _refreshStatus();
+        } else {
+          _statusTimer?.cancel();
+        }
       }
-      _statusTimer?.cancel();
     }
   }
 
@@ -219,7 +223,8 @@ class _AmbientPlayerScreenState extends ConsumerState<AmbientPlayerScreen> {
                               label: const Text('Play'),
                             ),
                             OutlinedButton.icon(
-                              onPressed: _stopping || _status.state == 'uncertain'
+                              onPressed:
+                                  _stopping || _status.state == 'uncertain'
                                   ? null
                                   : () => _control(_service.pause),
                               icon: const Icon(Icons.pause),

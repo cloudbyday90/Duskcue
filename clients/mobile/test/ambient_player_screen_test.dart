@@ -17,8 +17,8 @@ class FakeAmbient extends AmbientPlaybackService {
   FakeAmbient() : super(apiClient: DuskcueApiClient(), nativeAndroid: false);
   bool refuseStop = true, refuseRead = false;
   bool uncertain = false, requiresPlay = false;
-  int reads = 0, stops = 0;
-  Completer<void>? stopGate;
+  int reads = 0, stops = 0, checks = 0;
+  Completer<void>? stopGate, checkGate;
   @override
   Future<NativeAmbientPlaybackStatus> status() async {
     reads++;
@@ -42,9 +42,13 @@ class FakeAmbient extends AmbientPlaybackService {
   }
 
   @override
-  Future<void> check() async {
-    if (uncertain) requiresPlay = true;
-    uncertain = false;
+  Future<void> check() {
+    checks++;
+    final actual = (checkGate?.future ?? Future<void>.value()).then((_) {
+      if (uncertain) requiresPlay = true;
+      uncertain = false;
+    });
+    return actual.timeout(const Duration(seconds: 5));
   }
 }
 
@@ -222,6 +226,30 @@ void main() {
     expect(focus.hasFocus, isTrue);
     expect(find.text('Ready. Select Play to continue.'), findsOneWidget);
     expect(tester.widget<OutlinedButton>(play).onPressed, isNotNull);
+    await tester.pumpWidget(const SizedBox());
+    router.dispose();
+    service.dispose();
+  });
+
+  testWidgets('timed-out Check observes late native readiness without replay', (
+    tester,
+  ) async {
+    final service = FakeAmbient()
+      ..uncertain = true
+      ..checkGate = Completer<void>();
+    final router = await show(tester, service);
+    final check = find.text('Check status');
+    await tester.ensureVisible(check);
+    await tester.tap(check);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 5));
+    expect(service.checks, 1);
+    expect(find.text('Ready. Select Play to continue.'), findsNothing);
+    service.checkGate!.complete();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.text('Ready. Select Play to continue.'), findsOneWidget);
+    expect(service.checks, 1);
     await tester.pumpWidget(const SizedBox());
     router.dispose();
     service.dispose();
