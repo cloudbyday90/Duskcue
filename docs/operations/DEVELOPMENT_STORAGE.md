@@ -1,5 +1,11 @@
 # Development storage maintenance
 
+## December 2 qualification cleanup
+
+Verified completed ownership for the November passing focused and combined Android runs before removing five regenerable media paths under their exact VOD qualification roots. The files totaled **4,591,790 logical bytes**. Observed host free space increased by **4,628,480 bytes** during removal. The run receipts, source hashes, reusable toolchain, authored inputs and APKs remain available. The AVD inventory found no remaining per-run disks, and the Duskcue Docker inventory found no images outside the existing retention policy.
+
+Windows still had **7.22 GiB** of commit headroom after cleanup. The test guard requires **12 GiB** of headroom and usage below **85%**. Disk recovery and Windows commit are independent measurements. The [December Android qualification](../design/ANDROID_AMBIENT_START_RECOVERY.md#december-2-outcome) remains pending.
+
 ## Android ambient runtime maintenance
 
 Apply the [repository cleanup skill](../../.agents/skills/duskcue-repository-cleanup/SKILL.md) throughout the resumed ambient compiler/native series. Retire each exact per-run AVD only after its owner reports closed/cleanup, emulator and private ADB PIDs are absent, and its recorded console/ADB listeners are gone. Resolve the registered disk beneath the exact run root, refuse reparse targets/children, bind the installed manager to that run's AVD namespace, then verify manager deletion. Retain owner/results, bounded app/backend/gateway diagnostics and current reusable SDK/compiler/APKs/authored media. Do not touch application volumes, private Dispatcharr feeds, unrelated services or the older policy-blocked TEMP fixture.
