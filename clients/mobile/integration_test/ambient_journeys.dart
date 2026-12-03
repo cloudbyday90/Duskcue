@@ -12,6 +12,7 @@ import 'package:duskcue_mobile/services/service_providers.dart';
 import 'package:duskcue_mobile/stores/session_store.dart';
 import 'ambient_support.dart';
 import 'ambient_start_loss.dart';
+import 'ambient_seek_loss.dart';
 import 'ambient_concurrency.dart';
 import 'scope_support.dart';
 
@@ -237,6 +238,8 @@ Future<void> runAmbientJourney(
         evidence['independent_interactive'] = true;
       case 'ambient-start-loss':
         evidence.addAll(await ambientStartLoss(tester, channel, f));
+      case 'ambient-seek-loss':
+        evidence.addAll(await ambientSeekLoss(tester, channel, f));
       default:
         fail('Unknown ambient journey');
     }
@@ -244,6 +247,9 @@ Future<void> runAmbientJourney(
       await f.stop();
       if (scenario == 'ambient-start-loss') {
         expect(await ambientJournalStart(channel), isNull);
+      }
+      if (scenario == 'ambient-seek-loss') {
+        expect(await ambientJournalSeek(channel), isNull);
       }
       evidence['confirmed_cleanup'] = true;
     }

@@ -10,7 +10,7 @@ const protocol = 'duskcue-vod-command/2';
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 export function createAmbientStartLoss(trace, channels) {
-    let offset, start, failure = false, phase = 0;
+    let offset, start, failure = false, phase = 0, finished = false;
     const entries = () => trace.slice(offset);
     const starts = () => entries().filter((entry) => entry.method === 'POST' && entry.path === root);
     const status = () => entries().filter((entry) => entry.method === 'GET' && entry.path === `${root}/${start}`);
@@ -23,7 +23,7 @@ export function createAmbientStartLoss(trace, channels) {
         throw new Error('Ambient Start loss evidence differs.');
     }
     return {
-        get armed() { return offset !== undefined; },
+        get armed() { return offset !== undefined && !finished; },
         arm() {
             require(offset === undefined);
             offset = trace.length;
@@ -72,6 +72,7 @@ export function createAmbientStartLoss(trace, channels) {
             require(delivered.length > 0 && delivered.every((entry) => entry.path.startsWith(outputPath)) &&
                 delivered.some((entry) => entry.contextBound && entry.complete && entry.path.endsWith('.m4s') &&
                     [200, 206].includes(entry.status)));
+            finished = true;
             return start;
         },
     };

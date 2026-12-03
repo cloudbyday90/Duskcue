@@ -47,4 +47,4 @@ The PostgreSQL checks attribute ten released viewers to the original ambient com
 
 The guarded workload ran for 22 minutes and 4 seconds including Rust compilation and final cleanup. Peak sampled owned private memory was **7.36 GiB**, system commit peaked at **88.40%**, and the guard recorded no memory stop. UTC receipt `2026-12-03T00-39-19-778Z-2882264c-f1da-4032-80a2-d5fcbd21f1cb.jsonl` records the run. Verified PostgreSQL removal and four test AVD retirements are recorded in [development storage maintenance](../operations/DEVELOPMENT_STORAGE.md#december-2-qualification-cleanup).
 
-The next ambient case is a lost accepted seek response. Astra recommends proving one configuration POST, the same operation and viewer IDs after Check status, and preserved paused intent. Production attachment and shared caps remain disabled.
+The [seek response recovery increment](ANDROID_AMBIENT_SEEK_RECOVERY.md) follows this work. Astra recommends proving one configuration POST, the same operation and viewer IDs after Check status, and preserved paused intent. Production attachment and shared caps remain disabled.

@@ -159,6 +159,8 @@ internal class AmbientOwner(context: Context) {
         synchronized(lock) {
             demand(action in setOf("play", "check", "seek") && current(rt, action == "check" && rt.cleanupOnly) && !quarantined && !rt.busy && clock.now() >= rt.retryAt, "control_unavailable")
             if (action == "play") demand(rt.phase == "ready" && rt.ready != null, "check_status_required")
+            if (action == "seek") demand(rt.phase == "ready" && rt.output != null &&
+                rt.output?.ready?.output == rt.ready?.output && !rt.requiresPlay, "seek_unavailable")
             rt.busy = true
         }
         val work = try { commands.run(timeoutMs = 60000, cancel = http::cancelCommands, publish = { outcome ->

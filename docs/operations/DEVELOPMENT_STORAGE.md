@@ -1,5 +1,9 @@
 # Development storage maintenance
 
+## December 2 seek qualification cleanup
+
+The [ambient seek qualification](../design/ANDROID_AMBIENT_SEEK_RECOVERY.md#combined-runtime-outcome) and its three earlier attempts created nine isolated AVDs. Each root confirmed cleanup and removal of its PostgreSQL fixture. For each AVD, the installed manager verified its registration and exact path after the owner closed and its process IDs and listeners disappeared. The manager then retired the nine verified AVDs. Their files totaled **31.65 GiB logical**. The sum of the measured increases in host free space during the four cleanup operations was **31.11 GiB**. This includes **13.86 GiB** of observed free space from the four AVDs of the final passing run. Current SDK, compiler, APK and media inputs and compact diagnostics remain available for the next qualification.
+
 ## December 2 qualification cleanup
 
 Verified completed ownership for the November passing focused and combined Android runs before removing five regenerable media paths under their exact VOD qualification roots. The files totaled **4,591,790 logical bytes**. Observed host free space increased by **4,628,480 bytes** during removal. The run receipts, source hashes, reusable toolchain, authored inputs and APKs remain available. The AVD inventory found no remaining per-run disks, and the Duskcue Docker inventory found no images outside the existing retention policy.

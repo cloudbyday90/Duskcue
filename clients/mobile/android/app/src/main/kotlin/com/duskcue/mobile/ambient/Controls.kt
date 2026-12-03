@@ -24,6 +24,7 @@ internal fun AmbientOwner.seek(rt: AmbientRuntime, position: Long) {
     demand(Regex("\"vod-config-[a-f0-9]{64}\"").matches(etag))
     rt.output?.let { retireOutput(rt, it).get(5, TimeUnit.SECONDS) }
     demand(current(rt) && rt.output == null && !quarantined, "ambient_cleanup_pending")
+    rt.sample = null
     val next = old.copy(operation = clock.id(), phase = "uncertain")
     save(rt, next)
     val reply = rt.protocol.call("POST", commandPath(old.start, "/configuration"), JSONObject()

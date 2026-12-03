@@ -86,6 +86,20 @@ class AmbientHarness {
       child: const MaterialApp(home: AmbientPlayerScreen()),
     ),
   );
+
+  Future<void> witness(String path, String phase) async {
+    final reply = await dio.post<Object?>(
+      path,
+      data: {'phase': phase},
+      options: Options(
+        followRedirects: false,
+        sendTimeout: const Duration(seconds: 5),
+        receiveTimeout: const Duration(seconds: 5),
+      ),
+    );
+    expect(reply.statusCode, 200);
+  }
+
   Future<void> until(
     bool Function(NativeAmbientPlaybackStatus) predicate, {
     int seconds = 30,

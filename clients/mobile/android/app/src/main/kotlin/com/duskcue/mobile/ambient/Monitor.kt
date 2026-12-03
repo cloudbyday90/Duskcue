@@ -36,9 +36,18 @@ internal fun AmbientOwner.monitor(rt: AmbientRuntime, once: Boolean) {
             val state = value.text("status", 32)
             demand(state in setOf("unknown", "accepted", "preparing", "completed", "failed", "retiring", "cancelled", "uncertain"))
             val complete = value.flag("cleanup_complete")
-            if (state == "completed" || state in setOf("failed", "cancelled") && complete) {
-                save(rt, record.copy(operation = null))
-                adopt(rt, rt.protocol.receipt(statusRead(rt), record.start))
+            if (state == "completed") {
+                val replacement = value.uuid("output_revision", true)
+                demand(replacement != record.output, "invalid_seek_output")
+                val receipt = rt.protocol.receipt(statusRead(rt), record.start)
+                demand(receipt.ready?.output == replacement, "seek_output_unconfirmed")
+                adopt(rt, receipt)
+                return
+            }
+            if (state in setOf("failed", "cancelled") && complete) {
+                val receipt = rt.protocol.receipt(statusRead(rt), record.start)
+                if (receipt.ready == null) save(rt, record.copy(operation = null))
+                adopt(rt, receipt)
                 return
             }
             rt.phase = if (state in setOf("unknown", "uncertain", "failed", "cancelled")) "uncertain" else "changing"

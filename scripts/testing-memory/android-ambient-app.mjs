@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { createFaultGateway } from './android-fault-gateway.mjs';
 import { runAndroidApplication } from './android-app.mjs';
 import { ambientStartLossStage } from './android-ambient-start-loss.mjs';
+import { ambientSeekLossStage } from './android-ambient-seek-loss.mjs';
 
 export async function runAndroidAmbientApplication(workspace, owner, fixture) {
     const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -22,16 +23,24 @@ export async function runAndroidAmbientApplication(workspace, owner, fixture) {
             key: await readFile(join(workspace, 'clients/mobile/test/fixtures/relay-localhost-key.pem')),
             minVersion: 'TLSv1.2',
         } });
-        let httpOffset;
+        let httpOffset, startWitness, seekWitness;
         const result = await runAndroidApplication(workspace, owner, { ...fixture, origin: secure.origin, http_origin: http.origin }, {
             beforeStage(scenario) {
-                if (scenario !== ambientStartLossStage) return;
+                if (scenario !== ambientStartLossStage && scenario !== ambientSeekLossStage) return;
                 httpOffset = http.trace.length;
-                secure.ambientLoss.arm();
+                if (scenario === ambientStartLossStage) secure.ambientLoss.arm();
+                else secure.ambientSeek.arm();
+            },
+            afterStage(stage) {
+                if (stage.scenario === ambientStartLossStage) {
+                    const start = secure.ambientLoss.verify(stage, http.trace.slice(httpOffset));
+                    startWitness = { start, output: stage.output };
+                } else if (stage.scenario === ambientSeekLossStage) {
+                    seekWitness = secure.ambientSeek.verify(stage, http.trace.slice(httpOffset));
+                }
             },
         });
-        const loss = result.stages.find((stage) => stage.scenario === ambientStartLossStage);
-        const start = secure.ambientLoss.verify(loss, http.trace.slice(httpOffset));
+        if (!startWitness || !seekWitness) throw new Error('Ambient loss witnesses are incomplete.');
         const traces = [http.trace, secure.trace];
         const starts = traces.flat().filter((entry) => entry.method === 'POST' && entry.path === '/api/v1/playback-commands');
         if (!http.trace.some((entry) => entry.path === '/api/v1/playback-commands' && entry.status === 202)
@@ -41,7 +50,8 @@ export async function runAndroidAmbientApplication(workspace, owner, fixture) {
         await writeFile(join(owner.directory, 'ambient-http.json'), JSON.stringify({
             starts: starts.length, http: http.trace, https: secure.trace,
         }));
-        await writeFile(join(owner.directory, 'ambient-start-loss.json'), JSON.stringify({ start, output: loss.output }), { flag: 'wx' });
+        await writeFile(join(owner.directory, 'ambient-start-loss.json'), JSON.stringify(startWitness), { flag: 'wx' });
+        await writeFile(join(owner.directory, 'ambient-seek-loss.json'), JSON.stringify(seekWitness), { flag: 'wx' });
         return result;
     } finally { await Promise.allSettled([http.close(), secure?.close()]).then(async (results) => {
         const failures = results.filter((result) => result.status === 'rejected');

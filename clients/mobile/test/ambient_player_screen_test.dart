@@ -9,6 +9,7 @@ import 'package:duskcue_mobile/services/ambient_playback_service.dart';
 import 'package:duskcue_mobile/services/api_client.dart';
 import 'package:duskcue_mobile/services/service_providers.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -17,7 +18,7 @@ class FakeAmbient extends AmbientPlaybackService {
   FakeAmbient() : super(apiClient: DuskcueApiClient(), nativeAndroid: false);
   bool refuseStop = true, refuseRead = false;
   bool uncertain = false, requiresPlay = false;
-  int reads = 0, stops = 0, checks = 0;
+  int reads = 0, stops = 0, checks = 0, seeks = 0;
   Completer<void>? stopGate, checkGate;
   @override
   Future<NativeAmbientPlaybackStatus> status() async {
@@ -49,6 +50,14 @@ class FakeAmbient extends AmbientPlaybackService {
       uncertain = false;
     });
     return actual.timeout(const Duration(seconds: 5));
+  }
+
+  @override
+  Future<void> seek(int positionMs) async {
+    seeks++;
+    uncertain = true;
+    requiresPlay = true;
+    throw PlatformException(code: 'ambient_control_unavailable');
   }
 }
 
@@ -250,6 +259,35 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
     expect(find.text('Ready. Select Play to continue.'), findsOneWidget);
     expect(service.checks, 1);
+    await tester.pumpWidget(const SizedBox());
+    router.dispose();
+    service.dispose();
+  });
+
+  testWidgets('failed seek refreshes the owner and disables stale controls', (
+    tester,
+  ) async {
+    final service = FakeAmbient();
+    final router = await show(tester, service);
+    final slider = tester.widget<Slider>(find.byType(Slider));
+    slider.onChangeStart!(5000);
+    slider.onChangeEnd!(5000);
+    await tester.pumpAndSettle();
+    expect(service.seeks, 1);
+    expect(find.byType(Slider), findsNothing);
+    for (final label in ['Play', 'Pause']) {
+      final button = find.ancestor(
+        of: find.text(label),
+        matching: find.byWidgetPredicate((widget) => widget is OutlinedButton),
+      );
+      expect(tester.widget<OutlinedButton>(button).onPressed, isNull);
+    }
+    final check = find.text('Check status');
+    await tester.ensureVisible(check);
+    await tester.tap(check);
+    await tester.pumpAndSettle();
+    expect(find.text('Ready. Select Play to continue.'), findsOneWidget);
+    expect(service.seeks, 1);
     await tester.pumpWidget(const SizedBox());
     router.dispose();
     service.dispose();

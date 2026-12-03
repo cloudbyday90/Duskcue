@@ -56,11 +56,12 @@ class QualificationActivity : MainActivity() {
                     "storageCorrupt" -> result.success(storage.corrupt())
                     "storageRestore" -> { storage.restore(); result.success(null) }
                     "ambientFixtureCa" -> result.success(resources.openRawResource(R.raw.ambient_fixture_ca).use { it.readNBytes(4096) })
-                    "ambientJournalStart" -> {
+                    "ambientJournalStart", "ambientJournalSeek" -> {
                         AmbientApplication.owner(applicationContext).journal.read().result.whenComplete { record, error ->
                             Handler(Looper.getMainLooper()).post {
-                                if (error == null) result.success(record?.start)
-                                else result.error("JOURNAL_READ", "Ambient journal read was not confirmed", null)
+                                if (error != null) result.error("JOURNAL_READ", "Ambient journal read was not confirmed", null)
+                                else if (call.method == "ambientJournalStart") result.success(record?.start)
+                                else result.success(record?.let { mapOf("start" to it.start, "operation" to it.operation, "output" to it.output) })
                             }
                         }
                     }

@@ -13,6 +13,7 @@ import { faultRoute, fixedOrigin } from './android-fault-policy.mjs';
 import { createRelayWitness } from './android-relay-witness.mjs';
 import { ambientFlags, ambientStages } from './android-ambient-policy.mjs';
 import { ambientStartLossStage, ambientStartWitnessPath } from './android-ambient-start-loss.mjs';
+import { ambientSeekLossStage, ambientSeekWitnessPath } from './android-ambient-seek-loss.mjs';
 
 const id = '019a35de-1234-7000-8000-123456789abc';
 const root = `/api/v1/playback-commands/${id}`;
@@ -64,8 +65,8 @@ test('ambient gateway confines channels and uses verified TLS without changing n
         await assert.rejects(secure(`/api/v1/ambient-channels/${id}/next`, { trusted: false }));
         await assert.rejects(secure(`/api/v1/ambient-channels/${id}/next`, { hostname: 'canary.invalid' }));
         assert.deepEqual(seen, [`/api/v1/ambient-channels/${id}/next`]);
-        assert.equal(ambientStages.length, 8);
-        assert.equal(ambientStages.at(-1), ambientStartLossStage);
+        assert.equal(ambientStages.length, 9);
+        assert.deepEqual(ambientStages.slice(-2), [ambientStartLossStage, ambientSeekLossStage]);
         assert.ok(!ambientFlags('ambient-cold-retain').includes('confirmed_cleanup'));
         assert.ok(ambientFlags('ambient-cold-restore').includes('confirmed_cleanup'));
         assert.throws(() => ambientFlags('unknown'));
@@ -125,6 +126,74 @@ test('ambient Start loss requires a matching full 202 and ordered explicit actio
             assert.equal(localProbesForwarded, 0);
             if (defect) assert.throws(() => gateway.ambientLoss.verify({ start: id, output: id }, [observedSettlement]));
         } finally { await gateway.close(); await upstream.close(); }
+    }
+});
+
+test('ambient seek witness binds one conditional write and two ordered reconciliation attempts', async () => {
+    const protocol = 'duskcue-vod-command/2';
+    const previous = id.replace(/.$/, '1'), operation = id.replace(/.$/, '2'), output = id.replace(/.$/, '3');
+    const command = '/api/v1/playback-commands';
+    const opPath = `${root}/operations/${operation}`, configPath = `${root}/configuration`;
+    const etag = `"vod-config-${'a'.repeat(64)}"`;
+    const mediaPath = `${root}/outputs/${output}/hls/v/seg_1.m4s`;
+    const accepted = { protocol, request_id: id, operation_id: operation, status_url: opPath, output_revision: output };
+    const payload = { protocol, operation_id: operation, expected_output: previous,
+        action: { kind: 'seek', position_ms: 5000 } };
+    for (const defect of [null, 'wrong-condition', 'replay', 'stale-parent', 'early-media']) {
+        let requests = 0, viewerReads = 0;
+        const source = await backend((req, res) => {
+            if (req.url === command) res.writeHead(202);
+            if (req.url === configPath && req.method === 'GET') {
+                res.writeHead(200, { etag });
+                return res.end(JSON.stringify({ protocol, request_id: id, output_revision: previous, pending_operation: null }));
+            }
+            if (req.url === configPath) {
+                requests++;
+                res.writeHead(202, { location: opPath });
+                return res.end(JSON.stringify(accepted));
+            }
+            if (req.url === opPath) return res.end(JSON.stringify({ ...accepted, status: 'completed' }));
+            if (req.url === root) {
+                viewerReads++;
+                return res.end(JSON.stringify({ request_id: id, status: 'ready',
+                    ready: { output_revision: defect === 'stale-parent' && viewerReads === 2 ? previous : output } }));
+            }
+            res.end('{}');
+        });
+        const gateway = await createFaultGateway({ ...source, token: 'fixture-only' }, { ambientChannels: [id] });
+        const post = (path, body, headers) => call(gateway.origin, 'POST', path, 'fixture-only', headers, body);
+        const read = (path) => call(gateway.origin, 'GET', path);
+        const phase = (phase) => post(ambientSeekWitnessPath, { phase });
+        const verify = () => gateway.ambientSeek.verify({ start: id, operation, previous, output },
+            [{ method: 'GET', path: `${root}/settlement`, complete: true, status: 200 }]);
+        try {
+            gateway.ambientSeek.arm();
+            assert.equal((await post(command, {})).status, 202);
+            await read(configPath);
+            const change = () => post(configPath, payload, { 'if-match': defect === 'wrong-condition' ? '"wrong"' : etag });
+            await assert.rejects(change());
+            if (defect === 'replay') await assert.rejects(change());
+            if (['wrong-condition', 'replay'].includes(defect)) {
+                await assert.rejects(phase('check'));
+            } else {
+                assert.equal((await phase('check')).status, 200);
+                await read(opPath);
+                assert.equal((await read(root)).status, 503);
+                assert.equal((await phase('check-again')).status, 200);
+                await read(opPath);
+                if (defect === 'stale-parent') await assert.rejects(read(root));
+                else assert.equal((await read(root)).status, 200);
+                if (defect === 'early-media') await read(mediaPath);
+                if (defect) await assert.rejects(phase('play'));
+                else {
+                    assert.equal((await phase('play')).status, 200);
+                    await read(mediaPath);
+                    assert.deepEqual(verify(), { start: id, operation, previous, output });
+                }
+            }
+            if (defect) assert.throws(verify);
+            assert.equal(requests, 1);
+        } finally { await gateway.close(); await source.close(); }
     }
 });
 

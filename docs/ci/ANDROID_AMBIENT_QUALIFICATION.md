@@ -35,6 +35,8 @@ The original seven-stage companion and combined regression now qualify this boun
 
 The December continuation qualifies the separately attributed eighth companion stage for recovery after a lost Start response. The full combined run passed twenty Android journeys and the worker guard. Refer to the [Start recovery design and outcome](../design/ANDROID_AMBIENT_START_RECOVERY.md#resumed-verification) for current source, receipts and exact PostgreSQL counts. The results above belong to the original seven-stage source.
 
+The [December seek continuation](../design/ANDROID_AMBIENT_SEEK_RECOVERY.md#combined-runtime-outcome) adds a ninth ambient journey and passes all 21 journeys with the worker guard in a single combined run. It verifies a conditional seek with a lost acknowledgement, a failed viewer read, explicit reconciliation and Play, and cleanup of both output revisions. Its source, APK, gateway and PostgreSQL receipts are attributed separately from the earlier runs.
+
 ## Resumed compiler and native qualification
 
 This is the chronological attempt record. Intermediate statements about pending compilation or execution describe that attempt; the current outcome and combined regression above own final attribution. Later success does not relabel a failed run or make an older APK current.

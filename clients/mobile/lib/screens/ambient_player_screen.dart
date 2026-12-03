@@ -104,7 +104,10 @@ class _AmbientPlayerScreenState extends ConsumerState<AmbientPlayerScreen> {
     }
   }
 
-  Future<void> _control(Future<void> Function() action) async {
+  Future<void> _control(
+    Future<void> Function() action, {
+    bool refreshOnFailure = false,
+  }) async {
     final epoch = _service.epoch;
     try {
       await action();
@@ -118,7 +121,7 @@ class _AmbientPlayerScreenState extends ConsumerState<AmbientPlayerScreen> {
               'That action is not yet confirmed. Check status or stop the channel.';
           _failedRead = true;
         });
-        if (error is TimeoutException) {
+        if (error is TimeoutException || refreshOnFailure) {
           await _refreshStatus();
         } else {
           _statusTimer?.cancel();
@@ -213,6 +216,7 @@ class _AmbientPlayerScreenState extends ConsumerState<AmbientPlayerScreen> {
                             OutlinedButton.icon(
                               onPressed:
                                   _stopping ||
+                                      _failedRead ||
                                       !_status.isActive ||
                                       _status.state != 'ready' ||
                                       _status.busy ||
@@ -224,7 +228,9 @@ class _AmbientPlayerScreenState extends ConsumerState<AmbientPlayerScreen> {
                             ),
                             OutlinedButton.icon(
                               onPressed:
-                                  _stopping || _status.state == 'uncertain'
+                                  _stopping ||
+                                      _failedRead ||
+                                      _status.state == 'uncertain'
                                   ? null
                                   : () => _control(_service.pause),
                               icon: const Icon(Icons.pause),
@@ -263,6 +269,7 @@ class _AmbientPlayerScreenState extends ConsumerState<AmbientPlayerScreen> {
                                       if (epoch != _service.epoch) return;
                                       _control(
                                         () => _service.seek(value.round()),
+                                        refreshOnFailure: true,
                                       );
                                     },
                             ),
@@ -274,7 +281,10 @@ class _AmbientPlayerScreenState extends ConsumerState<AmbientPlayerScreen> {
                             ? null
                             : () => _status.protocol == 'legacy' || _status.busy
                                   ? _refreshStatus()
-                                  : _control(_service.check),
+                                  : _control(
+                                      _service.check,
+                                      refreshOnFailure: true,
+                                    ),
                         icon: const Icon(Icons.refresh),
                         label: const Text('Check status'),
                       ),

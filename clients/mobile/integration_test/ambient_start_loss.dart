@@ -2,7 +2,6 @@
 // Copyright (C) 2026-2026 Duskcue Contributors
 // Licensed under AGPL-3.0. See LICENSE for details.
 
-import 'package:dio/dio.dart';
 import 'package:duskcue_mobile/playback/commands/wire.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -18,18 +17,8 @@ Future<Map<String, Object?>> ambientStartLoss(
   MethodChannel channel,
   AmbientHarness f,
 ) async {
-  Future<void> reached(String phase) async {
-    final reply = await f.dio.post<Object?>(
-      '/qualification/ambient-start-loss',
-      data: {'phase': phase},
-      options: Options(
-        followRedirects: false,
-        sendTimeout: const Duration(seconds: 5),
-        receiveTimeout: const Duration(seconds: 5),
-      ),
-    );
-    expect(reply.statusCode, 200);
-  }
+  Future<void> reached(String phase) =>
+      f.witness('/qualification/ambient-start-loss', phase);
 
   await f.start();
   await f.screen();

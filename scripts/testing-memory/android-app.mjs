@@ -16,7 +16,7 @@ import { ambientStages } from './android-ambient-policy.mjs';
 
 const packageName = 'com.duskcue.mobile.qualification';
 
-export async function runAndroidApplication(workspace, owner, fixture, { beforeStage } = {}) {
+export async function runAndroidApplication(workspace, owner, fixture, { beforeStage, afterStage } = {}) {
     const inputs = await flutterInputs(workspace);
     const receipt = JSON.parse(await readFile(join(workspace, '.cache/android-playback/apk-receipt.json'), 'utf8'));
     const artifact = join(workspace, receipt.artifact);
@@ -58,6 +58,7 @@ export async function runAndroidApplication(workspace, owner, fixture, { beforeS
                 sdk, dart, driverInputs, directory,
             });
             stages.push(result);
+            afterStage?.(result);
             if (scenario === 'cold-retain' || scenario === 'ambient-cold-retain') await delay(65000);
             if (scenario.endsWith('-retain')) expectedStart = result.start;
             if (scenario.endsWith('-restore')) {

@@ -9,6 +9,7 @@ import { pipeline } from 'node:stream/promises';
 import { once } from 'node:events';
 import { boundedBody, faultRoute, fixedOrigin, requestHeaders, responseHeaders } from './android-fault-policy.mjs';
 import { createAmbientStartLoss } from './android-ambient-start-loss.mjs';
+import { createAmbientSeekLoss } from './android-ambient-seek-loss.mjs';
 
 export async function createFaultGateway(fixture, { scopeTokens, relayWitness, ambientChannels, tls } = {}) {
     const origin = fixedOrigin(fixture.origin);
@@ -18,10 +19,11 @@ export async function createFaultGateway(fixture, { scopeTokens, relayWitness, a
     const sockets = new Set(), active = new Set(), upstreams = new Set();
     const trace = [], losses = new Set();
     const ambientLoss = ambientChannels ? createAmbientStartLoss(trace, ambientChannels) : undefined;
+    const ambientSeek = ambientChannels ? createAmbientSeekLoss(trace) : undefined;
     let closing = false, failure, completion, renewArmedAt = 0;
     let armed = false, held = false, cancelled = false, release;
     const routeFor = (method, path) => {
-        const ambientRoute = ambientLoss?.route(method, path);
+        const ambientRoute = ambientSeek?.route(method, path) ?? ambientLoss?.route(method, path);
         if (ambientRoute) return ambientRoute;
         if (ambientChannels?.some((channel) => method === 'POST' && path === `/api/v1/ambient-channels/${channel}/next`)) return { media: false };
         if (relayWitness && method === 'POST' && path === '/api/v1/qualification/relay-output') return { media: false };
@@ -41,10 +43,12 @@ export async function createFaultGateway(fixture, { scopeTokens, relayWitness, a
         let upstream, ended;
         try {
             ambientLoss?.admit(entry);
+            ambientSeek?.admit(entry);
             if (route.refuseLegacy) { refuse(response, 404); return; }
             if (route.ambientWitness) {
                 if (request.headers.authorization !== `Bearer ${fixture.token}`) { refuse(response, 401); return; }
-                ambientLoss.witness(await boundedBody(request, 128));
+                const witness = route.ambientWitness === 'seek' ? ambientSeek : ambientLoss;
+                witness.witness(await boundedBody(request, 128));
                 response.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
                 response.end('{}');
                 await once(response, 'close');
@@ -105,7 +109,13 @@ export async function createFaultGateway(fixture, { scopeTokens, relayWitness, a
                     held = false; release = undefined;
                     if (cancelled) return;
                 }
-                if (shouldDrop || ambientLoss?.drop(entry, body, bytes, incoming.headers.location)) {
+                const seekOutcome = ambientSeek?.inspect(entry, body, bytes, incoming.headers, request.headers['if-match']);
+                if (seekOutcome === 'unavailable') {
+                    entry.clientStatus = 503;
+                    response.writeHead(503, { 'content-type': 'application/problem+json', 'cache-control': 'no-store' });
+                    response.end('{"status":503}');
+                    await once(response, 'close');
+                } else if (shouldDrop || seekOutcome === 'drop' || ambientLoss?.drop(entry, body, bytes, incoming.headers.location)) {
                     losses.delete(route.loss);
                     entry.dropped = true;
                     response.destroy();
@@ -164,7 +174,7 @@ export async function createFaultGateway(fixture, { scopeTokens, relayWitness, a
     await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve); });
     return {
         origin: `${tls ? 'https://localhost' : 'http://127.0.0.1'}:${server.address().port}`, trace,
-        ambientLoss,
+        ambientLoss, ambientSeek,
         verifyScope(starts, requireCancellation) {
             if (!scopeTokens || failure || active.size || armed || held) throw new Error('Scope witness did not settle.');
             const entries = trace.filter((entry) => entry.method === 'POST' && entry.path === '/api/v1/playback-commands');
