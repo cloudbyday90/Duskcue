@@ -10,6 +10,7 @@ import io.flutter.embedding.engine.FlutterShellArgs
 import io.flutter.plugin.common.MethodChannel
 import org.json.JSONObject
 import com.duskcue.mobile.ambient.AmbientNativeProbe
+import com.duskcue.mobile.ambient.AmbientApplication
 import com.duskcue.mobile.ambient.AmbientFailure
 import com.duskcue.mobile.ambient.AmbientNotificationProbe
 import android.os.Handler
@@ -55,6 +56,14 @@ class QualificationActivity : MainActivity() {
                     "storageCorrupt" -> result.success(storage.corrupt())
                     "storageRestore" -> { storage.restore(); result.success(null) }
                     "ambientFixtureCa" -> result.success(resources.openRawResource(R.raw.ambient_fixture_ca).use { it.readNBytes(4096) })
+                    "ambientJournalStart" -> {
+                        AmbientApplication.owner(applicationContext).journal.read().result.whenComplete { record, error ->
+                            Handler(Looper.getMainLooper()).post {
+                                if (error == null) result.success(record?.start)
+                                else result.error("JOURNAL_READ", "Ambient journal read was not confirmed", null)
+                            }
+                        }
+                    }
                     "ambientNotificationCapture" -> {
                         val args = call.arguments as Map<*, *>
                         result.success(notifications.capture(args["start"] as String, args["output"] as String))

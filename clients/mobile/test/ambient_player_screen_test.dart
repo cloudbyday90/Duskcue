@@ -16,16 +16,18 @@ import 'package:go_router/go_router.dart';
 class FakeAmbient extends AmbientPlaybackService {
   FakeAmbient() : super(apiClient: DuskcueApiClient(), nativeAndroid: false);
   bool refuseStop = true, refuseRead = false;
+  bool uncertain = false, requiresPlay = false;
   int reads = 0, stops = 0;
   Completer<void>? stopGate;
   @override
   Future<NativeAmbientPlaybackStatus> status() async {
     reads++;
     if (refuseRead) throw StateError('Unavailable');
-    return const NativeAmbientPlaybackStatus(
+    return NativeAmbientPlaybackStatus(
       isActive: true,
       protocol: 'duskcue-vod-command/2',
-      state: 'ready',
+      state: uncertain ? 'uncertain' : 'ready',
+      requiresPlay: requiresPlay,
       channelName: 'Channel',
       positionMs: 1000,
       durationMs: 9000,
@@ -40,7 +42,10 @@ class FakeAmbient extends AmbientPlaybackService {
   }
 
   @override
-  Future<void> check() async {}
+  Future<void> check() async {
+    if (uncertain) requiresPlay = true;
+    uncertain = false;
+  }
 }
 
 void main() {
@@ -187,6 +192,36 @@ void main() {
     await tester.pumpAndSettle();
     expect(focus.hasFocus, isTrue);
     expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    router.dispose();
+    service.dispose();
+  });
+
+  testWidgets('only Check status can make Play available after uncertainty', (
+    tester,
+  ) async {
+    final service = FakeAmbient()..uncertain = true;
+    final router = await show(tester, service);
+    final play = find.ancestor(
+      of: find.text('Play'),
+      matching: find.byWidgetPredicate((widget) => widget is OutlinedButton),
+    );
+    expect(tester.widget<OutlinedButton>(play).onPressed, isNull);
+    final pause = find.ancestor(
+      of: find.text('Pause'),
+      matching: find.byWidgetPredicate((widget) => widget is OutlinedButton),
+    );
+    expect(tester.widget<OutlinedButton>(pause).onPressed, isNull);
+    final check = find.text('Check status');
+    await tester.ensureVisible(check);
+    final focus = Focus.of(tester.element(check));
+    focus.requestFocus();
+    await tester.pump();
+    await tester.tap(check);
+    await tester.pumpAndSettle();
+    expect(focus.hasFocus, isTrue);
+    expect(find.text('Ready. Select Play to continue.'), findsOneWidget);
+    expect(tester.widget<OutlinedButton>(play).onPressed, isNotNull);
     await tester.pumpWidget(const SizedBox());
     router.dispose();
     service.dispose();

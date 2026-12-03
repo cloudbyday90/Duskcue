@@ -210,6 +210,7 @@ class _AmbientPlayerScreenState extends ConsumerState<AmbientPlayerScreen> {
                               onPressed:
                                   _stopping ||
                                       !_status.isActive ||
+                                      _status.state != 'ready' ||
                                       _status.busy ||
                                       _status.cleanupPending
                                   ? null
@@ -218,7 +219,7 @@ class _AmbientPlayerScreenState extends ConsumerState<AmbientPlayerScreen> {
                               label: const Text('Play'),
                             ),
                             OutlinedButton.icon(
-                              onPressed: _stopping
+                              onPressed: _stopping || _status.state == 'uncertain'
                                   ? null
                                   : () => _control(_service.pause),
                               icon: const Icon(Icons.pause),

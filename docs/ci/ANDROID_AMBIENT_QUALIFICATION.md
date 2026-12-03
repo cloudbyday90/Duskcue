@@ -33,6 +33,8 @@ After exact emulator/private-ADB exit and listener checks, the installed manager
 
 The original seven-stage companion and combined regression now qualify this bounded milestone. They do not establish every acceptance row below, physical-device/TalkBack behavior or a complete ambient migration. Actual-owner response-loss and the remaining fault cases are the next work; production attachment/shared-cap enforcement remain disabled.
 
+The December continuation adds a separately attributed eighth companion stage for recovery after a lost Start response. Refer to the [Start recovery design and outcome](../design/ANDROID_AMBIENT_START_RECOVERY.md) for the specific gate, exact counts and current execution status. The results above belong to the original seven-stage source.
+
 ## Resumed compiler and native qualification
 
 This is the chronological attempt record. Intermediate statements about pending compilation or execution describe that attempt; the current outcome and combined regression above own final attribution. Later success does not relabel a failed run or make an older APK current.

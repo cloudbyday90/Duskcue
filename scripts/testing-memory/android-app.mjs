@@ -16,7 +16,7 @@ import { ambientStages } from './android-ambient-policy.mjs';
 
 const packageName = 'com.duskcue.mobile.qualification';
 
-export async function runAndroidApplication(workspace, owner, fixture) {
+export async function runAndroidApplication(workspace, owner, fixture, { beforeStage } = {}) {
     const inputs = await flutterInputs(workspace);
     const receipt = JSON.parse(await readFile(join(workspace, '.cache/android-playback/apk-receipt.json'), 'utf8'));
     const artifact = join(workspace, receipt.artifact);
@@ -50,6 +50,7 @@ export async function runAndroidApplication(workspace, owner, fixture) {
         const stages = [];
         let expectedStart;
         for (const scenario of fixture.suite === 'ambient' ? ambientStages : fixture.suite === 'scope' ? ['scope-profile', 'scope-session'] : fixture.suite === 'relay' ? ['relay-boundary', 'relay-formats'] : ['baseline', 'cold-retain', 'cold-restore', 'corrupt-retain', 'corrupt-refuse', 'corrupt-restore']) {
+            beforeStage?.(scenario);
             const directory = join(owner.directory, scenario);
             await mkdir(directory);
             const result = await runAndroidStage(workspace, owner, {

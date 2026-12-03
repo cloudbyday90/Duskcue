@@ -1,5 +1,9 @@
 # SvelteKit 3 dependency PR review
 
+## December 2 status
+
+[Dependabot #6](https://github.com/cloudbyday90/Duskcue/pull/6) is the only open PR. GitHub reports it as conflicting and the supported rebase command refuses. Remote head `7ba19d1fbc843d0c13e13b7752a6f99765c2f810` and the package blobs match the earlier local trial. Neither web nor desktop inputs changed in the ambient increment. The known configuration failure still applies and the compatible maintenance versions stay in use. The PR remains open and unmerged. [GitHub's Dependabot PR documentation](https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/manage-your-dependency-security/manage-dependabot-prs).
+
 ## Ambient qualification continuation
 
 GitHub MCP again returns only open/unmerged [PR #6](https://github.com/cloudbyday90/Duskcue/pull/6), so the requested random selection has one member. Exact head remains `7ba19d1fbc843d0c13e13b7752a6f99765c2f810`, two commits behind/one ahead of starting main `886cd47`. Both package blobs match the earlier locally applied/tested major patch. Its configuration failure and affected target versions remain applicable; no redundant incompatible trial or major adoption occurs.

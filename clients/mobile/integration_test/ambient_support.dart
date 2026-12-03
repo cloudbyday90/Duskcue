@@ -104,16 +104,18 @@ class AmbientHarness {
     );
   }
 
+  Future<void> start({String? channel}) => service.start(
+    AmbientChannelSummary(
+      id: channel ?? entity(fixture['channel']),
+      name: 'Qualification',
+      audience: 'standard',
+      isEnabled: true,
+      itemCount: 2,
+    ),
+  );
+
   Future<void> open({String? channel}) async {
-    await service.start(
-      AmbientChannelSummary(
-        id: channel ?? entity(fixture['channel']),
-        name: 'Qualification',
-        audience: 'standard',
-        isEnabled: true,
-        itemCount: 2,
-      ),
-    );
+    await start(channel: channel);
     await screen();
     if (find
         .text(

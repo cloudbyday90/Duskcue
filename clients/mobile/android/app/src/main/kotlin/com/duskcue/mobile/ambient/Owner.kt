@@ -158,6 +158,7 @@ internal class AmbientOwner(context: Context) {
         if (action == "stop") return stop()
         synchronized(lock) {
             demand(action in setOf("play", "check", "seek") && current(rt, action == "check" && rt.cleanupOnly) && !quarantined && !rt.busy && clock.now() >= rt.retryAt, "control_unavailable")
+            if (action == "play") demand(rt.phase == "ready" && rt.ready != null, "check_status_required")
             rt.busy = true
         }
         val work = try { commands.run(timeoutMs = 60000, cancel = http::cancelCommands, publish = { outcome ->
@@ -177,7 +178,16 @@ internal class AmbientOwner(context: Context) {
                     demand(outputCurrent(rt, rt.ready!!.output) && !quarantined && !http.failed, "viewer_unavailable")
                     rt.error = null
                 }
-                "check" -> if (rt.cleanupOnly) settle(rt, send = false) else { rt.protocol.context(); monitor(rt, once = false) }
+                "check" -> if (rt.cleanupOnly) settle(rt, send = false) else {
+                    val priorError = rt.error
+                    rt.protocol.context()
+                    monitor(rt, once = false)
+                    if (current(rt) && rt.phase == "ready" && rt.ready != null && rt.requiresPlay &&
+                        rt.error == priorError && !quarantined && !http.failed &&
+                        rt.deadline?.let(clock::remaining)?.let { it > 0 } == true) {
+                        rt.error = null
+                    }
+                }
             }
             Unit
         } } catch (error: Throwable) { rt.busy = false; throw error }

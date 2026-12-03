@@ -12,6 +12,7 @@ import { createFaultGateway } from './android-fault-gateway.mjs';
 import { faultRoute, fixedOrigin } from './android-fault-policy.mjs';
 import { createRelayWitness } from './android-relay-witness.mjs';
 import { ambientFlags, ambientStages } from './android-ambient-policy.mjs';
+import { ambientStartLossStage, ambientStartWitnessPath } from './android-ambient-start-loss.mjs';
 
 const id = '019a35de-1234-7000-8000-123456789abc';
 const root = `/api/v1/playback-commands/${id}`;
@@ -63,11 +64,68 @@ test('ambient gateway confines channels and uses verified TLS without changing n
         await assert.rejects(secure(`/api/v1/ambient-channels/${id}/next`, { trusted: false }));
         await assert.rejects(secure(`/api/v1/ambient-channels/${id}/next`, { hostname: 'canary.invalid' }));
         assert.deepEqual(seen, [`/api/v1/ambient-channels/${id}/next`]);
-        assert.equal(ambientStages.length, 7);
+        assert.equal(ambientStages.length, 8);
+        assert.equal(ambientStages.at(-1), ambientStartLossStage);
         assert.ok(!ambientFlags('ambient-cold-retain').includes('confirmed_cleanup'));
         assert.ok(ambientFlags('ambient-cold-restore').includes('confirmed_cleanup'));
         assert.throws(() => ambientFlags('unknown'));
     } finally { await gateway.close(); await source.close(); }
+});
+
+test('ambient Start loss requires a matching full 202 and ordered explicit actions', async () => {
+    const command = '/api/v1/playback-commands';
+    const media = `${root}/outputs/${id}/hls/v/seg_1.m4s`;
+    const payload = { protocol: 'duskcue-vod-command/2', request_id: id,
+        selection: { playback_mode: 'ambient', ambient_channel_id: id } };
+    const observedSettlement = { method: 'GET', path: `${root}/settlement`, complete: true, status: 200 };
+    for (const defect of [null, 'wrong-id', 'replay', 'early-status', 'early-media', 'alternate-delivery']) {
+        let starts = 0, localProbesForwarded = 0;
+        const upstream = await backend((req, res) => {
+            if (req.url === command) {
+                starts++;
+                res.writeHead(202, { location: root });
+                res.end(JSON.stringify({ protocol: payload.protocol, status_url: root,
+                    request_id: defect === 'wrong-id' ? id.replace(/.$/, 'd') : id }));
+                return;
+            }
+            if (req.url === ambientStartWitnessPath) localProbesForwarded++;
+            res.end('{}');
+        });
+        const gateway = await createFaultGateway({ ...upstream, token: 'fixture-only' }, { ambientChannels: [id] });
+        const phase = (phase) => call(gateway.origin, 'POST', ambientStartWitnessPath, 'fixture-only', {}, { phase });
+        const read = (path) => call(gateway.origin, 'GET', path);
+        const start = () => call(gateway.origin, 'POST', command, 'fixture-only', {}, payload);
+        try {
+            assert.equal((await phase('check')).status, 404);
+            gateway.ambientLoss.arm();
+            await assert.rejects(start());
+            if (defect === 'replay') await assert.rejects(start());
+            if (defect === 'early-status') await read(root);
+            if (['wrong-id', 'replay', 'early-status'].includes(defect)) {
+                await assert.rejects(phase('check'));
+            } else {
+                assert.equal((await phase('check')).status, 200);
+                await read(root);
+                if (defect === 'early-media') {
+                    await read(media);
+                    await assert.rejects(phase('play'));
+                } else {
+                    assert.equal((await phase('play')).status, 200);
+                    await read(media);
+                    const observer = [observedSettlement];
+                    if (defect === 'alternate-delivery') {
+                        observer.push({ method: 'GET', path: media, complete: true, status: 200 });
+                        assert.throws(() => gateway.ambientLoss.verify({ start: id, output: id }, observer));
+                    } else {
+                        assert.equal(gateway.ambientLoss.verify({ start: id, output: id }, observer), id);
+                    }
+                }
+            }
+            assert.equal(starts, 1);
+            assert.equal(localProbesForwarded, 0);
+            if (defect) assert.throws(() => gateway.ambientLoss.verify({ start: id, output: id }, [observedSettlement]));
+        } finally { await gateway.close(); await upstream.close(); }
+    }
 });
 
 test('relay probe is qualification-only, credential-bound and never forwarded as a backend route', async () => {

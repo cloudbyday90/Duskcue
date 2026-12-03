@@ -8,6 +8,7 @@ import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { once } from 'node:events';
 import { boundedBody, faultRoute, fixedOrigin, requestHeaders, responseHeaders } from './android-fault-policy.mjs';
+import { createAmbientStartLoss } from './android-ambient-start-loss.mjs';
 
 export async function createFaultGateway(fixture, { scopeTokens, relayWitness, ambientChannels, tls } = {}) {
     const origin = fixedOrigin(fixture.origin);
@@ -16,9 +17,12 @@ export async function createFaultGateway(fixture, { scopeTokens, relayWitness, a
     if (!Array.isArray(credentials) || credentials.length > 3 || credentials.some((token) => typeof token !== 'string' || !token || token.length > 2048 || /[\r\n]/.test(token))) throw new Error('Invalid fixed qualification credentials.');
     const sockets = new Set(), active = new Set(), upstreams = new Set();
     const trace = [], losses = new Set();
+    const ambientLoss = ambientChannels ? createAmbientStartLoss(trace, ambientChannels) : undefined;
     let closing = false, failure, completion, renewArmedAt = 0;
     let armed = false, held = false, cancelled = false, release;
     const routeFor = (method, path) => {
+        const ambientRoute = ambientLoss?.route(method, path);
+        if (ambientRoute) return ambientRoute;
         if (ambientChannels?.some((channel) => method === 'POST' && path === `/api/v1/ambient-channels/${channel}/next`)) return { media: false };
         if (relayWitness && method === 'POST' && path === '/api/v1/qualification/relay-output') return { media: false };
         if (scopeTokens && (method === 'POST' && (/^\/api\/v1\/profiles\/[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\/switch$/.test(path) || path === '/api/v1/auth/logout') || path === '/qualification/scope' && ['GET', 'POST'].includes(method))) return { media: false };
@@ -36,6 +40,16 @@ export async function createFaultGateway(fixture, { scopeTokens, relayWitness, a
         const deadline = setTimeout(abort, 30000);
         let upstream, ended;
         try {
+            ambientLoss?.admit(entry);
+            if (route.refuseLegacy) { refuse(response, 404); return; }
+            if (route.ambientWitness) {
+                if (request.headers.authorization !== `Bearer ${fixture.token}`) { refuse(response, 401); return; }
+                ambientLoss.witness(await boundedBody(request, 128));
+                response.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+                response.end('{}');
+                await once(response, 'close');
+                return;
+            }
             const body = await boundedBody(request, 32768);
             if (request.method === 'GET' && body.length) throw new Error('GET body is outside qualification.');
             if (relayWitness && request.url === '/api/v1/qualification/relay-output') {
@@ -91,7 +105,7 @@ export async function createFaultGateway(fixture, { scopeTokens, relayWitness, a
                     held = false; release = undefined;
                     if (cancelled) return;
                 }
-                if (shouldDrop) {
+                if (shouldDrop || ambientLoss?.drop(entry, body, bytes, incoming.headers.location)) {
                     losses.delete(route.loss);
                     entry.dropped = true;
                     response.destroy();
@@ -150,6 +164,7 @@ export async function createFaultGateway(fixture, { scopeTokens, relayWitness, a
     await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve); });
     return {
         origin: `${tls ? 'https://localhost' : 'http://127.0.0.1'}:${server.address().port}`, trace,
+        ambientLoss,
         verifyScope(starts, requireCancellation) {
             if (!scopeTokens || failure || active.size || armed || held) throw new Error('Scope witness did not settle.');
             const entries = trace.filter((entry) => entry.method === 'POST' && entry.path === '/api/v1/playback-commands');

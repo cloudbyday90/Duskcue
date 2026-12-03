@@ -6,6 +6,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createFaultGateway } from './android-fault-gateway.mjs';
 import { runAndroidApplication } from './android-app.mjs';
+import { ambientStartLossStage } from './android-ambient-start-loss.mjs';
 
 export async function runAndroidAmbientApplication(workspace, owner, fixture) {
     const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -21,15 +22,26 @@ export async function runAndroidAmbientApplication(workspace, owner, fixture) {
             key: await readFile(join(workspace, 'clients/mobile/test/fixtures/relay-localhost-key.pem')),
             minVersion: 'TLSv1.2',
         } });
-        const result = await runAndroidApplication(workspace, owner, { ...fixture, origin: secure.origin, http_origin: http.origin });
+        let httpOffset;
+        const result = await runAndroidApplication(workspace, owner, { ...fixture, origin: secure.origin, http_origin: http.origin }, {
+            beforeStage(scenario) {
+                if (scenario !== ambientStartLossStage) return;
+                httpOffset = http.trace.length;
+                secure.ambientLoss.arm();
+            },
+        });
+        const loss = result.stages.find((stage) => stage.scenario === ambientStartLossStage);
+        const start = secure.ambientLoss.verify(loss, http.trace.slice(httpOffset));
         const traces = [http.trace, secure.trace];
         const starts = traces.flat().filter((entry) => entry.method === 'POST' && entry.path === '/api/v1/playback-commands');
         if (!http.trace.some((entry) => entry.path === '/api/v1/playback-commands' && entry.status === 202)
             || !secure.trace.some((entry) => entry.path.endsWith('.m4s') && entry.complete)
-            || starts.some((entry) => entry.status !== 202 || !entry.complete)) throw new Error('Ambient native HTTP/HTTPS attribution is incomplete.');
+            || starts.some((entry) => entry.status !== 202 || !entry.complete)
+            || starts.filter((entry) => entry.dropped).length !== 1) throw new Error('Ambient native HTTP/HTTPS attribution is incomplete.');
         await writeFile(join(owner.directory, 'ambient-http.json'), JSON.stringify({
             starts: starts.length, http: http.trace, https: secure.trace,
         }));
+        await writeFile(join(owner.directory, 'ambient-start-loss.json'), JSON.stringify({ start, output: loss.output }), { flag: 'wx' });
         return result;
     } finally { await Promise.allSettled([http.close(), secure?.close()]).then(async (results) => {
         const failures = results.filter((result) => result.status === 'rejected');

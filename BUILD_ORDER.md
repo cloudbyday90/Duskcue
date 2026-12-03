@@ -10,6 +10,10 @@ This document defines the implementation sequence for Duskcue. Each phase is dep
 
 Follow the Research → Document → Implement methodology in [CONTEXT.md](CONTEXT.md). Before finalizing a feature or domain design, resolve open decisions through [Design review with grill-me](CONTEXT.md#design-review-with-grill-me). Start with `$grill-me` and the phase or plan to examine, or load the [local skill](.agents/skills/grill-me/SKILL.md) directly. Record the confirmed decisions in that phase's authoritative documents before implementing them. Continue already agreed work without repeating settled questions unless new evidence changes the design.
 
+## December 2 Android ambient Start recovery
+
+The [design and outcome](docs/design/ANDROID_AMBIENT_START_RECOVERY.md) record the Astra review, explicit status recovery gates and an eighth ambient journey that drops the accepted Start response after Duskcue returns a complete 202. Source and local host/Flutter checks are in place. The Windows commit guard held the formatter, analyzer and APK before execution. Next, qualify the APKs and combined twenty-journey Android run under the existing guard, then test recovery from a lost accepted seek response.
+
 ## October 31 repository cleanup (COMPLETE)
 
 **Authority:** checkpoint `501dd4e` on main; [development storage maintenance](docs/operations/DEVELOPMENT_STORAGE.md) and the installed, versioned [repository-cleanup skill](.agents/skills/duskcue-repository-cleanup/SKILL.md). The operator scoped this to repository/build/test artifacts, selected Duskcue-only images and approved one brief Docker restart. Routine maintenance is now referenced from AGENTS.md and CONTEXT.md; it adds no runtime cleanup feature or scheduler.

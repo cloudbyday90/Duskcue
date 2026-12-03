@@ -2,8 +2,10 @@
 // Copyright (C) 2026-2026 Duskcue Contributors
 // Licensed under AGPL-3.0. See LICENSE for details.
 
+import { ambientStartLossStage } from './android-ambient-start-loss.mjs';
+
 export const ambientStages = Object.freeze(['ambient-background', 'ambient-controls', 'ambient-advance',
-    'ambient-cold-retain', 'ambient-cold-restore', 'ambient-scope', 'ambient-concurrency']);
+    'ambient-cold-retain', 'ambient-cold-restore', 'ambient-scope', 'ambient-concurrency', ambientStartLossStage]);
 const flags = Object.freeze({
     'ambient-background': ['native_http_tls', 'negative_tls', 'owned_probe_completion', 'background_renewal', 'unsupported_sources_refused', 'strict_formats'],
     'ambient-controls': ['paused_renewal', 'same_viewer_seek', 'paused_intent', 'stale_sdk_notifications_refused', 'current_sdk_notifications_applied'],
@@ -12,6 +14,7 @@ const flags = Object.freeze({
     'ambient-cold-restore': ['cleanup_only_restore', 'missed_lease_refused'],
     'ambient-scope': ['profile_cleanup_only', 'strong_scope_clear'],
     'ambient-concurrency': ['independent_interactive'],
+    [ambientStartLossStage]: ['lost_start_retained', 'checked_without_playback', 'explicit_play_decoded'],
 });
 export function ambientFlags(scenario) {
     if (!ambientStages.includes(scenario)) throw new Error('Unknown ambient stage.');
