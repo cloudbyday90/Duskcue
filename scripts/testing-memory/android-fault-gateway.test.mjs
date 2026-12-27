@@ -14,6 +14,7 @@ import { createRelayWitness } from './android-relay-witness.mjs';
 import { ambientFlags, ambientStages } from './android-ambient-policy.mjs';
 import { ambientStartLossStage, ambientStartWitnessPath } from './android-ambient-start-loss.mjs';
 import { ambientSeekLossStage, ambientSeekWitnessPath } from './android-ambient-seek-loss.mjs';
+import { ambientStopLossStage, ambientStopWitnessPath } from './android-ambient-stop-loss.mjs';
 
 const id = '019a35de-1234-7000-8000-123456789abc';
 const root = `/api/v1/playback-commands/${id}`;
@@ -65,8 +66,8 @@ test('ambient gateway confines channels and uses verified TLS without changing n
         await assert.rejects(secure(`/api/v1/ambient-channels/${id}/next`, { trusted: false }));
         await assert.rejects(secure(`/api/v1/ambient-channels/${id}/next`, { hostname: 'canary.invalid' }));
         assert.deepEqual(seen, [`/api/v1/ambient-channels/${id}/next`]);
-        assert.equal(ambientStages.length, 9);
-        assert.deepEqual(ambientStages.slice(-2), [ambientStartLossStage, ambientSeekLossStage]);
+        assert.equal(ambientStages.length, 10);
+        assert.deepEqual(ambientStages.slice(-3), [ambientStartLossStage, ambientSeekLossStage, ambientStopLossStage]);
         assert.ok(!ambientFlags('ambient-cold-retain').includes('confirmed_cleanup'));
         assert.ok(ambientFlags('ambient-cold-restore').includes('confirmed_cleanup'));
         assert.throws(() => ambientFlags('unknown'));
@@ -193,6 +194,70 @@ test('ambient seek witness binds one conditional write and two ordered reconcili
             }
             if (defect) assert.throws(verify);
             assert.equal(requests, 1);
+        } finally { await gateway.close(); await source.close(); }
+    }
+});
+
+test('ambient withdrawal is single-dispatch and settlement requires two explicit checks', async () => {
+    const protocol = 'duskcue-vod-command/2';
+    const output = id.replace(/.$/, '8');
+    const command = '/api/v1/playback-commands';
+    const settlement = `${root}/settlement`;
+    const media = `${root}/outputs/${output}/hls/source/seg_1.m4s`;
+    const start = { request_id: id, protocol, selection: { playback_mode: 'ambient', ambient_channel_id: id } };
+    const accepted = { request_id: id, protocol, status_url: settlement, admission_fenced: true,
+        preparation_complete: true, parent_released: true, status: 'settled' };
+    for (const fault of [null, 'duplicate', 'progress', 'media', 'early', 'wrong-location', 'wrong-id', 'unreleased', 'observer']) {
+        let writes = 0;
+        const source = await backend((req, res) => {
+            if (req.url === command) {
+                res.writeHead(202, { location: root });
+                return res.end(JSON.stringify({ protocol, request_id: id, status_url: root }));
+            }
+            if (req.url === `${root}/withdraw`) {
+                writes++;
+                res.writeHead(202, { location: fault === 'wrong-location' ? root : settlement });
+                return res.end(JSON.stringify(accepted));
+            }
+            if (req.url === settlement) {
+                const receipt = { ...accepted };
+                if (fault === 'wrong-id') receipt.request_id = output;
+                if (fault === 'unreleased') receipt.parent_released = false;
+                return res.end(JSON.stringify(receipt));
+            }
+            res.end('{}');
+        });
+        const gateway = await createFaultGateway({ ...source, token: 'fixture-only' }, { ambientChannels: [id] });
+        const post = (path, body) => call(gateway.origin, 'POST', path, 'fixture-only', {}, body);
+        const read = (path) => call(gateway.origin, 'GET', path);
+        const phase = (phase) => post(ambientStopWitnessPath, { phase });
+        const withdraw = () => post(`${root}/withdraw`, { protocol });
+        const observer = [{ path: settlement, method: 'GET', complete: true, status: 200 }];
+        const verify = () => gateway.ambientStop.verify({ start: id, output }, observer);
+        try {
+            assert.equal((await phase('check')).status, 404);
+            gateway.ambientStop.arm();
+            await post(command, start);
+            await read(media);
+            await assert.rejects(withdraw());
+            if (fault === 'duplicate') await assert.rejects(withdraw());
+            else if (fault === 'progress') await assert.rejects(post(`${root}/checkpoint`, {}));
+            else if (fault === 'media') await assert.rejects(read(media));
+            else if (fault === 'early') await assert.rejects(read(settlement));
+            else if (fault === 'wrong-location') await assert.rejects(phase('check'));
+            else {
+                assert.equal((await phase('check')).status, 200);
+                if (fault === 'wrong-id' || fault === 'unreleased') await assert.rejects(read(settlement));
+                else {
+                    assert.equal((await read(settlement)).status, 503);
+                    assert.equal((await phase('check-again')).status, 200);
+                    assert.equal((await read(settlement)).status, 200);
+                    if (fault === 'observer') observer[0].method = 'POST';
+                    else assert.deepEqual(verify(), { start: id, output });
+                }
+            }
+            assert.equal(writes, 1);
+            if (fault) assert.throws(verify);
         } finally { await gateway.close(); await source.close(); }
     }
 });

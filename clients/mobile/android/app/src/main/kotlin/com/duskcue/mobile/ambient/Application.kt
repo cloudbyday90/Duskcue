@@ -19,6 +19,7 @@ internal object AmbientApplication {
     @Synchronized fun start(context: Context, args: Map<*, *>) {
         val owner = owner(context)
         demand(AmbientIdentity(args).same(owner.identity), "scope_changed")
+        demand(!owner.withdrawalPending(), "ambient_cleanup_pending")
         demand(pending == null && owner.scopeFence?.isDone != false && owner.commands.count() == 0 && owner.cleanup.count() == 0 && !owner.quarantined && !owner.http.failed &&
             !owner.journal.pending() && !owner.journal.failed, "ambient_cleanup_pending")
         val ticket = tickets.incrementAndGet()

@@ -14,7 +14,7 @@ const isId = (value) => typeof value === 'string' && uuid.test(value);
 
 export function createAmbientSeekLoss(trace) {
     let offset, change, config, seek, candidate, replacement, refused, recovered = false;
-    let failure = false, phase = 0;
+    let failure = false, phase = 0, finished = false;
     const entries = () => trace.slice(offset);
     const afterChange = () => trace.slice(change + 1);
     const operationPath = () => `${root}/${seek.start}/operations/${seek.operation}`;
@@ -26,7 +26,7 @@ export function createAmbientSeekLoss(trace) {
         throw new Error('Ambient seek loss evidence differs.');
     }
     return {
-        get armed() { return offset !== undefined; },
+        get armed() { return offset !== undefined && !finished; },
         arm() {
             require(offset === undefined);
             offset = trace.length;
@@ -107,6 +107,7 @@ export function createAmbientSeekLoss(trace) {
                 delivered.every((entry) => entry.path.startsWith(prefix)) &&
                 delivered.some((entry) => entry.contextBound && entry.complete && entry.path.endsWith('.m4s') &&
                     [200, 206].includes(entry.status)));
+            finished = true;
             return { ...seek, output: replacement };
         },
     };

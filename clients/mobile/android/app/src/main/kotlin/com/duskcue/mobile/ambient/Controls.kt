@@ -76,7 +76,8 @@ internal fun AmbientOwner.settle(rt: AmbientRuntime, send: Boolean, continuing: 
         if (stored.start != rt.pendingRecord?.start) rt.dispatched = true
         rt.record = stored
     }
-    finalCheckpoint(rt)
+    val withdraw = send && rt.record?.phase != "cleanup" && stored?.phase != "cleanup"
+    if (withdraw) finalCheckpoint(rt)
     retired?.get()
     demand(!quarantined && rt.output == null, "ambient_cleanup_pending")
     sampling.drain().get()
@@ -86,10 +87,10 @@ internal fun AmbientOwner.settle(rt: AmbientRuntime, send: Boolean, continuing: 
         demand(clock.now() >= rt.retryAt, "temporarily_unavailable")
         val actual = rt.protocol.context(cleanup = true)
         demand(actual.matches(record.scope, cleanup = true), "scope_changed")
-        save(rt, record.copy(phase = "cleanup"))
-        if (send) {
+        if (withdraw) {
+            save(rt, record.copy(phase = "cleanup"))
             val reply = rt.protocol.call("POST", commandPath(record.start, "/withdraw"), JSONObject().put("protocol", PROTOCOL), cleanup = true)
-            if (rt.protocol.settled(reply, record.start)) { clearSettled(rt, continuing); return }
+            if (rt.protocol.settled(reply, record.start, withdrawal = true)) { clearSettled(rt, continuing); return }
         }
         val until = clock.now() + 60000
         do {
@@ -111,5 +112,10 @@ private fun AmbientOwner.clearSettled(rt: AmbientRuntime, continuing: Boolean) {
     rt.error = null
     if (!continuing && runtime === rt) runtime = null
     emit()
-    if (commands.count() == 0) onMain { if (runtime == null) host?.stopped(); Unit }
+    if (!continuing) {
+        val epoch = epochs.get()
+        commands.drain().thenRun {
+            onMain { if (epochs.get() == epoch && runtime == null && !AmbientApplication.hasPending()) host?.stopped(); Unit }
+        }
+    }
 }

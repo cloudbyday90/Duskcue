@@ -131,7 +131,7 @@ class _AmbientPlayerScreenState extends ConsumerState<AmbientPlayerScreen> {
   }
 
   Future<void> _stop() async {
-    if (_stopping) return;
+    if (_stopping || _status.withdrawalPending) return;
     final epoch = _service.epoch;
     setState(() => _stopping = true);
     try {
@@ -140,10 +140,19 @@ class _AmbientPlayerScreenState extends ConsumerState<AmbientPlayerScreen> {
     } catch (_) {
       if (mounted && epoch == _service.epoch) {
         setState(() {
-          _problem =
-              'Channel cleanup is not yet confirmed. Check status or try Stop again.';
+          _problem = 'Channel cleanup is not yet confirmed. Check status.';
           _failedRead = true;
         });
+        await _refreshStatus();
+        if (mounted &&
+            epoch == _service.epoch &&
+            _status.isActive &&
+            !_status.cleanupPending) {
+          setState(
+            () => _problem =
+                'Stop was not confirmed. Check status or try Stop again.',
+          );
+        }
       }
     } finally {
       if (mounted) setState(() => _stopping = false);
@@ -203,7 +212,9 @@ class _AmbientPlayerScreenState extends ConsumerState<AmbientPlayerScreen> {
                         const SizedBox(height: 8),
                         Text(
                           _problem ??
-                              'Playback needs attention. Check status or stop the channel.',
+                              (_status.withdrawalPending
+                                  ? 'Check status to confirm channel cleanup.'
+                                  : 'Playback needs attention. Check status or stop the channel.'),
                           style: TextStyle(color: theme.colorScheme.error),
                         ),
                       ],
@@ -230,6 +241,8 @@ class _AmbientPlayerScreenState extends ConsumerState<AmbientPlayerScreen> {
                               onPressed:
                                   _stopping ||
                                       _failedRead ||
+                                      !_status.isActive ||
+                                      _status.cleanupPending ||
                                       _status.state == 'uncertain'
                                   ? null
                                   : () => _control(_service.pause),
@@ -290,7 +303,9 @@ class _AmbientPlayerScreenState extends ConsumerState<AmbientPlayerScreen> {
                       ),
                       const SizedBox(height: 8),
                       FilledButton.icon(
-                        onPressed: _stopping ? null : _stop,
+                        onPressed: _stopping || _status.withdrawalPending
+                            ? null
+                            : _stop,
                         icon: const Icon(Icons.stop_circle_outlined),
                         label: Text(_stopping ? 'Stopping…' : 'Stop channel'),
                       ),

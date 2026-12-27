@@ -86,6 +86,7 @@ internal class AmbientOwner(context: Context) {
     } catch (_: Exception) { false }
 
     fun emit() { onMain { host?.changed(); runtime?.output?.facade?.changed(); Unit } }
+    fun withdrawalPending() = runtime?.record?.phase == "cleanup"
     fun fail(rt: AmbientRuntime, error: Throwable) {
         if (http.failed) quarantined = true
         if (runtime !== rt || !rt.identity.same(identity) || rt.token != epochs.get() && rt.cleanupToken != epochs.get()) return
@@ -115,6 +116,7 @@ internal class AmbientOwner(context: Context) {
         val channel = entity(args["channel_id"] as? String ?: "")
         val name = (args["channel_name"] as? String)?.takeIf { it.length in 1..256 } ?: throw AmbientFailure("invalid_channel")
         synchronized(lock) {
+            demand(!withdrawalPending(), "ambient_cleanup_pending")
             demand(scopeFence?.isDone != false && commands.count() == 0 && cleanup.count() == 0 && !quarantined && !http.failed && !journal.pending() && !journal.failed && outputs.all { it === runtime?.output }, "ambient_cleanup_pending")
             demand(identity == null || identity!!.same(nextIdentity), "scope_changed")
             identity = nextIdentity
@@ -151,13 +153,15 @@ internal class AmbientOwner(context: Context) {
     fun action(action: String, position: Long? = null): CompletableFuture<Unit> {
         val rt = runtime ?: return CompletableFuture.completedFuture(Unit)
         if (action == "pause") {
+            demand(!rt.cleanupOnly, "ambient_cleanup_pending")
             rt.playIntent = false
             if (rt.advancing) rt.advanceIntent = false
             return (rt.output?.setPlaying(false) ?: CompletableFuture.completedFuture(Unit)).whenComplete { _, _ -> emit() }
         }
         if (action == "stop") return stop()
         synchronized(lock) {
-            demand(action in setOf("play", "check", "seek") && current(rt, action == "check" && rt.cleanupOnly) && !quarantined && !rt.busy && clock.now() >= rt.retryAt, "control_unavailable")
+            demand(action in setOf("play", "check", "seek") && current(rt, action == "check" && rt.cleanupOnly) &&
+                scopeFence?.isDone != false && !quarantined && !rt.busy && clock.now() >= rt.retryAt, "control_unavailable")
             if (action == "play") demand(rt.phase == "ready" && rt.ready != null, "check_status_required")
             if (action == "seek") demand(rt.phase == "ready" && rt.output != null &&
                 rt.output?.ready?.output == rt.ready?.output && !rt.requiresPlay, "seek_unavailable")
@@ -202,6 +206,9 @@ internal class AmbientOwner(context: Context) {
         stopping?.let { if (!it.completion.isDone) return it.result }
         val rt = runtime
         if (scopeFence?.isDone == false) return scopeFence!!.thenCompose { stop() }
+        if (withdrawalPending()) {
+            return CompletableFuture<Unit>().apply { completeExceptionally(AmbientFailure("ambient_cleanup_pending")) }
+        }
         if (rt == null && journalPresent && identity != null && commands.count() == 0) {
             return restore(force = true).thenCompose { stop() }
         }
@@ -324,6 +331,7 @@ internal class AmbientOwner(context: Context) {
             "duration_ms" to if (sample != null && sample.duration > 0) ((rt?.ready?.offset ?: 0) + sample.duration).coerceAtMost(2147483647) else 0,
             "error" to (rt?.error ?: lastError), "cleanup_pending" to (quarantined || http.failed || cleanup.count() > 0 || scopeFence?.isDone == false || journal.pending() || journal.failed || journalPresent && rt == null || rt?.cleanupOnly == true),
             "requires_play" to (rt?.requiresPlay == true), "request_id" to rt?.record?.start,
+            "withdrawal_pending" to (rt?.record?.phase == "cleanup"),
             "output_revision" to rt?.record?.output, "video_frames" to (sample?.frames ?: 0).coerceAtMost(2147483647), "progress_uncertain" to (rt?.progressUncertain == true))
     }
 }

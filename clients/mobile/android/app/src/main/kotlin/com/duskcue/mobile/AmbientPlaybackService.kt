@@ -68,6 +68,7 @@ class AmbientPlaybackService : MediaSessionService(), AmbientHost {
             triggerNotificationUpdate()
             return
         }
+        if (owner.runtime == null && !AmbientApplication.hasPending()) return
         val pending = AmbientStopIntents.pending(this, owner.epochs.get(), AmbientApplication.pendingTicket())
         if (stopAction != pending) stopAction?.cancel()
         stopAction = pending
@@ -76,8 +77,9 @@ class AmbientPlaybackService : MediaSessionService(), AmbientHost {
         val state = owner.status()["state"] as? String ?: "checking"
         val notification = Notification.Builder(this, CHANNEL).setSmallIcon(android.R.drawable.ic_media_play)
             .setContentTitle("Duskcue ambient playback").setContentText(if (state == "cleanup") "Playback cleanup needs attention" else "Ambient playback: $state")
-            .setContentIntent(open).setOngoing(true).addAction(Notification.Action.Builder(null, "Stop", pending).build()).build()
-        startForeground(NOTIFICATION, notification)
+            .setContentIntent(open).setOngoing(true)
+        if (!owner.withdrawalPending()) notification.addAction(Notification.Action.Builder(null, "Stop", pending).build())
+        startForeground(NOTIFICATION, notification.build())
         if (state in setOf("uncertain", "cleanup", "unavailable", "settled")) stopForeground(STOP_FOREGROUND_DETACH)
     }
     override fun stopped() {
@@ -98,7 +100,7 @@ class AmbientPlaybackService : MediaSessionService(), AmbientHost {
         stopAction = null
         if (owner.host === this) {
             owner.host = null
-            if (!owner.legacyMode) owner.stop()
+            if (!owner.legacyMode && owner.runtime != null) owner.stop()
         }
         super.onDestroy()
     }

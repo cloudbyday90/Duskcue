@@ -195,6 +195,7 @@ class NativeAmbientPlaybackStatus {
     this.state = 'idle',
     this.busy = false,
     this.cleanupPending = false,
+    this.withdrawalPending = false,
     this.requiresPlay = false,
     this.durationMs = 0,
     this.requestId,
@@ -211,7 +212,7 @@ class NativeAmbientPlaybackStatus {
   final bool isBuffering;
   final String? error;
   final String protocol, state;
-  final bool busy, cleanupPending, requiresPlay;
+  final bool busy, cleanupPending, withdrawalPending, requiresPlay;
   final int durationMs, videoFrames;
   final String? requestId, outputRevision;
 
@@ -281,6 +282,7 @@ class NativeAmbientPlaybackStatus {
       state: state,
       busy: flag('busy'),
       cleanupPending: flag('cleanup_pending'),
+      withdrawalPending: flag('withdrawal_pending'),
       requiresPlay: flag('requires_play'),
       durationMs: bounded(json['duration_ms']),
       requestId: json['request_id'] as String?,

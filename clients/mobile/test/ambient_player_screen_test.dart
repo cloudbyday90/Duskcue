@@ -18,12 +18,23 @@ class FakeAmbient extends AmbientPlaybackService {
   FakeAmbient() : super(apiClient: DuskcueApiClient(), nativeAndroid: false);
   bool refuseStop = true, refuseRead = false;
   bool uncertain = false, requiresPlay = false;
+  bool withdrawalPending = false, settled = false;
   int reads = 0, stops = 0, checks = 0, seeks = 0;
   Completer<void>? stopGate, checkGate;
   @override
   Future<NativeAmbientPlaybackStatus> status() async {
     reads++;
     if (refuseRead) throw StateError('Unavailable');
+    if (settled || withdrawalPending) {
+      return NativeAmbientPlaybackStatus(
+        isActive: !settled,
+        state: settled ? 'idle' : 'cleanup',
+        protocol: 'duskcue-vod-command/2',
+        cleanupPending: !settled,
+        withdrawalPending: !settled,
+        error: settled ? null : 'cleanup_uncertain',
+      );
+    }
     return NativeAmbientPlaybackStatus(
       isActive: true,
       protocol: 'duskcue-vod-command/2',
@@ -111,10 +122,9 @@ void main() {
     await tester.tap(find.text('Stop channel'));
     await tester.pumpAndSettle();
     expect(router.routeInformationProvider.value.uri.path, '/ambient/player');
+    expect(service.reads, greaterThan(1));
     expect(
-      find.text(
-        'Channel cleanup is not yet confirmed. Check status or try Stop again.',
-      ),
+      find.text('Stop was not confirmed. Check status or try Stop again.'),
       findsOneWidget,
     );
     service.refuseStop = false;
@@ -123,6 +133,45 @@ void main() {
     await tester.pumpAndSettle();
     expect(router.routeInformationProvider.value.uri.path, '/ambient');
     expect(service.stops, 2);
+    await tester.pumpWidget(const SizedBox());
+    router.dispose();
+    service.dispose();
+  });
+
+  testWidgets('lost Stop stays on the player through read-only cleanup', (
+    tester,
+  ) async {
+    final service = FakeAmbient();
+    final router = await show(tester, service);
+    final stop = find.text('Stop channel');
+    await tester.ensureVisible(stop);
+    service.withdrawalPending = true;
+    await tester.tap(stop);
+    await tester.pumpAndSettle();
+    expect(find.text('Channel cleanup is not yet confirmed'), findsOneWidget);
+    expect(find.byType(Slider), findsNothing);
+    for (final label in ['Play', 'Pause', 'Stop channel']) {
+      final button = find.ancestor(
+        of: find.text(label),
+        matching: find.byWidgetPredicate(
+          (widget) => widget is ButtonStyleButton,
+        ),
+      );
+      expect(tester.widget<ButtonStyleButton>(button).onPressed, isNull);
+    }
+    final check = find.text('Check status');
+    await tester.ensureVisible(check);
+    final focus = Focus.of(tester.element(check));
+    focus.requestFocus();
+    await tester.pump();
+    service.settled = true;
+    await tester.tap(check);
+    await tester.pumpAndSettle();
+    expect(focus.hasFocus, isTrue);
+    expect(find.text('Channel stopped'), findsOneWidget);
+    expect(router.routeInformationProvider.value.uri.path, '/ambient/player');
+    expect(service.stops, 1);
+    expect(service.checks, 1);
     await tester.pumpWidget(const SizedBox());
     router.dispose();
     service.dispose();

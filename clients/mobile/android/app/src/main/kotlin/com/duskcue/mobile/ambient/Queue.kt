@@ -111,7 +111,7 @@ internal fun AmbientOwner.attach(rt: AmbientRuntime) {
                 action(if (value) "play" else "pause")
             }
             override fun stop() = synchronized(lock) {
-                demand(runtime === rt && rt.record?.output == ready.output, "stale_output")
+                demand(current(rt) && rt.record?.output == ready.output && rt.output?.ready?.output == ready.output, "stale_output")
                 this@attach.stop()
             }
             override fun seek(position: Long) = synchronized(lock) {

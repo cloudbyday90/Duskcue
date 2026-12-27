@@ -87,16 +87,20 @@ internal class AmbientProtocol(
         } else demand(value.isNull("ready") && value.isNull("stream_url"))
         return AmbientReceipt(state, deadline, ready)
     }
-    fun settled(reply: AmbientReply, start: String): Boolean {
+    fun settled(reply: AmbientReply, start: String, withdrawal: Boolean = false): Boolean {
         val value = reply.body
+        val path = commandPath(start, "/settlement")
+        demand(reply.status == if (withdrawal) 202 else 200)
+        if (withdrawal) expectedResource(identity.origin, reply.location ?: "", path)
         demand(value.text("protocol") == PROTOCOL && value.uuid("request_id", true) == start)
-        expectedResource(identity.origin, value.text("status_url"), commandPath(start, "/settlement"))
+        expectedResource(identity.origin, value.text("status_url"), path)
         value.instant("observed_at")
         val status = value.text("status", 16)
         demand(status in setOf("pending", "uncertain", "settled"))
         val fenced = value.flag("admission_fenced")
         val prepared = value.flag("preparation_complete")
-        demand(value.isNull("parent_released") || value.opt("parent_released") is Boolean)
+        demand(value.has("parent_released") && (value.isNull("parent_released") || value.opt("parent_released") is Boolean))
+        if (withdrawal) demand(fenced)
         demand(status != "settled" || fenced && prepared && value.opt("parent_released") != false)
         return status == "settled"
     }

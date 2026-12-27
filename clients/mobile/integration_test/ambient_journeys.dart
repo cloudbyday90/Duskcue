@@ -13,6 +13,7 @@ import 'package:duskcue_mobile/stores/session_store.dart';
 import 'ambient_support.dart';
 import 'ambient_start_loss.dart';
 import 'ambient_seek_loss.dart';
+import 'ambient_stop_loss.dart';
 import 'ambient_concurrency.dart';
 import 'scope_support.dart';
 
@@ -37,6 +38,7 @@ Future<void> runAmbientJourney(
         );
         for (final key in [
           'strict_wire',
+          'strict_settlement',
           'uuidv7_clock',
           'atomic_hls',
           'retained_operations',
@@ -240,6 +242,8 @@ Future<void> runAmbientJourney(
         evidence.addAll(await ambientStartLoss(tester, channel, f));
       case 'ambient-seek-loss':
         evidence.addAll(await ambientSeekLoss(tester, channel, f));
+      case 'ambient-stop-loss':
+        evidence.addAll(await ambientStopLoss(tester, channel, f));
       default:
         fail('Unknown ambient journey');
     }

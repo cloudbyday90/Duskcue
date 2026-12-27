@@ -30,7 +30,7 @@ export function createAmbientStartLoss(trace, channels) {
         },
         route(method, path) {
             if (method !== 'POST') return undefined;
-            if (this.armed && path === ambientStartWitnessPath) return { ambientWitness: true };
+            if (this.armed && path === ambientStartWitnessPath) return { ambientWitness: 'start' };
             if (path === legacyStart) return { refuseLegacy: true };
         },
         admit(entry) {
