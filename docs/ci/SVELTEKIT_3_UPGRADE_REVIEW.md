@@ -1,5 +1,11 @@
 # SvelteKit 3 dependency PR review
 
+## December 27 review
+
+The random draw across the two open Dependabot PRs selected [#6](https://github.com/cloudbyday90/Duskcue/pull/6). The fetched head `7ba19d1fbc843d0c13e13b7752a6f99765c2f810` contains only the previously tested manifest and lockfile blobs. Their exact local trial failed configuration. The proposed Kit 3.1.0 also predates the 3.1.1 fixes below. GitHub refused a normal branch rebase due to conflicts. Keep the current web stack until a patched major migration passes the application checks.
+
+The [documented rebase command](https://docs.github.com/en/enterprise-cloud%40latest/code-security/reference/supply-chain-security/dependabot-pull-request-comment-commands) also ran. [Dependabot declined to rewrite the branch](https://github.com/cloudbyday90/Duskcue/pull/6#issuecomment-8131808170) because it detected external edits. Preserve those commits. Recreating the PR would overwrite them. The compatible [cookie patch](../security/COOKIE_0183_REVIEW.md) can be tested independently.
+
 ## December 2 status
 
 [Dependabot #6](https://github.com/cloudbyday90/Duskcue/pull/6) is the only open PR. GitHub reports it as conflicting and the supported rebase command refuses. Remote head `7ba19d1fbc843d0c13e13b7752a6f99765c2f810` and the package blobs match the earlier local trial. Neither web nor desktop inputs changed in the ambient increment. The known configuration failure still applies and the compatible maintenance versions stay in use. The PR remains open and unmerged. [GitHub's Dependabot PR documentation](https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/manage-your-dependency-security/manage-dependabot-prs).
