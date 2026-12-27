@@ -10,6 +10,12 @@ This document defines the implementation sequence for Duskcue. Each phase is dep
 
 Follow the Research → Document → Implement methodology in [CONTEXT.md](CONTEXT.md). Before finalizing a feature or domain design, resolve open decisions through [Design review with grill-me](CONTEXT.md#design-review-with-grill-me). Start with `$grill-me` and the phase or plan to examine, or load the [local skill](.agents/skills/grill-me/SKILL.md) directly. Record the confirmed decisions in that phase's authoritative documents before implementing them. Continue already agreed work without repeating settled questions unless new evidence changes the design.
 
+## December 27 Android ambient Stop recovery
+
+Implementation `e96e7df` completed the [lost Stop response case](docs/design/ANDROID_AMBIENT_STOP_RECOVERY.md#combined-runtime-outcome). The native owner retains an uncertain withdrawal, blocks repeat commands and verifies cleanup through authenticated reads. The combined run passed 22 Android journeys and the Windows FFmpeg worker guard. The separate [cookie patch](docs/security/COOKIE_0183_REVIEW.md) at `565ff27` passed locked server and desktop checks.
+
+Next, qualify a lost successful renewal response against the same real owner and server. Preserve the existing cases and deadlines. Require evidence of the lease and exact output before explicit Play. Confirm retirement after expiry. Production attachment, shared caps, provider playback and DVR stay deferred.
+
 ## December 2 Android ambient seek recovery
 
 The [seek recovery design and outcome](docs/design/ANDROID_AMBIENT_SEEK_RECOVERY.md) record Astra's review and the ninth ambient journey. The owner retains the seek operation across a lost acceptance and a failed viewer read, then verifies the exact replacement before enabling explicit Play. Both APKs, 22 focused Flutter tests, 51 host tests and all 21 combined Android journeys plus the worker guard passed. PostgreSQL confirmed the same viewer, two retired outputs and settled cleanup. Next, verify a lost accepted withdrawal or Stop response with the actual Android owner.

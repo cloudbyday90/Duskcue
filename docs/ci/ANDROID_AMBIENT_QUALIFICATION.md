@@ -1,6 +1,18 @@
 # Android ambient playback qualification
 
-## Status
+## December 27 withdrawal evidence
+
+Run the existing managed `android-playback` preset with verified media and both APK checks. Preserve the worker guard and all groups. The [Stop recovery contract](../design/ANDROID_AMBIENT_STOP_RECOVERY.md) adds `ambient-stop-loss` after the lost Start and seek stages. A successful Android test alone is insufficient. Require all of the following evidence from the same run.
+
+1. The test gateway sees a complete accepted withdrawal for the exact playing Start before losing the response. Refuse any following mutation or output read while the witness is armed.
+2. The app keeps the exact Start and output during the lost acknowledgement and an injected failed settlement check. Check status remains usable. Repeated Stop and a new channel are refused.
+3. A second explicit Check verifies settlement. The journal clears, the service detaches and an independent read confirms release.
+4. PostgreSQL attributes a distinct viewer and single released output to this case. Preserve both previous fault witnesses, the personal-history sentinel, the original interactive row and the zero-unsettled check.
+5. Verify the source and tool digests, the shared thirty-minute native deadline and the root cleanup result. Retire the four confirmed idle emulator images under the [storage procedure](../operations/DEVELOPMENT_STORAGE.md).
+
+The [combined run](../design/ANDROID_AMBIENT_STOP_RECOVERY.md#combined-runtime-outcome) passed all five checks, with 22 journeys and the separate FFmpeg guard. The ten ambient stages include the seven baseline cases below. Each of the three added cases has a separate response-loss witness. Production attachment remains off.
+
+## November baseline
 
 Confirmed acceptance contract, November 8, 2026. [Design](../design/VOD_ANDROID_AMBIENT_MIGRATION.md#complete-shared-contract--confirmed-at-8c8cb53) records Q1–Q9 and the complete implementation contract confirmed by the operator. [Security](../security/ANDROID_AMBIENT_TRANSPORT.md) owns native transport limits and the accepted public-completion guarantee, including private audio/codec housekeeping exclusions. The seven current ambient journeys pass against actual Android/PostgreSQL/HTTP/TLS/FFmpeg. This bounded milestone does not complete the remaining owner/fault matrix or enable production attachment/caps. Current evidence below supersedes historical compiler-admission refusals and earlier APKs; failed attempts remain failed.
 

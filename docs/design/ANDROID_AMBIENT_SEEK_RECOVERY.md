@@ -50,4 +50,4 @@ The guarded run took **21 minutes and 8 seconds** including build and cleanup. S
 
 ## Next increment
 
-Qualify a lost accepted withdrawal or Stop response in the actual Android owner. Verify one mutation, retention of the exact cleanup identity while the result is uncertain, read-only settlement and observed cleanup before releasing the local barrier or starting another viewer.
+The [Stop recovery increment](ANDROID_AMBIENT_STOP_RECOVERY.md#combined-runtime-outcome) qualified a lost accepted withdrawal in the actual Android owner. It verified one mutation, retention of the exact cleanup identity, read-only settlement and observed cleanup before releasing the local barrier.
