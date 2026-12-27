@@ -1,5 +1,26 @@
 # Development tooling security
 
+## December 27, 2026 Vite maintenance
+
+At `7ff79376e72a7f6f2b0e33ddaf898fb64ad6111f` both clean npm lockfiles and installed copies resolved Vite 8.1.6. Dependabot [44](https://github.com/cloudbyday90/Duskcue/security/dependabot/44) covers web and [45](https://github.com/cloudbyday90/Duskcue/security/dependabot/45) covers desktop. Both clients declare Vite directly for development. Web invokes Vite and the desktop development command delegates to web on loopback. The web lockfile also resolves Vite through peer dependencies. The [upstream advisory](https://github.com/vitejs/vite/security/advisories/GHSA-p4f5-76q4-ffq7) affects network-exposed development servers. The lockfiles establish a package match. They do not establish network exposure or compromise.
+
+Prefer [Vite 8.1.7](https://github.com/vitejs/vite/releases/tag/v8.1.7) in both manifests and lockfiles. Raising the minimum prevents selecting 8.1.6 on a fresh resolution. The tradeoff is a required Rolldown update and two fresh client builds. Keep loopback development defaults and existing access restrictions. A host restriction alone leaves affected package copies on disk. A larger toolchain migration would add unrelated compatibility work.
+
+Baseline SHA-256 values are `64c1c98109286fc0064ff010042c95f88e7b79d7cbba35e87a8baa19fa7f2a80` for `clients/web/package-lock.json` and `7eca2224abe1772e5445e64fa70b0dd4a862ec42885e5e0a225cd481940b42eb` for `clients/desktop/package-lock.json`. The installed API and loopback configuration checks and the twelve existing editor safeguards passed on both baseline clients. These checks cover compatibility. The corrected version and verified package integrity are the security checks.
+
+### December verification
+
+Both manifests now require `^8.1.7`. The lockfiles and clean installations resolve exactly 8.1.7 with the registry SHA-512 integrity. Rolldown 1.1.8 replaces 1.1.5 and all 15 optional platform bindings match it. The optional WASI binding requires `@napi-rs/wasm-runtime` 1.1.6 in place of 1.2.5. The check compared every changed registry entry in each lockfile. It preserved the prior compatible pluginutils, wasm-util and tslib entries.
+
+| Lockfile | SHA-256 after patch |
+| --- | --- |
+| `clients/web/package-lock.json` | `1e204ed65cf222afbc71c245cff5f6c7fd8a00ca6228a5c547036763e55aeba4` |
+| `clients/desktop/package-lock.json` | `391b2f3ca16600187356e1e5f708d8fdef62688f877b4aee212769e6173ded04` |
+
+The managed `web-install` and `desktop-install` ran with lifecycle scripts disabled. Both copies passed API and loopback configuration checks. All twelve `vite-editor-qualify` cases passed again. `npm audit` reported no Vite finding and no desktop finding. It still reported one high and two low web findings involving SvelteKit and its adapters. Keep the [SvelteKit migration](../ci/SVELTEKIT_3_UPGRADE_REVIEW.md) separate. The verification covers the checkout and local builds. No deployment or running server was changed.
+
+The guarded `web-check` reported zero errors and warnings. `web-unit` passed the Node tests and all 582 Vitest cases in 44 files. `web-build` passed with adapter-node and `desktop-build` passed with adapter-static. Both builds emitted plugin timing notices. The installed-package checks used local APIs and never exposed a development server to the network.
+
 ## October 24, 2026 dependency maintenance
 
 This document owns the development-tool dependency decision and its qualification. [IPTV.md](../design/IPTV.md) owns the subsequent IPTV transport milestone. This is a targeted response to six supplied Dependabot alerts, not a repository security audit or a release.

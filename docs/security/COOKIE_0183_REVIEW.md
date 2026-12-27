@@ -10,4 +10,4 @@ The upstream advisory concerns private cookies after a process fork. The prior l
 
 The local lockfile matches the fetched PR head byte for byte. Cargo resolved cookie 0.18.3 through Tauri and Wry in the desktop graph. The locked desktop and server checks passed, and the Android tests ran against the same workspace lockfile. The checks emitted existing unused dependency and future compatibility warnings. No new feature, authentication setting or direct dependency was enabled.
 
-Keep the patch on main. The [conflicting web upgrade](../ci/SVELTEKIT_3_UPGRADE_REVIEW.md#december-27-review) requires a separate migration. Neither PR was merged.
+Commit `565ff27` carries the patch on main. GitHub subsequently reported #7 closed with no merge. The [conflicting web upgrade](../ci/SVELTEKIT_3_UPGRADE_REVIEW.md#december-27-review) requires a separate migration.
