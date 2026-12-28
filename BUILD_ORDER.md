@@ -10,11 +10,17 @@ This document defines the implementation sequence for Duskcue. Each phase is dep
 
 Follow the Research → Document → Implement methodology in [CONTEXT.md](CONTEXT.md). Before finalizing a feature or domain design, resolve open decisions through [Design review with grill-me](CONTEXT.md#design-review-with-grill-me). Start with `$grill-me` and the phase or plan to examine, or load the [local skill](.agents/skills/grill-me/SKILL.md) directly. Record the confirmed decisions in that phase's authoritative documents before implementing them. Continue already agreed work without repeating settled questions unless new evidence changes the design.
 
+## December 28 Android interactive diagnostics and combined acceptance
+
+Commit `84affe9` on main implements [bounded diagnostics](docs/ci/ANDROID_INTERACTIVE_DIAGNOSTICS.md). The Android owner retains the log producer and forward through readiness persistence. Typed host steps and player measurements distinguish command, initialization and cleanup failures. The [combined run](docs/ci/ANDROID_INTERACTIVE_DIAGNOSTICS.md#combined-acceptance) passed the worker guard and 24 emulator journeys within one thirty-minute deadline. The earlier telemetry stop and ADB interruption remain separate observations. Production attachment and shared caps remain off.
+
+Next, qualify a [patched SvelteKit migration](docs/ci/SVELTEKIT_3_UPGRADE_REVIEW.md#december-28-alert-review). Verify supported versions, compatible adapters, server and static build targets, protected routes and existing UI behavior. Preserve the current Vite fixes. Resume Android controller and resource-failure tests separately. Keep the new observations for any recurring ADB loss.
+
 ## December 28 Android ambient scope changes
 
 Commit `31abec7` on main implements [ambient scope changes](docs/design/ANDROID_AMBIENT_SCOPE.md) during journal writes and player release. The app pauses and hides the old player while retaining cleanup. A profile change preserves same-session cleanup evidence. A stronger change discards valid local evidence once owned work settles. The [focused tests](docs/ci/ANDROID_AMBIENT_QUALIFICATION.md#december-28-results-for-the-scope-tests) passed twelve ambient and two relay journeys separately. Four combined runs passed the worker guard and both interactive scope cases but stopped in the interactive group. Production attachment and shared caps remain off.
 
-Next, [distinguish interactive startup and command failures](docs/design/ANDROID_AMBIENT_SCOPE.md#recommendation-and-next-work) with bounded, redacted ADB and HTTP diagnostics. Repeat all 24 Android journeys under the shared deadline without automatic retries. The [patched SvelteKit migration](docs/ci/SVELTEKIT_3_UPGRADE_REVIEW.md#december-27-review) remains a separate security priority.
+The [diagnostics follow-up](docs/ci/ANDROID_INTERACTIVE_DIAGNOSTICS.md#combined-acceptance) closed the combined gate for this work.
 
 ## December 28 VOD household wait qualification
 

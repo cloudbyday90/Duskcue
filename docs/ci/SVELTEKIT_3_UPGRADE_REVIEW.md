@@ -1,5 +1,11 @@
 # SvelteKit 3 dependency PR review
 
+## December 28 alert review
+
+GitHub returned no open pull requests and no remote Dependabot branches. Five alerts remained open. Four affected `@sveltejs/kit` and one affected the Rust dependency graph. Alerts 40 and 38 list 3.1.1 as the first patched Kit version. Alerts 33 and 32 list 3.0.0. The [high-severity advisory](https://github.com/advisories/GHSA-3r8g-jcqq-3p5j) concerns form parsing for remote functions. Dependency presence alone does not establish application exposure.
+
+After the [Android combined pass](ANDROID_INTERACTIVE_DIAGNOSTICS.md#combined-acceptance), prioritize the supported Kit migration. Recheck advisories and adapter compatibility at implementation time. Preserve the Vite security update, validate both the built server and static client, and verify authentication, request handling, accessibility and normal navigation. The migration addresses multiple dependency alerts but changes application configuration, so require real build and browser evidence before adoption. Address the Rust alert independently. No dependency changed during the diagnostics work.
+
 ## December 27 review
 
 **Final disposition.** At the maintainer's request, #6 was closed without merging. The remote branch contained only the bot's rejected dependency commit. An exact-tip deletion removed the branch. The PR ref still resolved to `7ba19d1`, and main stayed at `47e40ef` during cleanup.
