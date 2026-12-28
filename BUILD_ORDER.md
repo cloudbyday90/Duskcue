@@ -10,11 +10,17 @@ This document defines the implementation sequence for Duskcue. Each phase is dep
 
 Follow the Research → Document → Implement methodology in [CONTEXT.md](CONTEXT.md). Before finalizing a feature or domain design, resolve open decisions through [Design review with grill-me](CONTEXT.md#design-review-with-grill-me). Start with `$grill-me` and the phase or plan to examine, or load the [local skill](.agents/skills/grill-me/SKILL.md) directly. Record the confirmed decisions in that phase's authoritative documents before implementing them. Continue already agreed work without repeating settled questions unless new evidence changes the design.
 
+## December 28 SvelteKit 3 migration
+
+Commit `f1aa1c2` on main implements the [coordinated upgrade](docs/ci/SVELTEKIT_3_MIGRATION.md#local-verification) to Kit 3.7.0 with matched Node and static adapters. It preserves Vite 8.1.7, checks the public origin and separate cookies, validates internal navigation and keeps Pause responsive through recovery. The compiled desktop shell, standalone Node build and Windows framework cases passed. Two guarded browser runs covered 172 distinct passes. Fresh Linux input for three caption cases and actual WebView2 remain separate CI checks.
+
+Next, review [Dependabot alert 43](https://github.com/cloudbyday90/Duskcue/security/dependabot/43) independently. Identify which locked dependencies require `rsa`, verify the available supported upgrade path and qualify affected builds and interoperability before adopting changes. Resume the Android ambient controller and resource-failure cases separately. Production attachment and shared caps remain off.
+
 ## December 28 Android interactive diagnostics and combined acceptance
 
 Commit `84affe9` on main implements [bounded diagnostics](docs/ci/ANDROID_INTERACTIVE_DIAGNOSTICS.md). The Android owner retains the log producer and forward through readiness persistence. Typed host steps and player measurements distinguish command, initialization and cleanup failures. The [combined run](docs/ci/ANDROID_INTERACTIVE_DIAGNOSTICS.md#combined-acceptance) passed the worker guard and 24 emulator journeys within one thirty-minute deadline. The earlier telemetry stop and ADB interruption remain separate observations. Production attachment and shared caps remain off.
 
-Next, qualify a [patched SvelteKit migration](docs/ci/SVELTEKIT_3_UPGRADE_REVIEW.md#december-28-alert-review). Verify supported versions, compatible adapters, server and static build targets, protected routes and existing UI behavior. Preserve the current Vite fixes. Resume Android controller and resource-failure tests separately. Keep the new observations for any recurring ADB loss.
+The [alert review](docs/ci/SVELTEKIT_3_UPGRADE_REVIEW.md#december-28-alert-review) led to the coordinated web migration above. Keep the new observations for any recurring ADB loss.
 
 ## December 28 Android ambient scope changes
 
@@ -2026,9 +2032,8 @@ All CRUD operations were implemented as part of Task 1 (natural to include when 
 
    | File | Purpose |
    |---|---|
-   | `clients/web/package.json` | SvelteKit/Svelte 5/Vite devDependencies — `@sveltejs/kit` ^2.57, `@sveltejs/adapter-node` ^5.2, `@sveltejs/vite-plugin-svelte` ^5.0, `svelte` ^5.55, `vite` ^6.0 |
-   | `clients/web/svelte.config.js` | SvelteKit config with `adapter-node` (Docker/self-hosted target) and `vitePreprocess` |
-   | `clients/web/vite.config.js` | Vite config with SvelteKit plugin and dev-mode API proxy (`/api`, `/health` → `DUSKCUE_BACKEND_URL` or `localhost:48027`) |
+   | `clients/web/package.json` | SvelteKit 3, Svelte 5 and Vite 8 with `#lib/*` package imports |
+   | `clients/web/vite.config.js` | SvelteKit plugin, preprocessing, Node and static adapters, Paraglide and development proxy for `/api`, `/health` and `/metrics` |
    | `clients/web/src/app.html` | SvelteKit HTML shell with `%sveltekit.head%` / `%sveltekit.body%`, `data-sveltekit-preload-data="hover"` |
    | `clients/web/src/routes/+layout.svelte` | Root layout (Svelte 5 runes — `$props()`, `{@render children()}`) |
    | `clients/web/src/routes/+page.svelte` | Minimal placeholder home page |
