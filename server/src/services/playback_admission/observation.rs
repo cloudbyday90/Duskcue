@@ -3,7 +3,67 @@
 // Licensed under AGPL-3.0. See LICENSE for details.
 
 use super::AdmissionError;
-use std::{cell::RefCell, future::Future, time::Instant};
+use std::{
+    cell::{Cell, RefCell},
+    future::Future,
+    time::Instant,
+};
+
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum Stage {
+    Lookup,
+    Current,
+    Delivery,
+    Projection,
+}
+
+pub(super) enum Read {
+    Settlement,
+    Readiness(Stage),
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(super) enum Source {
+    Local,
+    Gate,
+    Transaction,
+}
+
+tokio::task_local! {
+    static READINESS: Cell<(Stage, Source)>;
+}
+
+pub(crate) fn stage(next: Stage) {
+    let _ = READINESS.try_with(|state| state.set((next, Source::Local)));
+}
+
+pub(super) fn source(next: Source) -> Option<Stage> {
+    READINESS
+        .try_with(|state| {
+            let (stage, _) = state.get();
+            state.set((stage, next));
+            stage
+        })
+        .ok()
+}
+
+pub(crate) async fn readiness<T>(
+    future: impl Future<Output = Result<T, AdmissionError>>,
+) -> Result<T, AdmissionError> {
+    if !tracing::enabled!(target: "duskcue::readiness", tracing::Level::DEBUG) {
+        return future.await;
+    }
+    READINESS.scope(Cell::new((Stage::Lookup, Source::Local)), async {
+        let result = future.await;
+        if let Err(error) = &result {
+            READINESS.with(|state| {
+                let (stage, source) = state.get();
+                tracing::debug!(target: "duskcue::readiness", ?stage, ?source, ?error, "readiness refused");
+            });
+        }
+        result
+    }).await
+}
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum Phase {
@@ -79,10 +139,13 @@ pub(super) fn cleanup() {
     let _ = TRACE.try_with(|trace| trace.borrow_mut().cleanup_started = Some(Instant::now()));
 }
 
-pub(super) async fn settlement<T>(
+pub(super) async fn transaction<T>(
+    read: Read,
     future: impl Future<Output = Result<T, AdmissionError>>,
 ) -> Result<T, AdmissionError> {
-    if !tracing::enabled!(target: "duskcue::settlement", tracing::Level::DEBUG) {
+    if matches!(read, Read::Settlement)
+        && !tracing::enabled!(target: "duskcue::settlement", tracing::Level::DEBUG)
+    {
         return future.await;
     }
     let trace = RefCell::new(Trace {
@@ -111,10 +174,17 @@ pub(super) async fn settlement<T>(
                 let cleanup_ms = trace
                     .cleanup_started
                     .map_or(0, |start| start.elapsed().as_millis() as u64);
-                tracing::debug!(target: "duskcue::settlement", phase = ?trace.current,
-                    cause = trace.cause.unwrap_or("none"), error = ?result.as_ref().err(),
-                    acquire_ms, begin_ms, authentication_ms, instance_ms, authority_ms,
-                    compatibility_ms, snapshot_ms, commit_ms, cleanup_ms, "settlement read");
+                let cause = trace.cause.unwrap_or("none");
+                let error = result.as_ref().err();
+                if let Read::Readiness(stage) = read {
+                    tracing::debug!(target: "duskcue::readiness", ?stage, phase = ?trace.current,
+                        cause, ?error, acquire_ms, begin_ms, authority_ms, snapshot_ms,
+                        commit_ms, cleanup_ms, "readiness transaction");
+                } else {
+                    tracing::debug!(target: "duskcue::settlement", phase = ?trace.current,
+                        cause, ?error, acquire_ms, begin_ms, authentication_ms, instance_ms, authority_ms,
+                        compatibility_ms, snapshot_ms, commit_ms, cleanup_ms, "settlement read");
+                }
             });
             result
         })

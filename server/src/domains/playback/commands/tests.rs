@@ -31,6 +31,7 @@ mod faults;
 #[path = "../../../../tests/support/playback_admission_fixture.rs"]
 #[allow(dead_code)]
 mod fixture;
+mod readiness;
 mod reconfiguration;
 mod settlement;
 mod settlement_capacity;
@@ -152,10 +153,22 @@ async fn same_viewer_operations_preserve_revisions_progress_claims_and_cleanup()
 async fn command_protocol_retains_scope_readiness_delivery_and_confirmed_cleanup()
 -> anyhow::Result<()> {
     let _ = tracing_subscriber::fmt()
-        .with_env_filter("duskcue::settlement=debug")
+        .with_env_filter("duskcue::settlement=debug,duskcue::readiness=debug")
         .with_ansi(false)
         .try_init();
     tokio::time::timeout(std::time::Duration::from_secs(600), async {
+        database::run(readiness::contention).await?;
+        println!("VOD_COMMAND_CASE readiness_contention passed");
+        for probe in [
+            readiness::Probe::Lookup,
+            readiness::Probe::Current,
+            readiness::Probe::Delivery,
+        ] {
+            for before in [true, false] {
+                database::run(async |db| readiness::wire(db, probe, before).await).await?;
+                println!("VOD_COMMAND_CASE readiness_commit_fault passed");
+            }
+        }
         database::run(settlement_reads::profile_switch).await?;
         println!("VOD_COMMAND_CASE settlement_reads passed");
         database::run(settlement::boundaries).await?;

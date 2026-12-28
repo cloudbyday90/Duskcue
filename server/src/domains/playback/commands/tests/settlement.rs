@@ -133,6 +133,26 @@ pub(super) async fn retained_inspection(db: &database::Database) -> anyhow::Resu
             !super::super::settlement::register(&f.base.state, &f.owner, scope, id, intent.hash)
                 .await?
         );
+        let mut pending = db.pool.begin().await?;
+        sqlx::query("UPDATE playback_start_intents SET admission_fenced=true WHERE id=$1")
+            .bind(id)
+            .execute(&mut *pending)
+            .await?;
+        let (status, receipt) = f
+            .json(
+                Method::GET,
+                &format!("/api/v1/playback-commands/{id}"),
+                None,
+            )
+            .await?;
+        pending.rollback().await?;
+        anyhow::ensure!(
+            status == 200
+                && receipt["status"] == "preparing"
+                && receipt["lease_deadline"].is_null()
+                && receipt["ready"].is_null()
+                && receipt["stream_url"].is_null()
+        );
         let stop = f.base.state.vod_commands.prepare(id)?;
         let (began, started) = tokio::sync::oneshot::channel();
         let (finish, wait) = std::sync::mpsc::sync_channel(1);

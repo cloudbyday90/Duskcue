@@ -10,7 +10,7 @@ use super::{
 };
 use crate::{
     domains::household_security::types::Scope,
-    services::playback_admission::{AdmissionError, ReservationState},
+    services::playback_admission::{AdmissionError, ReservationState, observation},
     state::AppState,
 };
 use uuid::Uuid;
@@ -111,11 +111,22 @@ pub async fn status(
     scope: Scope,
     id: Uuid,
 ) -> Result<StatusResponse, CommandError> {
-    let owner = state
-        .playback_admission
-        .get()
-        .ok_or(CommandError::Unavailable)?;
-    Ok(representation::status(state, owner, scope, id, false, None).await?)
+    use settlement::readiness::{Lookup, lookup};
+    observation::readiness(async {
+        let owner = state
+            .playback_admission
+            .get()
+            .ok_or(AdmissionError::Closed)?;
+        let idle = state.runtime_config.load().auth.session_idle_timeout_hours;
+        match lookup(owner, scope, id, idle).await? {
+            Lookup::Receipt(receipt) => Ok(receipt),
+            Lookup::Command(row, request) => {
+                representation::present(state, owner, row, request, false).await
+            }
+        }
+    })
+    .await
+    .map_err(CommandError::from)
 }
 
 pub async fn renew(

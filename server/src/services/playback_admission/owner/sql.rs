@@ -39,6 +39,7 @@ impl AdmissionOwner {
         T: Send + 'static,
         F: for<'a> FnOnce(&'a mut PgConnection) -> Work<'a, T> + Send + 'static,
     {
+        let _ = observation::source(observation::Source::Gate);
         let binding = {
             let gate = self.gate.lock().map_err(|_| AdmissionError::Closed)?;
             let entry = gate
@@ -53,7 +54,9 @@ impl AdmissionOwner {
         let owner = self.clone();
         self.sql(false, move |conn| {
             Box::pin(async move {
+                observation::phase(observation::Phase::Authority);
                 owner.ledger.check_on(conn, request, false, binding).await?;
+                observation::phase(observation::Phase::Snapshot);
                 action(conn).await
             })
         })
@@ -99,6 +102,7 @@ impl AdmissionOwner {
         T: Send + 'static,
         F: for<'a> FnOnce(&'a mut PgConnection) -> Work<'a, T> + Send + 'static,
     {
+        let stage = observation::source(observation::Source::Gate);
         let permit = self
             .commands
             .clone()
@@ -119,8 +123,13 @@ impl AdmissionOwner {
                 };
                 let work =
                     database::transaction(&owner.ledger.pool, async |conn| action(conn).await);
-                let result = match operation {
-                    Operation::SettlementRead => observation::settlement(work).await,
+                let result = match (operation, stage) {
+                    (Operation::SettlementRead, _) => {
+                        observation::transaction(observation::Read::Settlement, work).await
+                    }
+                    (Operation::Active, Some(stage)) => {
+                        observation::transaction(observation::Read::Readiness(stage), work).await
+                    }
                     _ => work.await,
                 };
                 let _ = send.send(result);
@@ -129,6 +138,14 @@ impl AdmissionOwner {
             drop(gate);
             receive
         };
-        receive.await.map_err(|_| AdmissionError::Storage)?
+        let result = receive.await.unwrap_or(Err(AdmissionError::Storage));
+        if stage.is_some() {
+            let _ = observation::source(if result.is_err() {
+                observation::Source::Transaction
+            } else {
+                observation::Source::Local
+            });
+        }
+        result
     }
 }

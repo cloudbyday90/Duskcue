@@ -61,4 +61,4 @@ GitHub reported no open pull requests or Dependabot branches at both checks. No 
 
 ## Next work
 
-Trace the separate readiness failures through the pending, load, current-output and delivery checks. Exercise overlapping admission and observation for the same household with a controlled lock holder and bounded connection faults. Keep the authority lock, read deadlines and refusal assertions. The original Android 503 and subsequent intermittent readiness refusals have no proven common cause. Follow with profile and stronger session transitions while storage and player release are still completing. Production attachment and shared-cap enforcement remain disabled.
+The [readiness investigation](VOD_READINESS_READS.md) follows concurrent admission through the initial lookup, current-output and delivery checks. The original Android 503 and subsequent intermittent readiness refusals have no proven common cause. Follow with profile and stronger session transitions while storage and player release are still completing. Production attachment and shared-cap enforcement remain disabled.

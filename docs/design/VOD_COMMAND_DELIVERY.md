@@ -1,5 +1,9 @@
 # VOD command and delivery protocol
 
+## Readiness observation
+
+The [December 28 readiness review](VOD_READINESS_READS.md) covers concurrent Start and status, current session checks, committed receipt inspection, separate delivery authorization and diagnostics for temporary refusals. Status never advances a lease or authorizes a replacement Start.
+
 ## Version-two successor
 
 The user confirmed the complete [same-viewer reconfiguration contract](VOD_RECONFIGURATION.md) after `17970cb`. Its modular implementation advances this isolated lane to explicit protocol two, preserving original Start/history attribution while adding conditional retained operations, immutable output revisions, separate checkpoints, shared recovery budgets and bounded child receipts. Version-one receipts retain their original evidence and cannot become new protocol-two starts. This document preserves the first increment's design and qualification history; the successor authority owns current implementation outcomes and limits. Normal production attachment, all-client migration and shared-cap enforcement remain deferred.

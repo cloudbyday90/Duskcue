@@ -8,7 +8,11 @@ use super::{
 };
 use crate::{
     domains::household_security::types::Scope,
-    services::playback_admission::{AdmissionError, AdmissionOwner, Request, vod},
+    services::playback_admission::{
+        AdmissionError, AdmissionOwner, Request,
+        observation::{self, Stage},
+        vod,
+    },
     state::AppState,
 };
 use std::sync::{Arc, atomic::Ordering};
@@ -79,6 +83,17 @@ pub(super) async fn status(
     if intent.is_some_and(|hash| row.intent_hash != hash) {
         return Err(AdmissionError::Conflict);
     }
+    present(state, owner, row, request, cleanup).await
+}
+
+pub(super) async fn present(
+    state: &AppState,
+    owner: &Arc<AdmissionOwner>,
+    row: CommandRow,
+    request: Request,
+    cleanup: bool,
+) -> Result<StatusResponse, AdmissionError> {
+    let id = request.id;
     let mut ready = None;
     let mut stream_url = None;
     let status = if row.reservation_state == "released" {
@@ -148,6 +163,7 @@ async fn current(
     request: Request,
     original: &CommandRow,
 ) -> Result<Playing, AdmissionError> {
+    observation::stage(Stage::Current);
     let Some(viewer) = state.vod_commands.get(request.id) else {
         return Ok(Playing::state("uncertain"));
     };
@@ -192,7 +208,9 @@ async fn current(
     {
         return Ok(Playing::state("unavailable"));
     }
+    observation::stage(Stage::Delivery);
     let output = delivery::authorize(state, owner, request, row.id).await?;
+    observation::stage(Stage::Projection);
     let value: ReadyResponse = serde_json::from_value(row.result.ok_or(AdmissionError::Storage)?)
         .map_err(|_| AdmissionError::Storage)?;
     if value.output_revision != Some(output.id)

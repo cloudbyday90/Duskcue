@@ -33,7 +33,9 @@ pub(super) async fn row(
     conn: &mut PgConnection,
     id: Uuid,
 ) -> Result<Option<IntentRow>, AdmissionError> {
-    Ok(sqlx::query_as("SELECT household_id,session_id,credential_version,transport,profile_id,profile_revision,intent_hash,instance_id,admission_fenced,preparation_complete,promoted,clock_timestamp() AS observed_at FROM playback_start_intents WHERE id=$1 FOR UPDATE")
+    Ok(sqlx::query_as("SELECT household_id,session_id,credential_version,transport,profile_id,profile_revision,
+        intent_hash AS start_hash,instance_id AS start_instance,admission_fenced,preparation_complete,
+        promoted,clock_timestamp() AS observed_at FROM playback_start_intents WHERE id=$1 FOR UPDATE")
         .bind(id).fetch_optional(conn).await?)
 }
 
@@ -153,35 +155,45 @@ pub(in crate::domains::playback::commands) async fn pending(
                 if saved.household_id != scope.user {
                     return Ok(None);
                 }
-                actor(&saved, scope)?;
-                if saved.profile_id != Some(scope.profile)
-                    || saved.profile_revision != Some(revision)
-                    || hash
-                        .is_some_and(|hash| saved.intent_hash.as_deref() != Some(hash.as_slice()))
-                {
-                    return Err(AdmissionError::Conflict);
-                }
-                if saved.promoted {
-                    return Ok(None);
-                }
-                let status = if saved.instance_id != instance && !saved.preparation_complete {
-                    "uncertain"
-                } else if saved.admission_fenced {
-                    if saved.preparation_complete {
-                        "withdrawn"
-                    } else {
-                        "withdrawing"
-                    }
-                } else {
-                    "preparing"
-                };
-                Ok(Some(super::super::types::StatusResponse::receipt(
-                    id,
-                    status,
-                    saved.observed_at,
-                    None,
-                )))
+                classify(&saved, scope, revision, instance, id, hash)
             })
         })
         .await
+}
+
+pub(super) fn classify(
+    saved: &IntentRow,
+    scope: Scope,
+    revision: i64,
+    instance: Uuid,
+    id: Uuid,
+    hash: Option<[u8; 32]>,
+) -> Result<Option<super::super::types::StatusResponse>, AdmissionError> {
+    actor(saved, scope)?;
+    if saved.profile_id != Some(scope.profile)
+        || saved.profile_revision != Some(revision)
+        || hash.is_some_and(|hash| saved.intent_hash.as_deref() != Some(hash.as_slice()))
+    {
+        return Err(AdmissionError::Conflict);
+    }
+    if saved.promoted {
+        return Ok(None);
+    }
+    let status = if saved.instance_id != instance && !saved.preparation_complete {
+        "uncertain"
+    } else if saved.admission_fenced {
+        if saved.preparation_complete {
+            "withdrawn"
+        } else {
+            "withdrawing"
+        }
+    } else {
+        "preparing"
+    };
+    Ok(Some(super::super::types::StatusResponse::receipt(
+        id,
+        status,
+        saved.observed_at,
+        None,
+    )))
 }

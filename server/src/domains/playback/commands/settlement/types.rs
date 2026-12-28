@@ -14,7 +14,9 @@ pub(super) struct IntentRow {
     pub transport: i16,
     pub profile_id: Option<Uuid>,
     pub profile_revision: Option<i64>,
+    #[sqlx(rename = "start_hash")]
     pub intent_hash: Option<Vec<u8>>,
+    #[sqlx(rename = "start_instance")]
     pub instance_id: Uuid,
     pub admission_fenced: bool,
     pub preparation_complete: bool,

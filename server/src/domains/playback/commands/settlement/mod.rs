@@ -4,6 +4,7 @@
 
 mod database;
 pub(super) mod handlers;
+pub(super) mod readiness;
 mod service;
 mod snapshot;
 mod types;

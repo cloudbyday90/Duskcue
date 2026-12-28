@@ -43,6 +43,8 @@ pub(super) async fn pruning(db: &database::Database) -> anyhow::Result<()> {
         anyhow::ensure!(status==409,"an old UUID is not proof that an unindexed legacy reservation is settled");
         let (_, reply)=f.json(Method::GET,&format!("/api/v1/playback-commands/{id}/settlement"),None).await?;
         anyhow::ensure!(reply["status"]=="settled" && reply["admission_fenced"]==true);
+        let (status, _) = f.json(Method::GET, &format!("/api/v1/playback-commands/{id}"), None).await?;
+        anyhow::ensure!(status == 410, "readiness must honor the permanent receipt cutoff");
         let (status,_)=f.json(Method::POST,"/api/v1/playback-commands",Some(f.start_body(id,false,false))).await?;
         anyhow::ensure!(status==410);
         let held_present:bool=sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM playback_start_intents WHERE id=$1 AND NOT preparation_complete)").bind(held).fetch_one(&db.pool).await?;

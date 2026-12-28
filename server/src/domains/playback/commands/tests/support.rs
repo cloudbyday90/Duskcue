@@ -264,13 +264,20 @@ impl Fixture {
                         None,
                     )
                     .await?;
-                anyhow::ensure!(status.is_success(), "status refused: {value}");
+                if !status.is_success() {
+                    let code = value["code"]
+                        .as_str()
+                        .and_then(|name| name.strip_prefix("VOD_COMMAND_"))
+                        .and_then(|suffix| suffix.parse::<u8>().ok())
+                        .filter(|code| (1..=11).contains(code));
+                    anyhow::bail!("readiness refused: {status}, command error {code:?}");
+                }
                 if value["status"] == "ready" {
                     return Ok::<_, anyhow::Error>(value);
                 }
                 anyhow::ensure!(
                     value["status"] == "preparing" || value["status"] == "uncertain",
-                    "preparation stopped: {value}"
+                    "unexpected preparation state"
                 );
                 tokio::time::sleep(Duration::from_millis(25)).await;
             }
