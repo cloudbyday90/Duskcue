@@ -10,11 +10,17 @@ This document defines the implementation sequence for Duskcue. Each phase is dep
 
 Follow the Research → Document → Implement methodology in [CONTEXT.md](CONTEXT.md). Before finalizing a feature or domain design, resolve open decisions through [Design review with grill-me](CONTEXT.md#design-review-with-grill-me). Start with `$grill-me` and the phase or plan to examine, or load the [local skill](.agents/skills/grill-me/SKILL.md) directly. Record the confirmed decisions in that phase's authoritative documents before implementing them. Continue already agreed work without repeating settled questions unless new evidence changes the design.
 
+## December 28 concurrent readiness qualification
+
+Commit `bbd5b94` on main completed the [readiness investigation](docs/design/VOD_READINESS_READS.md). The status GET checks the committed intent and command in one authorized transaction. It retains independent current-output and delivery checks, existing lock and deadline limits and immediate refusal on uncertain commit. The final Windows run passed 52 command cases, including real overlapping admission and six connection faults. Production attachment and shared caps remain disabled.
+
+Next, isolate the [intermittent Stop refusal](docs/design/VOD_READINESS_READS.md#next-work) during transcode-cap qualification. Attribute household contention across the monitor, Stop and retirement before changing lock duration or ownership. Then test account and profile changes during journal writes and player release. The [patched SvelteKit migration](docs/ci/SVELTEKIT_3_UPGRADE_REVIEW.md#december-27-review) remains a separate security priority.
+
 ## December 28 profile-switch settlement qualification
 
 Commit `746c0f3` on main completed [settlement read qualification](docs/design/VOD_SETTLEMENT_READS.md). The server checks current authority and reads a committed receipt snapshot in one transaction. The controlled test reproduced the previous 503 under an intent lock. All 45 server command cases passed. The [combined Android workflow](docs/ci/ANDROID_AMBIENT_QUALIFICATION.md#december-28-settlement-regression) passed the worker guard and 23 journeys in one run, including profile-switch cleanup. Production attachment and shared caps remain off.
 
-Next, isolate intermittent playback readiness refusals during concurrent admission. Use bounded phase diagnostics and real household-lock and connection faults. Keep the independent status assertions and existing limits. Then test account and profile changes during journal writes and player release. The [patched SvelteKit migration](docs/ci/SVELTEKIT_3_UPGRADE_REVIEW.md#december-27-review) remains a separate security priority.
+The separate readiness failures led to the concurrent qualification above. The evidence does not establish a common cause with the original Android refusal.
 
 ## December 27 Android ambient renewal recovery
 
