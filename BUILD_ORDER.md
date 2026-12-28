@@ -10,11 +10,17 @@ This document defines the implementation sequence for Duskcue. Each phase is dep
 
 Follow the Research → Document → Implement methodology in [CONTEXT.md](CONTEXT.md). Before finalizing a feature or domain design, resolve open decisions through [Design review with grill-me](CONTEXT.md#design-review-with-grill-me). Start with `$grill-me` and the phase or plan to examine, or load the [local skill](.agents/skills/grill-me/SKILL.md) directly. Record the confirmed decisions in that phase's authoritative documents before implementing them. Continue already agreed work without repeating settled questions unless new evidence changes the design.
 
+## December 28 Stop and retirement qualification
+
+Commit `67a7c20` on main implements the [Stop contention review](docs/design/VOD_STOP_CONTENTION.md). One locked decision rechecks the credential, validates ownership and retires eligible local work. The admission owner signals cancellation and cleanup after confirmed commit even if the caller disconnects. Controlled tests identified a monitor blocking Stop and reproduced the old token-rotation race. All 56 command cases and 27 reconfiguration cases passed in separate Windows runs on the same source. Production attachment and shared caps remain off.
+
+Next, [attribute household waits during preparation, active status checks and history cleanup](docs/design/VOD_STOP_CONTENTION.md#next-work). Measure time between statements and reduce repeated lookups where safe. Preserve revocation, lock order, deadlines and independent failures. Then test account and profile changes during Android journal writes and player release. The [patched SvelteKit migration](docs/ci/SVELTEKIT_3_UPGRADE_REVIEW.md#december-27-review) remains a separate security priority.
+
 ## December 28 concurrent readiness qualification
 
 Commit `bbd5b94` on main completed the [readiness investigation](docs/design/VOD_READINESS_READS.md). The status GET checks the committed intent and command in one authorized transaction. It retains independent current-output and delivery checks, existing lock and deadline limits and immediate refusal on uncertain commit. The final Windows run passed 52 command cases, including real overlapping admission and six connection faults. Production attachment and shared caps remain disabled.
 
-Next, isolate the [intermittent Stop refusal](docs/design/VOD_READINESS_READS.md#next-work) during transcode-cap qualification. Attribute household contention across the monitor, Stop and retirement before changing lock duration or ownership. Then test account and profile changes during journal writes and player release. The [patched SvelteKit migration](docs/ci/SVELTEKIT_3_UPGRADE_REVIEW.md#december-27-review) remains a separate security priority.
+The [intermittent Stop refusal](docs/design/VOD_READINESS_READS.md#next-work) led to the investigation above. The controlled chain establishes a possible cause. The original holder remains unknown.
 
 ## December 28 profile-switch settlement qualification
 
