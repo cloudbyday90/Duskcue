@@ -10,11 +10,17 @@ This document defines the implementation sequence for Duskcue. Each phase is dep
 
 Follow the Research → Document → Implement methodology in [CONTEXT.md](CONTEXT.md). Before finalizing a feature or domain design, resolve open decisions through [Design review with grill-me](CONTEXT.md#design-review-with-grill-me). Start with `$grill-me` and the phase or plan to examine, or load the [local skill](.agents/skills/grill-me/SKILL.md) directly. Record the confirmed decisions in that phase's authoritative documents before implementing them. Continue already agreed work without repeating settled questions unless new evidence changes the design.
 
+## December 27 Android ambient renewal recovery
+
+Implementation `2b7088b` fixes the [reservation observation time](docs/design/PLAYBACK_ADMISSION.md#receipt-timestamps-on-december-27-2026) and the [Android renewal recovery path](docs/design/ANDROID_AMBIENT_RENEWAL_RECOVERY.md). Check status cannot extend a lost lease. Explicit Play requires fresh evidence for the same viewer and output. Eleven focused Android journeys, 167 Flutter tests and 56 applicable host tests passed. The [qualification record](docs/ci/ANDROID_AMBIENT_QUALIFICATION.md#december-27-renewal-evidence) covers the separate combined gate.
+
+Next, diagnose the [profile-switch settlement 503](docs/design/ANDROID_AMBIENT_RENEWAL_RECOVERY.md#combined-gate-remains-incomplete) and require a clean combined run. Capture bounded, redacted evidence for intermittent ADB startup and HLS advancement failures. Then test account and profile changes while journal writes or Media3 release are pending. Keep production attachment and shared-cap enforcement disabled. The [patched SvelteKit migration](docs/ci/SVELTEKIT_3_UPGRADE_REVIEW.md#december-27-review) remains a separate security priority.
+
 ## December 27 Android ambient Stop recovery
 
 Implementation `e96e7df` completed the [lost Stop response case](docs/design/ANDROID_AMBIENT_STOP_RECOVERY.md#combined-runtime-outcome). The native owner retains an uncertain withdrawal, blocks repeat commands and verifies cleanup through authenticated reads. The combined run passed 22 Android journeys and the Windows FFmpeg worker guard. The separate [cookie patch](docs/security/COOKIE_0183_REVIEW.md) at `565ff27` passed locked server and desktop checks.
 
-Next, qualify a lost successful renewal response against the same real owner and server. Preserve the existing cases and deadlines. Require evidence of the lease and exact output before explicit Play. Confirm retirement after expiry. Production attachment, shared caps, provider playback and DVR stay deferred.
+The [renewal increment](#december-27-android-ambient-renewal-recovery) follows this checkpoint. Provider playback and DVR stay deferred.
 
 ## December 2 Android ambient seek recovery
 

@@ -2,9 +2,15 @@
 
 ## December 27 review
 
+**Final disposition.** At the maintainer's request, #6 was closed without merging. The remote branch contained only the bot's rejected dependency commit. An exact-tip deletion removed the branch. The PR ref still resolved to `7ba19d1`, and main stayed at `47e40ef` during cleanup.
+
+The subsequent GitHub alert check on December 27 returned five open entries. Four concern Kit, including one [high-severity remote functions advisory](https://github.com/advisories/GHSA-3r8g-jcqq-3p5j). One concerns the Rust dependency graph. Closing the PR resolved none of these alerts. Treat 3.1.1 as the minimum fix for that advisory and verify current supported releases, matching adapters, application configuration and both build targets before adoption. The reviewed PR proposed 3.1.0.
+
+The renewal increment rechecked the sole open PR, #6, against `47e40ef`. The head and both tested files remained identical. GitHub again refused `gh pr update-branch 6 --rebase` due to conflicts. The earlier bot refusal still applies. The patch also predates the [Vite security update](../security/DEVELOPMENT_TOOLING_SECURITY.md#december-27-2026-vite-maintenance). Preserve that update and test a supported, patched Kit migration separately.
+
 The random draw across the two open Dependabot PRs selected [#6](https://github.com/cloudbyday90/Duskcue/pull/6). The fetched head `7ba19d1fbc843d0c13e13b7752a6f99765c2f810` contains only the previously tested manifest and lockfile blobs. Their exact local trial failed configuration. The proposed Kit 3.1.0 also predates the 3.1.1 fixes below. GitHub refused a normal branch rebase due to conflicts. Keep the current web stack until a patched major migration passes the application checks.
 
-The [documented rebase command](https://docs.github.com/en/enterprise-cloud%40latest/code-security/reference/supply-chain-security/dependabot-pull-request-comment-commands) also ran. [Dependabot declined to rewrite the branch](https://github.com/cloudbyday90/Duskcue/pull/6#issuecomment-8131808170) because it detected external edits. Preserve those commits. Recreating the PR would overwrite them. The compatible [cookie patch](../security/COOKIE_0183_REVIEW.md) can be tested independently.
+The [documented rebase command](https://docs.github.com/en/enterprise-cloud%40latest/code-security/reference/supply-chain-security/dependabot-pull-request-comment-commands) also ran. [Dependabot declined to rewrite the branch](https://github.com/cloudbyday90/Duskcue/pull/6#issuecomment-8131808170) because it detected external edits. The initial review therefore avoided recreating the PR. The later comparison with main established exactly which commit was unique before the maintainer requested closure. The compatible [cookie patch](../security/COOKIE_0183_REVIEW.md) was tested independently.
 
 ## December 2 status
 

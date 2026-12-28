@@ -1,5 +1,13 @@
 # Development storage maintenance
 
+## December 27 renewal qualification cleanup
+
+Across eleven [renewal qualification attempts](../design/ANDROID_AMBIENT_RENEWAL_RECOVERY.md#regression-evidence), the installed AVD manager retired 23 disposable emulators after checks of their run ownership, paths, processes and listeners. The removed files totaled **81.03 GiB logical**. Measured C drive free space gains summed to **79.59 GiB** across the eleven cleanup windows. Other host activity affects that sum. No test containers or listeners remained. Compact evidence, current APKs, SDKs, reusable caches and unrelated services were preserved.
+
+Docker volume count rose from 805 to 817. Eleven anonymous volumes had creation times consistent with the attempts. The PostgreSQL fixture sets `PGDATA` under the temporary memory mount at `/tmp`, while the image also declares a volume at `/var/lib/postgresql`. The current container removal path leaves anonymous volumes behind. Timestamps and anonymous labels alone cannot prove ownership. All volumes were preserved.
+
+For future runs, record the exact disposable mounts when inspecting each owned container. Verify that they are newly created, private to that run and unused elsewhere before removing them during teardown. Test this path separately from playback qualification. Never select old volumes for deletion by timestamp alone.
+
 ## December 27 Stop qualification cleanup
 
 After the [combined run](../design/ANDROID_AMBIENT_STOP_RECOVERY.md#combined-runtime-outcome), the root confirmed cleanup and the exact run label matched no remaining PostgreSQL container. All four emulator owners were closed. The installed AVD manager verified the registrations and paths, then removed each isolated AVD after process and listener checks. The files totaled **14.05 GiB logical**. Free space on C increased by **13.81 GiB** during cleanup. The host measurement includes any concurrent activity.

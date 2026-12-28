@@ -1,5 +1,19 @@
 # Android ambient playback qualification
 
+## December 27 renewal evidence
+
+Run the same managed suite with the [renewal recovery contract](../design/ANDROID_AMBIENT_RENEWAL_RECOVERY.md). Run the new `ambient-renewal-loss` case first on the cold app so its two lost acknowledgements concern a viewer without prior playback state. Keep the ten earlier ambient journeys in their original relative order, twelve other Android journeys and standalone worker guard. The thirty-minute native deadline includes all groups.
+
+1. Check both APKs against the current source. Only the qualification build may contain the native detachment probe and fixture CA.
+2. Run the native probes for late completion after timeout and cancellation, stale identities, impossible deadlines and output substitution.
+3. Verify that the TLS gateway receives a complete renewal for a playing output, observes the extended deadline and drops the response. The player must retire its output, retain the journal and refuse Play.
+4. Refuse the first Check with HTTP 503. Verify that a second Check leaves both the server deadline and local detachment unchanged through a full renewal interval. Explicit Play must recheck the same viewer and output, then produce new decoded frames.
+5. Drop the next renewal and wait past its confirmed server deadline. Require an expired status, refusal to play, explicit Stop, a cleared journal and independent settlement. Cross-check the exact released viewer and output in PostgreSQL. Preserve history and require zero unsettled Starts.
+
+Keep independent evidence for the app assertions, HTTP sequence, backend state and root cleanup. The [storage procedure](../operations/DEVELOPMENT_STORAGE.md) applies after the managed process exits.
+
+**The combined gate remains incomplete.** The focused run passed all eleven ambient journeys and verified release in PostgreSQL. The final combined run passed the worker guard and all twelve other journeys, then stopped in the ambient profile-switch case on a 503 from the independent settlement read. Keep the [matching runs and their results](../design/ANDROID_AMBIENT_RENEWAL_RECOVERY.md#combined-gate-remains-incomplete) separate. Require one clean combined run before advancing the gate.
+
 ## December 27 withdrawal evidence
 
 Run the existing managed `android-playback` preset with verified media and both APK checks. Preserve the worker guard and all groups. The [Stop recovery contract](../design/ANDROID_AMBIENT_STOP_RECOVERY.md) adds `ambient-stop-loss` after the lost Start and seek stages. A successful Android test alone is insufficient. Require all of the following evidence from the same run.

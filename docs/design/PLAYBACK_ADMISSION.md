@@ -1,5 +1,11 @@
 # Shared playback admission
 
+## Receipt timestamps on December 27, 2026
+
+The [Android ambient renewal test](ANDROID_AMBIENT_RENEWAL_RECOVERY.md) exposed an inconsistent interval. The ledger sampled the time before permission checks, then set the deadline from a later database clock reading. Including the checks in the advertised interval could yield more than sixty seconds on both Start and renewal.
+
+Read the observation timestamp with the reservation row that supplies the deadline, after any insertion or extension. [PostgreSQL 18 time functions](https://www.postgresql.org/docs/18/functions-datetime.html) distinguish the actual clock from transaction and statement start. Use `clock_timestamp()` for that observation. Retain the guarded update, expiry checks and conservative local request-start bound. Returning a slightly shorter remaining interval avoids overstating the available time. Verify the published deadlines over HTTP without adding client tolerance, server grace or a protocol change.
+
 ## Conclusive Start settlement and shared client — October 28, 2026
 
 The qualified [settlement authority](VOD_START_SETTLEMENT.md) extends exact UUIDv7 identity to preparation before reservation admission, with actual completion, durable absence fences, compatible-instance checks and one-count intent/reservation accounting. [Shared browser/Tauri adoption](VOD_CLIENT_MIGRATION.md) is now qualified. Normal production attachment/caps remain off until other online clients and legacy delivery paths are migrated.

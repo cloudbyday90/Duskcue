@@ -58,4 +58,4 @@ The managed run took 35 minutes 26 seconds including the cold Rust build and wor
 
 ## Next increment
 
-Qualify a lost successful renewal response. Verify immediate detachment on lease uncertainty, no mutation replay, and an explicit Check of the exact viewer and output. Require explicit Play after an unexpired lease is confirmed and verify cleanup after expiry. Keep production attachment, shared-cap enforcement and the remaining controller and scope races separate.
+The [renewal recovery increment](ANDROID_AMBIENT_RENEWAL_RECOVERY.md) tests immediate detachment, explicit Check and Play, and verified cleanup after expiry. Keep production attachment, shared-cap enforcement and the remaining controller and scope races separate.
