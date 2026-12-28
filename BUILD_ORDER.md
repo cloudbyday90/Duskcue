@@ -12,7 +12,7 @@ Follow the Research → Document → Implement methodology in [CONTEXT.md](CONTE
 
 ## December 28 profile-switch settlement qualification
 
-The [settlement read](docs/design/VOD_SETTLEMENT_READS.md) uses one retained transaction and one committed receipt snapshot after current authority checks. The controlled test reproduced the previous 503 under an intent lock. All 45 server command cases passed. The [combined Android workflow](docs/ci/ANDROID_AMBIENT_QUALIFICATION.md#december-28-settlement-regression) passed the worker guard and 23 journeys in one run, including profile-switch cleanup. Production attachment and shared caps remain off.
+Commit `746c0f3` on main completed [settlement read qualification](docs/design/VOD_SETTLEMENT_READS.md). The server checks current authority and reads a committed receipt snapshot in one transaction. The controlled test reproduced the previous 503 under an intent lock. All 45 server command cases passed. The [combined Android workflow](docs/ci/ANDROID_AMBIENT_QUALIFICATION.md#december-28-settlement-regression) passed the worker guard and 23 journeys in one run, including profile-switch cleanup. Production attachment and shared caps remain off.
 
 Next, isolate intermittent playback readiness refusals during concurrent admission. Use bounded phase diagnostics and real household-lock and connection faults. Keep the independent status assertions and existing limits. Then test account and profile changes during journal writes and player release. The [patched SvelteKit migration](docs/ci/SVELTEKIT_3_UPGRADE_REVIEW.md#december-27-review) remains a separate security priority.
 
