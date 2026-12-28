@@ -6,9 +6,9 @@ use super::{control, database, ownership::Viewer};
 use crate::{
     domains::playback,
     services::playback_admission::{
-        AdmissionError, AdmissionOwner,
+        AdmissionError, AdmissionOwner, Request,
         observation::{self, Phase, Retirement},
-        vod::revisions,
+        vod::{self, revisions},
     },
     state::AppState,
 };
@@ -25,11 +25,11 @@ impl Viewer {
         let initial = self.current()?;
         let output = initial.clone();
         let request = self.prepared.request;
-        let setup=owner.active_sql(request,move|conn|Box::pin(async move {
+        let setup=observation::observe(observation::Stage::Setup, owner.active_sql(request,move|conn|Box::pin(async move {
             output.insert(conn).await?;
             sqlx::query("INSERT INTO playback_vod_controls(reservation_id,current_output,claim_encodes) VALUES ($1,$2,$3)").bind(request.id).bind(output.id).bind(output.prepared.binding.encodes).execute(conn).await?;
             Ok(())
-        })).await;
+        }))).await;
         if setup.is_err()
             || initial
                 .prepare_output(&state, &owner, &self, &cancel)
@@ -115,11 +115,11 @@ impl Viewer {
             .await
             .map_err(|_| AdmissionError::Cleanup)?;
         loop {
-            let retry = self.retry.notified();
             if self.cleanup(&state, &owner).await.is_ok() {
                 state.vod_commands.remove(&self)?;
                 return Ok(());
             }
+            let retry = self.retry.park();
             self.cleanup_uncertain.store(true, Ordering::Release);
             let _=owner.sql(true,move|conn|Box::pin(async move {
                 sqlx::query("UPDATE playback_vod_commands SET cleanup_uncertain=true WHERE reservation_id=$1 AND NOT resources_completed").bind(request.id).execute(conn).await?;
@@ -138,19 +138,43 @@ impl Viewer {
             output.clean(state, owner).await?;
         }
         let request = self.prepared.request;
-        owner.retirement_sql(Retirement::History,move|conn|Box::pin(async move {
-            observation::phase(Phase::Authority);
-            crate::services::playback_admission::vod::cleanup_lock(conn,request.actor.user).await?;
-            observation::phase(Phase::Snapshot);
-            let row=database::read(conn,request.id).await?.ok_or(AdmissionError::Storage)?;
-            observation::phase(Phase::Transition);
-            revisions::complete(conn,request.id).await?;
-            if let (Some(id),Some(started))=(row.history_id,row.history_started_at) {
-                let exists:bool=sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM play_sessions WHERE id=$1 AND started_at=$2 AND user_id=$3)").bind(id).bind(started).bind(request.actor.user).fetch_one(&mut *conn).await?;
-                if exists {playback::stop::freeze_on_connection(conn,request.actor.user,id,Some(started),None).await.map_err(|_|AdmissionError::Storage)?;}
-            }
-            sqlx::query("UPDATE playback_vod_commands SET resources_completed=true,state=CASE WHEN state IN ('preparing','ready') THEN 'stopping' ELSE state END WHERE reservation_id=$1").bind(request.id).execute(conn).await?;
-            Ok(())
-        })).await
+        owner
+            .retirement_sql(Retirement::History, move |conn| {
+                Box::pin(complete_history(conn, request))
+            })
+            .await
     }
+}
+
+async fn complete_history(
+    conn: &mut sqlx::PgConnection,
+    request: Request,
+) -> Result<(), AdmissionError> {
+    observation::phase(Phase::Authority);
+    vod::cleanup_lock(conn, request.actor.user).await?;
+    observation::phase(Phase::Snapshot);
+    let row = database::read(conn, request.id)
+        .await?
+        .ok_or(AdmissionError::Storage)?;
+    observation::phase(Phase::Transition);
+    revisions::complete(conn, request.id).await?;
+    if let (Some(id), Some(started)) = (row.history_id, row.history_started_at) {
+        playback::stop::freeze_command_history(conn, request.actor.user, id, started)
+            .await
+            .map_err(|error| {
+                if let playback::PlaybackError::Database(source) = error {
+                    observation::failure(&source);
+                }
+                AdmissionError::Storage
+            })?;
+    }
+    sqlx::query(
+        "UPDATE playback_vod_commands SET resources_completed=true,
+         state=CASE WHEN state IN ('preparing','ready') THEN 'stopping' ELSE state END
+         WHERE reservation_id=$1",
+    )
+    .bind(request.id)
+    .execute(conn)
+    .await?;
+    Ok(())
 }

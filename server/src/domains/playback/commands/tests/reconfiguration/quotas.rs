@@ -102,7 +102,17 @@ pub(in super::super) async fn full(db: &Database) -> anyhow::Result<()> {
         anyhow::ensure!(actual==131072&&counter==actual&&sum==actual);
         let mut tx=db.pool.begin().await?;
         sqlx::query("ALTER TABLE playback_vod_operations DISABLE TRIGGER playback_vod_operation_guard").execute(&mut *tx).await?;
-        sqlx::query("WITH candidates AS (SELECT id FROM playback_vod_operations ORDER BY id LIMIT 512) UPDATE playback_vod_operations SET terminal_at=clock_timestamp()-interval '25 hours',cleanup_at=clock_timestamp()-interval '25 hours',prune_after=clock_timestamp()-interval '1 hour' WHERE id IN (SELECT id FROM candidates)").execute(&mut *tx).await?;
+        sqlx::query(
+            "WITH candidates AS (
+                SELECT id, row_number() OVER (ORDER BY id) AS slot
+                FROM playback_vod_operations ORDER BY id LIMIT 512
+             )
+             UPDATE playback_vod_operations o
+             SET terminal_at=statement_timestamp()-interval '25 hours',
+                 cleanup_at=statement_timestamp()-interval '25 hours',
+                 prune_after=statement_timestamp()-interval '1 hour'+(c.slot-1)%256*interval '1 ms'
+             FROM candidates c WHERE o.id=c.id"
+        ).execute(&mut *tx).await?;
         sqlx::query("SET CONSTRAINTS ALL IMMEDIATE").execute(&mut *tx).await?;
         sqlx::query("ALTER TABLE playback_vod_operations ENABLE TRIGGER playback_vod_operation_guard").execute(&mut *tx).await?;
         sqlx::query("UPDATE playback_vod_operation_retention SET cutoff=clock_timestamp()+interval '1 minute',scan_after=NULL,scan_id=NULL WHERE id").execute(&mut *tx).await?;
@@ -115,13 +125,23 @@ pub(in super::super) async fn full(db: &Database) -> anyhow::Result<()> {
         println!("VOD_OPERATION_PLAN={plan}");
         let mut removed=0;
         for _ in 0..4 {
+            let started=std::time::Instant::now();
             let count=f.owner.sql(true,move|conn|Box::pin(async move {retention::prune(conn).await})).await?;anyhow::ensure!(count<=64);removed+=count;
+            println!("VOD_OPERATION_PRUNE count={count} elapsed_ms={}",started.elapsed().as_millis());
         }
         anyhow::ensure!(removed==256,"bounded maintenance did not advance: {removed}");
         let cursor:bool=sqlx::query_scalar("SELECT scan_after IS NOT NULL AND scan_id IS NOT NULL FROM playback_vod_operation_retention WHERE id").fetch_one(&db.pool).await?;
         anyhow::ensure!(cursor);
         let (actual,counter,sum):(i64,i64,i64)=sqlx::query_as("SELECT (SELECT count(*) FROM playback_vod_operations),(SELECT retained_count FROM playback_vod_operation_retention WHERE id),(SELECT sum(retained_operations)::bigint FROM playback_vod_controls)").fetch_one(&db.pool).await?;
         anyhow::ensure!(actual==131072-i64::try_from(removed)?&&counter==actual&&sum==actual);
+        let mixed:(i64,i64)=sqlx::query_as(
+            "SELECT count(*) FILTER (WHERE v.retained_operations=128),
+                    count(*) FILTER (WHERE v.retained_operations<>coalesce(c.actual,0))
+             FROM playback_vod_controls v
+             LEFT JOIN (SELECT reservation_id,count(*) AS actual FROM playback_vod_operations
+                        GROUP BY reservation_id) c USING(reservation_id)"
+        ).fetch_one(&db.pool).await?;
+        anyhow::ensure!(mixed==(2,0),"per-viewer pruning counts differ: {mixed:?}");
         f.stop(id).await?;
         Ok(())
     }).await

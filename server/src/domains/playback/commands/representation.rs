@@ -10,7 +10,7 @@ use crate::{
     domains::household_security::types::Scope,
     services::playback_admission::{
         AdmissionError, AdmissionOwner, Request,
-        observation::{self, Stage},
+        observation::{self, Phase, Stage},
         vod,
     },
     state::AppState,
@@ -28,7 +28,9 @@ pub(super) async fn load(
     owner
         .sql(false, move |conn| {
             Box::pin(async move {
+                observation::phase(Phase::Authority);
                 let revision = database::context(conn, scope, idle).await?;
+                observation::phase(Phase::Snapshot);
                 let Some(row) = database::read_scoped(conn, id, Some(scope.user)).await? else {
                     vod::missing(conn, id).await?;
                     return Ok(None);

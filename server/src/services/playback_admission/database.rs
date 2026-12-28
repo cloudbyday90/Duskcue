@@ -33,9 +33,14 @@ pub(super) async fn transaction<T>(
         sqlx::query("SET LOCAL statement_timeout='1500ms'")
             .execute(&mut *conn)
             .await?;
-        sqlx::query("SET LOCAL transaction_timeout='3s'")
-            .execute(&mut *conn)
-            .await?;
+        if let Some(label) = observation::label() {
+            sqlx::query("SELECT set_config('transaction_timeout','3s',true),set_config('application_name',$1,true)")
+                .bind(label).execute(&mut *conn).await?;
+        } else {
+            sqlx::query("SET LOCAL transaction_timeout='3s'")
+                .execute(&mut *conn)
+                .await?;
+        }
         action(&mut conn).await
     })
     .await

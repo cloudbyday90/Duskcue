@@ -72,7 +72,7 @@ impl Ledger {
                 return row.receipt(false,self.instance);
             }
             if !allow_insert {super::retention::database::missing(conn,request.id).await?;return Err(AdmissionError::Indeterminate);}
-            let cap=policy::ceiling(conn,request.actor.user).await?;
+            let cap=policy::ceiling_under_fence(conn,request.actor.user).await?;
             if let Some(binding)=binding {
                 if !matches!(request.subject, Subject::Vod{..}) {return Err(AdmissionError::Authority);}
                 let policy=super::vod::policy(conn,request.actor.user).await?;
@@ -133,7 +133,7 @@ impl Ledger {
         if row.state != "held" || row.deadline <= now {
             return Err(AdmissionError::Retired);
         }
-        policy::ceiling(conn, request.actor.user).await?;
+        policy::ceiling_under_fence(conn, request.actor.user).await?;
         super::vod::matches(conn, request.id, binding).await?;
         if let Some(binding) = binding {
             super::vod::ambient(conn, request, binding).await?;

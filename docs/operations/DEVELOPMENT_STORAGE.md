@@ -1,5 +1,11 @@
 # Development storage maintenance
 
+## December 28 household wait qualification cleanup
+
+The [household wait series](../design/VOD_HOUSEHOLD_WAITS.md#final-windows-verification) used ten temporary PostgreSQL containers. Verified run labels, mount identities, destruction, unmount and absence of references before removing their ten anonymous volumes without force. The guarded interruption used separate event and process evidence. Verified ownership, exact paths and hashes before removing 60 generated media copies totaling 12,874,240 logical bytes. The interrupted fixture used its corpus manifest and separately checked source hashes. Each run retains its cleanup receipts.
+
+Free space on C decreased by about 1.82 GiB across the complete build and test series. This includes concurrent host activity and retained compiler outputs. The file total measures logical removals only. Keep compact evidence, reusable source media, shared caches, database images and application data. No service interruption or WSL compaction was needed.
+
 ## December 28 settlement qualification cleanup
 
 The [settlement investigation](../design/VOD_SETTLEMENT_READS.md) used four command fixtures and two combined Android fixtures. The owner checks and installed AVD manager retired eight isolated devices totaling **28.18 GiB logical**. The last four accounted for a measured **13.86 GiB** increase in C drive free space during deletion. The first cleanup stopped when a process ID was occupied. After it cleared, checks ran again before removing the remaining device. No unrelated process was stopped. There is no combined physical-space measurement across both cleanups.

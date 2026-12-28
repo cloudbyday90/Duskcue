@@ -6,7 +6,7 @@ use super::{database, output::Output, ownership::Viewer, preparation, types::Rea
 use crate::{
     domains::playback,
     services::playback_admission::{
-        AdmissionError, AdmissionOwner,
+        AdmissionError, AdmissionOwner, observation,
         vod::{self, revisions},
     },
     state::AppState,
@@ -55,7 +55,7 @@ impl Output {
         }
         let output = self.clone();
         let local = viewer.clone();
-        owner.active_sql(viewer.prepared.request,move|conn|Box::pin(async move {
+        observation::observe(observation::Stage::Publish, owner.active_sql(viewer.prepared.request,move|conn|Box::pin(async move {
             let request=local.prepared.request;
             let control=revisions::control(conn,request.id).await?;
             let original=database::read(conn,request.id).await?.ok_or(AdmissionError::Storage)?;
@@ -93,7 +93,7 @@ impl Output {
             sqlx::query("UPDATE playback_vod_controls SET state='ready',current_output=$2,pending_operation=NULL,claim_encodes=$3,checkpoint_output=NULL,checkpoint_sequence=0,checkpoint_position=NULL WHERE reservation_id=$1")
                 .bind(request.id).bind(output.id).bind(output.prepared.binding.encodes).execute(conn).await?;
             Ok(())
-        })).await?;
+        }))).await?;
         viewer.promote(self)?;
         if let Some(pending) = pending {
             pending.acknowledge();

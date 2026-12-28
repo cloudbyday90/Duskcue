@@ -93,7 +93,7 @@ pub(super) async fn wire(
         }
         f.owner.stop(id)?;
         if let Some(viewer) = f.base.state.vod_commands.get(id) {
-            viewer.retry.notify_one();
+            viewer.retry.target().notify_waiters();
         }
         tokio::time::timeout(Duration::from_secs(20), async {
             loop {

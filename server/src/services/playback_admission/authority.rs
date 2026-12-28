@@ -39,16 +39,6 @@ pub(super) async fn verify(
     let user=sqlx::query("SELECT role,has_all_library_access FROM users WHERE id=$1 AND status='active' AND deleted_at IS NULL")
         .bind(actor.user).fetch_optional(&mut *conn).await?.ok_or(AdmissionError::Authority)?;
     authority::session(conn, actor, Some(request.profile_revision), idle).await?;
-    let owned: bool = sqlx::query_scalar(
-        "SELECT EXISTS(SELECT 1 FROM user_profiles WHERE id=$1 AND owner_user_id=$2)",
-    )
-    .bind(actor.profile)
-    .bind(actor.user)
-    .fetch_one(&mut *conn)
-    .await?;
-    if !owned {
-        return Err(AdmissionError::Authority);
-    }
     match request.subject {
         Subject::Vod { file, item } => {
             let capabilities = auth::service::resolve_capabilities_on_connection(
@@ -79,14 +69,17 @@ pub(super) async fn verify(
             if matches.is_none() {
                 return Err(AdmissionError::Authority);
             }
-            let locked:Option<Uuid>=sqlx::query_scalar("SELECT m.id FROM media_items m JOIN libraries l ON l.id=m.library_id WHERE m.id=$1 FOR SHARE OF m,l")
-                .bind(item).fetch_optional(&mut *conn).await?;
-            if locked.is_none() {
+            let (library, rating) = sqlx::query_as::<_, (Uuid, Option<String>)>(
+                "SELECT m.library_id,m.content_rating FROM media_items m JOIN libraries l ON l.id=m.library_id
+                 WHERE m.id=$1 AND l.deleted_at IS NULL FOR SHARE OF m,l",
+            )
+            .bind(item)
+            .fetch_optional(&mut *conn)
+            .await?
+            .ok_or(AdmissionError::Authority)?;
+            if !profiles::service::is_media_allowed(&scope, library, rating.as_deref()) {
                 return Err(AdmissionError::Authority);
             }
-            profiles::service::assert_media_access_on_connection(conn, &scope, item)
-                .await
-                .map_err(|_| AdmissionError::Authority)?;
             Ok(Verified {
                 assignment: None,
                 generation: None,
@@ -98,6 +91,16 @@ pub(super) async fn verify(
             snapshot: requested,
             channel,
         } => {
+            let owned: bool = sqlx::query_scalar(
+                "SELECT EXISTS(SELECT 1 FROM user_profiles WHERE id=$1 AND owner_user_id=$2)",
+            )
+            .bind(actor.profile)
+            .bind(actor.user)
+            .fetch_one(&mut *conn)
+            .await?;
+            if !owned {
+                return Err(AdmissionError::Authority);
+            }
             let mut budget = Budget::new();
             let viewing = authority::viewing(conn, actor, key, idle, &mut budget).await?;
             let snapshot = reader::snapshot(conn, key, viewing.fence, &mut budget).await?;

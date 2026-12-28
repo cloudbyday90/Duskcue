@@ -43,11 +43,16 @@ impl AdmissionOwner {
         let _ = observation::source(observation::Source::Gate);
         let binding = {
             let gate = self.gate.lock().map_err(|_| AdmissionError::Closed)?;
-            let entry = gate
-                .entries
-                .get(&request.id)
-                .ok_or(AdmissionError::Retired)?;
-            if entry.request.encode()? != request.encode()? || entry.cancel.is_cancelled() {
+            let Some(entry) = gate.entries.get(&request.id) else {
+                let _ = observation::source(observation::Source::MissingViewer);
+                return Err(AdmissionError::Retired);
+            };
+            if entry.request.encode()? != request.encode()? {
+                let _ = observation::source(observation::Source::ChangedViewer);
+                return Err(AdmissionError::Retired);
+            }
+            if entry.cancel.is_cancelled() {
+                let _ = observation::source(observation::Source::CancelledViewer);
                 return Err(AdmissionError::Retired);
             }
             entry.binding

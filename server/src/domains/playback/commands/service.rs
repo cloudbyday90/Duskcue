@@ -110,7 +110,7 @@ pub async fn status(
     id: Uuid,
 ) -> Result<StatusResponse, CommandError> {
     use settlement::readiness::{Lookup, lookup};
-    observation::readiness(async {
+    observation::observe(observation::Stage::Lookup, async {
         let owner = state
             .playback_admission
             .get()

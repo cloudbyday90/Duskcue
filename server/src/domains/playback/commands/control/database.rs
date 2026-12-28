@@ -85,6 +85,12 @@ pub(super) async fn configuration(
         .map_err(CommandError::from)
 }
 
+enum StatusAccess {
+    Active,
+    Private,
+    Cleanup(CleanupCredential),
+}
+
 pub(super) async fn status(
     state: &AppState,
     scope: Scope,
@@ -105,33 +111,49 @@ pub(super) async fn status(
                     scope,
                     viewer,
                     id,
-                    true,
-                    Some(credential),
+                    StatusAccess::Cleanup(credential),
                     idle,
                 ))
             })
             .await
             .map_err(CommandError::from);
     }
-    let (parent, request) = representation::load(state, owner, scope, viewer)
-        .await?
-        .ok_or(CommandError::Forbidden)?;
-    let private = parent.reservation_state != "held";
-    if private {
-        owner
-            .sql(false, move |conn| {
-                Box::pin(read_status(conn, scope, viewer, id, private, None, idle))
-            })
-            .await
-            .map_err(CommandError::from)
-    } else {
-        owner
-            .active_sql(request, move |conn| {
-                Box::pin(read_status(conn, scope, viewer, id, private, None, idle))
-            })
-            .await
-            .map_err(CommandError::from)
-    }
+    observation::observe(observation::Stage::OperationLookup, async {
+        let (parent, request) = representation::load(state, owner, scope, viewer)
+            .await?
+            .ok_or(AdmissionError::Authority)?;
+        if parent.reservation_state != "held" {
+            observation::stage(observation::Stage::OperationPrivate);
+            owner
+                .sql(false, move |conn| {
+                    Box::pin(read_status(
+                        conn,
+                        scope,
+                        viewer,
+                        id,
+                        StatusAccess::Private,
+                        idle,
+                    ))
+                })
+                .await
+        } else {
+            observation::stage(observation::Stage::OperationActive);
+            owner
+                .active_sql(request, move |conn| {
+                    Box::pin(read_status(
+                        conn,
+                        scope,
+                        viewer,
+                        id,
+                        StatusAccess::Active,
+                        idle,
+                    ))
+                })
+                .await
+        }
+    })
+    .await
+    .map_err(CommandError::from)
 }
 
 async fn read_status(
@@ -139,18 +161,25 @@ async fn read_status(
     scope: Scope,
     viewer: Uuid,
     id: Uuid,
-    private: bool,
-    credential: Option<CleanupCredential>,
+    access: StatusAccess,
     idle: Option<i32>,
 ) -> Result<OperationResponse, AdmissionError> {
-    let cleanup = credential.is_some();
-    let revision = if let Some(credential) = credential {
-        observation::phase(Phase::Authority);
-        root::cleanup_session(conn, scope, idle, Some(credential.hash())).await?;
-        observation::phase(Phase::Snapshot);
-        0
-    } else {
-        root::context(conn, scope, idle).await?
+    let cleanup = matches!(access, StatusAccess::Cleanup(_));
+    let private = !matches!(access, StatusAccess::Active);
+    let revision = match access {
+        StatusAccess::Cleanup(credential) => {
+            observation::phase(Phase::Authority);
+            root::cleanup_session(conn, scope, idle, Some(credential.hash())).await?;
+            observation::phase(Phase::Snapshot);
+            0
+        }
+        StatusAccess::Private => {
+            observation::phase(Phase::Authority);
+            let revision = root::context(conn, scope, idle).await?;
+            observation::phase(Phase::Snapshot);
+            revision
+        }
+        StatusAccess::Active => root::recheck_session(conn, scope, idle).await?,
     };
     let Some(parent) = root::read_scoped(conn, viewer, Some(scope.user)).await? else {
         if cleanup {

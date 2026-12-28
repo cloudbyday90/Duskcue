@@ -3,6 +3,7 @@
 // Licensed under AGPL-3.0. See LICENSE for details.
 
 use super::{Database, harness::*, support};
+use crate::services::playback_admission::AdmissionError;
 use crate::services::playback_admission::vod::revisions::retention;
 use serde_json::json;
 use sqlx::AssertSqlSafe;
@@ -21,6 +22,41 @@ async fn refused(pool: &sqlx::PgPool, sql: &str, id: Uuid) -> anyhow::Result<()>
             .is_some_and(|e| matches!(e.code().as_deref(), Some("PBR04" | "23503" | "23514"))),
         "guard did not refuse: {sql}: {result:?}"
     );
+    Ok(())
+}
+
+async fn refused_batch(pool: &sqlx::PgPool, operation: Uuid) -> anyhow::Result<()> {
+    let mut tx = pool.begin().await?;
+    sqlx::raw_sql(
+        "CREATE FUNCTION qualification_skip_delete() RETURNS trigger LANGUAGE plpgsql AS $$
+         BEGIN RETURN NULL; END; $$;
+         CREATE TRIGGER qualification_skip_delete BEFORE DELETE ON playback_vod_operations
+         FOR EACH ROW EXECUTE FUNCTION qualification_skip_delete()",
+    )
+    .execute(&mut *tx)
+    .await?;
+    anyhow::ensure!(matches!(
+        retention::prune(&mut tx).await,
+        Err(AdmissionError::Storage)
+    ));
+    let missing: bool = sqlx::query_scalar(
+        "SELECT NOT EXISTS(SELECT 1 FROM playback_vod_outputs WHERE operation_id=$1)",
+    )
+    .bind(operation)
+    .fetch_one(&mut *tx)
+    .await?;
+    anyhow::ensure!(missing);
+    tx.rollback().await?;
+    let intact: bool = sqlx::query_scalar(
+        "SELECT EXISTS(SELECT 1 FROM playback_vod_operations o
+         JOIN playback_vod_outputs x ON x.operation_id=o.id AND x.id=o.candidate_output
+         JOIN playback_vod_controls v ON v.reservation_id=o.reservation_id
+         WHERE o.id=$1 AND v.current_output=x.id AND v.retained_operations=1)",
+    )
+    .bind(operation)
+    .fetch_one(pool)
+    .await?;
+    anyhow::ensure!(intact);
     Ok(())
 }
 
@@ -65,6 +101,7 @@ pub(in super::super) async fn guards(db: &Database) -> anyhow::Result<()> {
         tx.commit().await?;
         let plan:serde_json::Value=sqlx::query_scalar("EXPLAIN (FORMAT JSON) SELECT id FROM playback_vod_operations WHERE prune_after<=clock_timestamp() ORDER BY prune_after,id LIMIT 128").fetch_one(&db.pool).await?;
         anyhow::ensure!(plan.to_string().contains("Limit"));
+        refused_batch(&db.pool, op).await?;
         let mut tx=db.pool.begin().await?;
         anyhow::ensure!(retention::prune(&mut tx).await?==1);
         tx.commit().await?;

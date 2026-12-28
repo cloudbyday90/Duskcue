@@ -15,12 +15,47 @@ pub(crate) enum Stage {
     Current,
     Delivery,
     Projection,
+    Setup,
+    Publish,
+    OperationLookup,
+    OperationActive,
+    OperationPrivate,
 }
 
 pub(super) enum Transaction {
     Settlement,
     Readiness(Stage),
     Retirement(Retirement),
+}
+
+impl Transaction {
+    fn label(&self) -> &'static str {
+        match self {
+            Self::Settlement => "vod.settlement",
+            Self::Readiness(stage) => match stage {
+                Stage::Setup => "vod.setup",
+                Stage::Publish => "vod.publish",
+                Stage::OperationLookup => "vod.operation_lookup",
+                Stage::OperationActive => "vod.operation_active",
+                Stage::OperationPrivate => "vod.operation_private",
+                Stage::Lookup => "vod.lookup",
+                Stage::Current => "vod.current",
+                Stage::Delivery => "vod.delivery",
+                Stage::Projection => "vod.projection",
+            },
+            Self::Retirement(step) => match step {
+                Retirement::MonitorCheck => "vod.monitor",
+                Retirement::History => "vod.history",
+                Retirement::Stop => "vod.stop",
+                Retirement::Status | Retirement::OperationStatus => "vod.retirement",
+                Retirement::Authentication => "vod.authentication",
+                Retirement::MonitorMark | Retirement::ResourceMark => "vod.mark",
+                Retirement::MonitorRelease
+                | Retirement::ResourceRelease
+                | Retirement::DrainRelease => "vod.release",
+            },
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -51,6 +86,9 @@ impl Retirement {
 pub(super) enum Source {
     Local,
     Gate,
+    MissingViewer,
+    CancelledViewer,
+    ChangedViewer,
     Transaction,
 }
 
@@ -72,13 +110,14 @@ pub(super) fn source(next: Source) -> Option<Stage> {
         .ok()
 }
 
-pub(crate) async fn readiness<T>(
+pub(crate) async fn observe<T>(
+    initial: Stage,
     future: impl Future<Output = Result<T, AdmissionError>>,
 ) -> Result<T, AdmissionError> {
     if !tracing::enabled!(target: "duskcue::readiness", tracing::Level::DEBUG) {
         return future.await;
     }
-    READINESS.scope(Cell::new((Stage::Lookup, Source::Local)), async {
+    READINESS.scope(Cell::new((initial, Source::Local)), async {
         let result = future.await;
         if let Err(error) = &result {
             READINESS.with(|state| {
@@ -104,6 +143,7 @@ pub(crate) enum Phase {
 }
 
 struct Trace {
+    label: &'static str,
     current: Phase,
     started: Instant,
     cleanup_started: Option<Instant>,
@@ -155,7 +195,7 @@ fn category(error: &sqlx::Error) -> &'static str {
     }
 }
 
-pub(super) fn failure(error: &sqlx::Error) {
+pub(crate) fn failure(error: &sqlx::Error) {
     let _ = TRACE.try_with(|trace| trace.borrow_mut().cause = Some(category(error)));
 }
 
@@ -168,11 +208,25 @@ pub(super) fn cleanup() {
 }
 
 pub(super) fn household_started() {
-    let _ = TRACE.try_with(|trace| trace.borrow_mut().household_started = Some(Instant::now()));
+    let _ = TRACE.try_with(|trace| {
+        trace
+            .borrow_mut()
+            .household_started
+            .get_or_insert_with(Instant::now);
+    });
 }
 
 pub(super) fn household_acquired() {
-    let _ = TRACE.try_with(|trace| trace.borrow_mut().household_acquired = Some(Instant::now()));
+    let _ = TRACE.try_with(|trace| {
+        trace
+            .borrow_mut()
+            .household_acquired
+            .get_or_insert_with(Instant::now);
+    });
+}
+
+pub(super) fn label() -> Option<&'static str> {
+    TRACE.try_with(|trace| trace.borrow().label).ok()
 }
 
 pub(super) async fn transaction<T>(
@@ -192,6 +246,7 @@ pub(super) async fn transaction<T>(
         return future.await;
     }
     let trace = RefCell::new(Trace {
+        label: operation.label(),
         current: Phase::Acquire,
         started: Instant::now(),
         cleanup_started: None,
@@ -222,16 +277,16 @@ pub(super) async fn transaction<T>(
                     .map_or(0, |start| start.elapsed().as_millis() as u64);
                 let cause = trace.cause.unwrap_or("none");
                 let error = result.as_ref().err();
+                let end = trace.cleanup_started.unwrap_or_else(Instant::now);
+                let household_ms = trace.household_started.map(|start| trace.household_acquired.unwrap_or(end).duration_since(start).as_millis() as u64);
+                let after_lock_ms = trace.household_acquired.map(|start| end.duration_since(start).as_millis() as u64);
                 if let Transaction::Retirement(step) = operation {
-                    let end = trace.cleanup_started.unwrap_or_else(Instant::now);
-                    let household_ms = trace.household_started.map(|start| trace.household_acquired.unwrap_or(end).duration_since(start).as_millis() as u64);
-                    let after_lock_ms = trace.household_acquired.map(|start| end.duration_since(start).as_millis() as u64);
                     tracing::debug!(target: "duskcue::retirement", ?step, phase = ?trace.current, cause, ?error,
                         acquire_ms, begin_ms, authentication_ms, instance_ms, authority_ms, household_ms, after_lock_ms,
                         snapshot_ms, transition_ms, commit_ms, cleanup_ms, "retirement transaction");
                 } else if let Transaction::Readiness(stage) = operation {
                     tracing::debug!(target: "duskcue::readiness", ?stage, phase = ?trace.current,
-                        cause, ?error, acquire_ms, begin_ms, authority_ms, snapshot_ms,
+                        cause, ?error, acquire_ms, begin_ms, authority_ms, household_ms, after_lock_ms, snapshot_ms,
                         commit_ms, cleanup_ms, "readiness transaction");
                 } else {
                     tracing::debug!(target: "duskcue::settlement", phase = ?trace.current,

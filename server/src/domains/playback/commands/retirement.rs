@@ -6,6 +6,7 @@ use super::{
     cleanup_auth::{CleanupActor, CleanupCredential},
     database,
     error::CommandError,
+    ownership::Commands,
     representation,
     types::{CommandRow, StatusResponse},
 };
@@ -20,6 +21,8 @@ use crate::{
 };
 use chrono::{DateTime, Utc};
 use sqlx::PgConnection;
+use std::sync::Arc;
+use tokio::sync::Notify;
 use uuid::Uuid;
 
 struct Decision {
@@ -28,7 +31,7 @@ struct Decision {
 }
 
 enum Outcome {
-    Stopping,
+    Stopping(Option<Arc<Notify>>),
     Released,
     Failed,
     Uncertain,
@@ -37,7 +40,7 @@ enum Outcome {
 impl Outcome {
     fn status(&self) -> &'static str {
         match self {
-            Self::Stopping => "stopping",
+            Self::Stopping(_) => "stopping",
             Self::Released => "released",
             Self::Failed => "failed",
             Self::Uncertain => "uncertain",
@@ -68,6 +71,7 @@ async fn decide(
     row: CommandRow,
     id: Uuid,
     instance: Uuid,
+    commands: &Commands,
 ) -> Result<Decision, AdmissionError> {
     let mut observed_at = row.observed_at;
     let outcome = if row.reservation_state == "released" {
@@ -80,6 +84,7 @@ async fn decide(
         Outcome::Uncertain
     } else {
         observation::phase(Phase::Transition);
+        let retry = commands.get(id).map(|viewer| viewer.retry.target());
         sqlx::query(
             "UPDATE playback_reservations SET state='retiring' WHERE id=$1 AND state='held'",
         )
@@ -91,7 +96,7 @@ async fn decide(
         observed_at = sqlx::query_scalar("SELECT clock_timestamp()")
             .fetch_one(conn)
             .await?;
-        Outcome::Stopping
+        Outcome::Stopping(retry)
     };
     Ok(Decision {
         outcome,
@@ -117,14 +122,14 @@ pub(super) async fn stop(
             move |conn| {
                 Box::pin(async move {
                     let (row, _) = locked(conn, scope, credential.as_ref(), idle, id).await?;
-                    decide(conn, row, id, instance).await
+                    decide(conn, row, id, instance, &commands).await
                 })
             },
             move |owner, decision| {
-                if matches!(decision.outcome, Outcome::Stopping) {
+                if let Outcome::Stopping(retry) = &decision.outcome {
                     owner.stop(id)?;
-                    if let Some(viewer) = commands.get(id) {
-                        viewer.retry.notify_one();
+                    if let Some(target) = retry {
+                        target.notify_waiters();
                     }
                 }
                 Ok(())

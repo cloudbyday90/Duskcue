@@ -45,7 +45,7 @@ pub(in super::super) async fn wire(
             anyhow::ensure!(events==after);
         } else {
             f.owner.stop(id)?;
-            if let Some(viewer)=f.base.state.vod_commands.get(id) {viewer.retry.notify_one();}
+            if let Some(viewer)=f.base.state.vod_commands.get(id) {viewer.retry.target().notify_waiters();}
         }
         f.stop(id).await?;
         let remaining:i64=sqlx::query_scalar("SELECT count(*) FROM playback_vod_outputs WHERE reservation_id=$1 AND NOT resources_completed").bind(id).fetch_one(&db.pool).await?;

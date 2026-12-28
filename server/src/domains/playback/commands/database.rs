@@ -30,6 +30,14 @@ pub(super) async fn context(
     if !active {
         return Err(AdmissionError::Authority);
     }
+    recheck_session(conn, scope, idle).await
+}
+
+pub(super) async fn recheck_session(
+    conn: &mut PgConnection,
+    scope: Scope,
+    idle: Option<i32>,
+) -> Result<i64, AdmissionError> {
     context::check(conn, scope)
         .await
         .map_err(|_| AdmissionError::Conflict)?;

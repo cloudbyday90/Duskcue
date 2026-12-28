@@ -169,6 +169,8 @@ Check existing operation receipts first. Genuinely new UUIDv7 operation IDs must
 
 Extend retained sixty-second maintenance within its existing single reserved operation. Prune at most 128 logical receipts total per pass, fairly sharing work between operation and parent receipts. Index eligibility and scan a bounded candidate set with owned locks; do not scan a large guide/history table or mass-delete children through a parent cascade. Prune eligible operation/output pairs before deleting their parent, and permit parent pruning only when no retained operation remains. Final released current pointers can be cleared only under exact completion/retention guards. Cascade/FK/DELETE/TRUNCATE tests must prove there is no age/cleanup bypass. Maintenance failure must not disable valid renewal/cleanup or silently lose its root-owned completion.
 
+The [December 28 household wait review](VOD_HOUSEHOLD_WAITS.md#full-quota-follow-up) keeps a maximum of 64 operation receipts from one household in each maintenance transaction. The [batch implementation](../../server/src/services/playback_admission/vod/revisions/retention/batch.rs) checks the locked selection again. It requires exactly one completed output and one operation per eligible pair. A count mismatch aborts maintenance, including any pointer clears and cursor changes.
+
 | Resource | Contract |
 |---|---|
 | Request/response | Existing 32-KiB command/status ceiling and five-second body deadline; checkpoint body at most 1 KiB, stored operation result at most 8 KiB; strict fields, bounded nesting/arrays and fixed public enums. |

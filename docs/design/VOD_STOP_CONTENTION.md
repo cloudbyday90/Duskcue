@@ -89,4 +89,6 @@ All five disposable containers were removed. The five verified anonymous fixture
 
 ## Next work
 
+The [household wait investigation](VOD_HOUSEHOLD_WAITS.md) follows this plan. It separates active operation reads and preparation from the monitor and history paths. It also supersedes the original Stop wakeup behavior with a signal bound to a specific failed cleanup attempt.
+
 Instrument the isolated reconfiguration test to distinguish monitor cancellation, policy refusal and active operation status failure without logging request identifiers or payloads. Capture the holder and waiter during concurrent preparation, monitor checks and history finalization. Measure the repeated authority lookups in [the ledger](../../server/src/services/playback_admission/ledger.rs) and [the active status path](../../server/src/domains/playback/commands/control/database.rs) before consolidating round trips. Preserve current permission checks, lock order, renewal and revocation timing, fail-closed behavior, cleanup and history. Do not add automatic retries. Follow with Android profile and stronger session changes during pending journal writes and player release.

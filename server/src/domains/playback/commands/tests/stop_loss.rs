@@ -24,18 +24,7 @@ pub(super) async fn observer_loss(db: &Database) -> anyhow::Result<()> {
         sqlx::query("ALTER TABLE play_sessions_commands_test ADD CONSTRAINT stop_fixture CHECK (stopped_at IS NULL)")
             .execute(&db.pool).await?;
         f.owner.stop(id)?;
-        tokio::time::timeout(Duration::from_secs(5), async {
-            loop {
-                let parked: bool = sqlx::query_scalar(
-                    "SELECT r.state='retiring' AND c.cleanup_uncertain AND NOT c.resources_completed
-                     FROM playback_reservations r JOIN playback_vod_commands c ON c.reservation_id=r.id WHERE r.id=$1"
-                ).bind(id).fetch_one(&db.pool).await?;
-                if parked {
-                    return Ok::<_, anyhow::Error>(());
-                }
-                tokio::time::sleep(Duration::from_millis(25)).await;
-            }
-        }).await??;
+        super::household::parked(db, id).await?;
         sqlx::query("ALTER TABLE play_sessions_commands_test DROP CONSTRAINT stop_fixture")
             .execute(&db.pool).await?;
         let (mut parts, _) = Request::builder()
@@ -91,12 +80,13 @@ pub(super) async fn wire(db: &Database, before: bool) -> anyhow::Result<()> {
         f.ready(id).await?;
         let viewer = f.base.state.vod_commands.get(id).ok_or_else(|| anyhow::anyhow!("missing local viewer"))?;
         let path = format!("/api/v1/playback-commands/{id}");
+        let retry = viewer.retry.target().notified_owned();
         proxy.arm();
         let response = f.response(Method::POST, &format!("{path}/stop"), Some(json!({})), false).await?;
         proxy.resume();
         anyhow::ensure!(proxy.dropped() == 1);
         assert_unavailable(response).await?;
-        anyhow::ensure!(tokio::time::timeout(Duration::from_millis(50), viewer.retry.notified()).await.is_err());
+        anyhow::ensure!(tokio::time::timeout(Duration::from_millis(50), retry).await.is_err());
         let (reservation, command): (String, String) = sqlx::query_as(
             "SELECT r.state,c.state FROM playback_reservations r JOIN playback_vod_commands c ON c.reservation_id=r.id WHERE r.id=$1"
         ).bind(id).fetch_one(&db.pool).await?;

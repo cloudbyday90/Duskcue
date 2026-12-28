@@ -3,7 +3,7 @@
 // Licensed under AGPL-3.0. See LICENSE for details.
 
 use super::AdmissionError;
-use sqlx::{PgConnection, Row};
+use sqlx::PgConnection;
 use uuid::Uuid;
 
 pub(super) async fn fence(conn: &mut PgConnection) -> Result<(), AdmissionError> {
@@ -13,38 +13,80 @@ pub(super) async fn fence(conn: &mut PgConnection) -> Result<(), AdmissionError>
     Ok(())
 }
 
-pub(super) async fn ceiling(
+#[derive(sqlx::FromRow)]
+struct Limits {
+    user_total: Option<i32>,
+    user_transcode: Option<i32>,
+    policy_total: Option<i32>,
+    policy_transcode: Option<i32>,
+}
+
+impl Limits {
+    fn ceiling(&self) -> Result<Option<i32>, AdmissionError> {
+        let limits = [
+            self.user_total,
+            self.user_transcode,
+            self.policy_total,
+            self.policy_transcode,
+        ];
+        if limits.into_iter().flatten().any(|n| n < 0) {
+            return Err(AdmissionError::Policy);
+        }
+        Ok(self.user_total.or(self.policy_total))
+    }
+}
+
+pub(super) async fn ceiling_under_fence(
     conn: &mut PgConnection,
     user: Uuid,
 ) -> Result<Option<i32>, AdmissionError> {
-    fence(conn).await?;
-    let row = sqlx::query(
-        "SELECT max_streams,max_transcode_streams,streaming_policy_id FROM users WHERE id=$1",
+    let policies = sqlx::query_as::<_, Limits>(
+        "SELECT u.max_streams AS user_total, u.max_transcode_streams AS user_transcode,
+                p.max_streams AS policy_total, p.max_transcode_streams AS policy_transcode
+         FROM users u JOIN streaming_policies p
+           ON p.id=u.streaming_policy_id OR (u.streaming_policy_id IS NULL AND p.is_default)
+         WHERE u.id=$1 ORDER BY p.id LIMIT 2 FOR SHARE OF p",
     )
     .bind(user)
-    .fetch_one(&mut *conn)
+    .fetch_all(conn)
     .await?;
-    let assigned: Option<Uuid> = row.try_get("streaming_policy_id")?;
-    let user_limit: Option<i32> = row.try_get("max_streams")?;
-    let user_transcode: Option<i32> = row.try_get("max_transcode_streams")?;
-    if user_transcode.is_some_and(|v| v < 0) {
+    let [limits] = policies.as_slice() else {
         return Err(AdmissionError::Policy);
-    }
-    let policies: Vec<(Option<i32>, Option<i32>)> = if let Some(id) = assigned {
-        sqlx::query_as("SELECT max_streams,max_transcode_streams FROM streaming_policies WHERE id=$1 FOR SHARE").bind(id).fetch_all(conn).await?
-    } else {
-        sqlx::query_as("SELECT max_streams,max_transcode_streams FROM streaming_policies WHERE is_default ORDER BY id LIMIT 2 FOR SHARE").fetch_all(conn).await?
     };
-    if policies.len() != 1 || user_limit.is_some_and(|n| n < 0) {
-        return Err(AdmissionError::Policy);
-    }
-    let (total, transcode) = policies[0];
-    if total.is_some_and(|n| n < 0) || transcode.is_some_and(|n| n < 0) {
-        return Err(AdmissionError::Policy);
-    }
-    Ok(user_limit.or(total))
+    limits.ceiling()
 }
 
 pub(super) fn allows(ceiling: Option<i32>, count: i64) -> bool {
     ceiling.is_none_or(|limit| count < i64::from(limit))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Limits;
+
+    #[test]
+    fn overrides_preserve_zero_and_unlimited_but_never_mask_invalid_limits() {
+        let mut limits = Limits {
+            user_total: None,
+            user_transcode: None,
+            policy_total: None,
+            policy_transcode: None,
+        };
+        assert_eq!(limits.ceiling().unwrap(), None);
+        limits.policy_total = Some(3);
+        assert_eq!(limits.ceiling().unwrap(), Some(3));
+        limits.user_total = Some(0);
+        assert_eq!(limits.ceiling().unwrap(), Some(0));
+        limits.policy_total = Some(-1);
+        assert!(limits.ceiling().is_err());
+        limits.policy_total = Some(1);
+        limits.user_transcode = Some(-1);
+        assert!(limits.ceiling().is_err());
+        limits.user_transcode = Some(2);
+        limits.policy_transcode = Some(-1);
+        assert!(limits.ceiling().is_err());
+        limits.policy_transcode = None;
+        limits.user_total = Some(-1);
+        assert!(limits.ceiling().is_err());
+    }
 }

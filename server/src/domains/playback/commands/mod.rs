@@ -3,6 +3,7 @@
 // Licensed under AGPL-3.0. See LICENSE for details.
 
 mod cleanup_auth;
+mod cleanup_retry;
 mod control;
 mod database;
 mod delivery;

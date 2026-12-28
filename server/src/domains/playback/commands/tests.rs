@@ -31,6 +31,7 @@ mod faults;
 #[path = "../../../../tests/support/playback_admission_fixture.rs"]
 #[allow(dead_code)]
 mod fixture;
+mod household;
 mod readiness;
 mod reconfiguration;
 mod settlement;
@@ -88,6 +89,7 @@ fn start_rejects_unsupported_and_unbounded_intent_before_registration() {
 #[ignore = "requires owned disposable PostgreSQL18 and actual FFmpeg source fixtures"]
 async fn same_viewer_operations_preserve_revisions_progress_claims_and_cleanup()
 -> anyhow::Result<()> {
+    enable_diagnostics();
     tokio::time::timeout(std::time::Duration::from_secs(600), async {
         database::run(reconfiguration::direct).await?;
         println!("VOD_CONFIGURATION_CASE direct_checkpoints passed");
@@ -150,17 +152,27 @@ async fn same_viewer_operations_preserve_revisions_progress_claims_and_cleanup()
     .await?
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-#[ignore = "requires owned disposable PostgreSQL18 and actual FFmpeg source fixtures"]
-async fn command_protocol_retains_scope_readiness_delivery_and_confirmed_cleanup()
--> anyhow::Result<()> {
+fn enable_diagnostics() {
     let _ = tracing_subscriber::fmt()
         .with_env_filter(
             "duskcue::settlement=debug,duskcue::readiness=debug,duskcue::retirement=debug",
         )
         .with_ansi(false)
         .try_init();
+    assert!(tracing::enabled!(target: "duskcue::readiness", tracing::Level::DEBUG));
+    assert!(tracing::enabled!(target: "duskcue::retirement", tracing::Level::DEBUG));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "requires owned disposable PostgreSQL18 and actual FFmpeg source fixtures"]
+async fn command_protocol_retains_scope_readiness_delivery_and_confirmed_cleanup()
+-> anyhow::Result<()> {
+    enable_diagnostics();
     tokio::time::timeout(std::time::Duration::from_secs(600), async {
+        database::run(household::history).await?;
+        println!("VOD_COMMAND_CASE household_history passed");
+        database::run(household::monitor).await?;
+        println!("VOD_COMMAND_CASE household_monitor passed");
         database::run(stop::contention).await?;
         println!("VOD_COMMAND_CASE stop_contention passed");
         database::run(stop_loss::observer_loss).await?;

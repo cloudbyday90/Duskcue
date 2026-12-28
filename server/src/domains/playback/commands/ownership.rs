@@ -2,7 +2,9 @@
 // Copyright (C) 2026-2026 Duskcue Contributors
 // Licensed under AGPL-3.0. See LICENSE for details.
 
-use super::{control::Work, output::Output, preparation::PreparedCommand};
+use super::{
+    cleanup_retry::CleanupRetry, control::Work, output::Output, preparation::PreparedCommand,
+};
 use crate::services::{
     playback_admission::{AdmissionError, Request},
     vod_lifecycle::Generation,
@@ -27,7 +29,7 @@ pub(super) struct Viewer {
     pub prepared: Arc<PreparedCommand>,
     pub group: Arc<Generation>,
     pub cleanup_uncertain: AtomicBool,
-    pub retry: Notify,
+    pub retry: CleanupRetry,
     pub changed: Notify,
     slot: Mutex<Slot>,
 }
@@ -121,7 +123,7 @@ impl Commands {
             prepared,
             group: Generation::viewer(),
             cleanup_uncertain: AtomicBool::new(false),
-            retry: Notify::new(),
+            retry: CleanupRetry::new(),
             changed: Notify::new(),
             slot: Mutex::new(Slot {
                 outputs: BTreeMap::from([(current.id, current.clone())]),

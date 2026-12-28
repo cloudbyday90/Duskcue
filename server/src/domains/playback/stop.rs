@@ -60,11 +60,14 @@ pub(super) async fn stop_playback(
         return cancel_before_start(pool, manager, user_id, session_id).await;
     }
     let mut transaction = pool.begin().await?;
-    let (response, transcode) = freeze_on_connection(
+    let row = lock_history(&mut transaction, user_id, session_id, None)
+        .await?
+        .ok_or(PlaybackError::SessionNotFound)?;
+    let (response, transcode) = freeze_locked(
         &mut transaction,
         user_id,
         session_id,
-        None,
+        row,
         final_position_ms,
     )
     .await?;
@@ -75,23 +78,48 @@ pub(super) async fn stop_playback(
     Ok(response)
 }
 
-pub(super) async fn freeze_on_connection(
+async fn lock_history(
     conn: &mut sqlx::PgConnection,
     user_id: Uuid,
     session_id: Uuid,
-    expected_started_at: Option<chrono::DateTime<chrono::Utc>>,
+    started: Option<chrono::DateTime<chrono::Utc>>,
+) -> Result<Option<sqlx::postgres::PgRow>, PlaybackError> {
+    Ok(sqlx::query(
+        "SELECT profile_id, playback_mode, media_item_id, started_at, stopped_at,
+                duration_seconds, percent_complete, metadata
+         FROM play_sessions WHERE id=$1 AND user_id=$2
+           AND ($3::timestamptz IS NULL OR started_at=$3)
+           AND ($3 IS NOT NULL OR metadata -> 'cancelled_before_start' IS DISTINCT FROM 'true'::jsonb)
+         FOR UPDATE",
+    ).bind(session_id).bind(user_id).bind(started).fetch_optional(conn).await?)
+}
+
+pub(super) async fn freeze_command_history(
+    conn: &mut sqlx::PgConnection,
+    user_id: Uuid,
+    session_id: Uuid,
+    started: chrono::DateTime<chrono::Utc>,
+) -> Result<(), PlaybackError> {
+    if let Some(row) = lock_history(conn, user_id, session_id, Some(started)).await? {
+        freeze_locked(conn, user_id, session_id, row, None).await?;
+    }
+    Ok(())
+}
+
+async fn freeze_locked(
+    conn: &mut sqlx::PgConnection,
+    user_id: Uuid,
+    session_id: Uuid,
+    row: sqlx::postgres::PgRow,
     final_position_ms: Option<i32>,
 ) -> Result<(StopPlaybackResponse, Option<Uuid>), PlaybackError> {
-    let row = sqlx::query(
-        "SELECT profile_id, playback_mode, media_item_id, started_at, stopped_at, duration_seconds, percent_complete, metadata \
-         FROM play_sessions WHERE id=$1 AND user_id=$2 \
-           AND ($3::timestamptz IS NULL OR started_at=$3) AND metadata -> 'cancelled_before_start' IS DISTINCT FROM 'true'::jsonb FOR UPDATE",
-    ).bind(session_id).bind(user_id).bind(expected_started_at).fetch_optional(&mut *conn).await?
-        .ok_or(PlaybackError::SessionNotFound)?;
     let profile_id: Option<Uuid> = row.try_get("profile_id")?;
     let media_item_id: Uuid = row.try_get("media_item_id")?;
     let playback_mode: String = row.try_get("playback_mode")?;
     let metadata: Value = row.try_get("metadata")?;
+    if metadata.get("cancelled_before_start") == Some(&Value::Bool(true)) {
+        return Err(PlaybackError::SessionNotFound);
+    }
     let transcode = transcode_id(&metadata);
     let stopped_at: Option<chrono::DateTime<chrono::Utc>> = row.try_get("stopped_at")?;
     if stopped_at.is_some() {

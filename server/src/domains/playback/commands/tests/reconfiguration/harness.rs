@@ -132,7 +132,11 @@ pub(super) async fn completed(f: &Fixture, id: Uuid, operation: Uuid) -> anyhow:
                     None,
                 )
                 .await?;
-            anyhow::ensure!(code == StatusCode::OK, "operation status refused: {value}");
+            anyhow::ensure!(
+                code == StatusCode::OK,
+                "operation status refused: {code}, command error {:?}",
+                super::support::command_error(&value)
+            );
             if matches!(
                 value["status"].as_str(),
                 Some("completed" | "failed" | "cancelled")
@@ -144,7 +148,7 @@ pub(super) async fn completed(f: &Fixture, id: Uuid, operation: Uuid) -> anyhow:
                     value["status"].as_str(),
                     Some("accepted" | "retiring" | "preparing")
                 ),
-                "unexpected operation state: {value}"
+                "unexpected operation state"
             );
             tokio::time::sleep(Duration::from_millis(50)).await;
         }

@@ -14,7 +14,7 @@ use std::{path::PathBuf, sync::Arc, time::Duration};
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
-fn command_error(body: &Value) -> Option<u8> {
+pub(super) fn command_error(body: &Value) -> Option<u8> {
     body["code"]
         .as_str()
         .and_then(|name| name.strip_prefix("VOD_COMMAND_"))
@@ -254,7 +254,8 @@ impl Fixture {
             .await?;
         anyhow::ensure!(
             status == reqwest::StatusCode::ACCEPTED,
-            "start refused: {value}"
+            "start refused: {status}, command error {:?}",
+            command_error(&value)
         );
         anyhow::ensure!(value["protocol"] == "duskcue-vod-command/2");
         if value["status"] == "preparing" {

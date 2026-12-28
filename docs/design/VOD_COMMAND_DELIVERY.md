@@ -4,6 +4,8 @@
 
 The [December 28 Stop investigation](VOD_STOP_CONTENTION.md) documents credential rotation during a cleanup request, the single locked Stop decision, retained post-commit cancellation and explicit reconciliation when commit is uncertain. A 202 response acknowledges the command. Check retirement separately for confirmed release.
 
+The [household wait follow-up](VOD_HOUSEHOLD_WAITS.md#cleanup-retry-boundary) binds a confirmed retry to the cleanup failure observed during the authorized Stop. A Stop during active cleanup cannot automatically retry a future failure. Keep resources counted until release and reconcile uncertainty explicitly.
+
 ## Readiness observation
 
 The [December 28 readiness review](VOD_READINESS_READS.md) covers concurrent Start and status, current session checks, committed receipt inspection, separate delivery authorization and diagnostics for temporary refusals. Status never advances a lease or authorizes a replacement Start.

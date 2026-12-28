@@ -192,25 +192,37 @@ pub(super) async fn observer_loss(db: &Database) -> anyhow::Result<()> {
 }
 
 pub(super) async fn cleanup_retry(db: &Database) -> anyhow::Result<()> {
-    support::run(db,async|f| {
-        let id=Uuid::now_v7();f.start(id,false,false).await?;f.ready(id).await?;
-        let mut block=f.base.state.pool.begin().await?;
+    support::run(db, async |f| {
+        let id = Uuid::now_v7();
+        f.start(id, false, false).await?;
+        f.ready(id).await?;
+        sqlx::query("CREATE SEQUENCE stop_attempts")
+            .execute(&db.pool).await?;
+        sqlx::query(
+            "CREATE FUNCTION record_stop_attempt() RETURNS trigger LANGUAGE plpgsql AS $$
+             BEGIN PERFORM nextval('stop_attempts'); RETURN NEW; END $$"
+        ).execute(&db.pool).await?;
+        sqlx::query(
+            "CREATE TRIGGER count_stop_attempts BEFORE UPDATE OF stopped_at ON play_sessions_commands_test
+             FOR EACH ROW WHEN (NEW.stopped_at IS NOT NULL) EXECUTE FUNCTION record_stop_attempt()"
+        ).execute(&db.pool).await?;
+        let mut block = db.pool.begin().await?;
         sqlx::query("LOCK TABLE play_events IN ACCESS EXCLUSIVE MODE").execute(&mut *block).await?;
-        let (status,_)=f.json(Method::POST,&format!("/api/v1/playback-commands/{id}/stop"),Some(json!({}))).await?;
-        anyhow::ensure!(status==StatusCode::ACCEPTED);
-        tokio::time::sleep(Duration::from_millis(900)).await;
-        let (state,completed):(String,bool)=sqlx::query_as("SELECT r.state,c.resources_completed FROM playback_reservations r JOIN playback_vod_commands c ON c.reservation_id=r.id WHERE r.id=$1").bind(id).fetch_one(&f.base.state.pool).await?;
-        anyhow::ensure!(state=="retiring"&&!completed);
-        tokio::time::timeout(Duration::from_secs(4),async {
-            loop {
-                let uncertain=f.json(Method::GET,&format!("/api/v1/playback-commands/{id}/retirement"),None).await?;
-                anyhow::ensure!(uncertain.0==StatusCode::OK);
-                if uncertain.1["status"]=="cleanup_uncertain" {return Ok::<_,anyhow::Error>(());}
-                tokio::time::sleep(Duration::from_millis(25)).await;
-            }
-        }).await??;
+        let path = format!("/api/v1/playback-commands/{id}");
+        let (status, _) = f.json(Method::POST, &format!("{path}/stop"), Some(json!({}))).await?;
+        anyhow::ensure!(status == StatusCode::ACCEPTED);
+        super::household::parked(db, id).await?;
+        let (code, result) = f.json(Method::GET, &format!("{path}/retirement"), None).await?;
+        anyhow::ensure!(code == StatusCode::OK && result["status"] == "cleanup_uncertain");
+        let once: bool = sqlx::query_scalar("SELECT is_called AND last_value=1 FROM stop_attempts")
+            .fetch_one(&db.pool).await?;
+        anyhow::ensure!(once, "a single Stop must not schedule a second cleanup");
         block.rollback().await?;
         f.stop(id).await?;
+        let (attempts, events): (i64,i64) = sqlx::query_as(
+            "SELECT last_value,(SELECT count(*) FROM play_events WHERE event_type='stop') FROM stop_attempts"
+        ).fetch_one(&db.pool).await?;
+        anyhow::ensure!(attempts == 2 && events == 1);
         Ok(())
     }).await
 }
