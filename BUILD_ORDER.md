@@ -10,11 +10,17 @@ This document defines the implementation sequence for Duskcue. Each phase is dep
 
 Follow the Research → Document → Implement methodology in [CONTEXT.md](CONTEXT.md). Before finalizing a feature or domain design, resolve open decisions through [Design review with grill-me](CONTEXT.md#design-review-with-grill-me). Start with `$grill-me` and the phase or plan to examine, or load the [local skill](.agents/skills/grill-me/SKILL.md) directly. Record the confirmed decisions in that phase's authoritative documents before implementing them. Continue already agreed work without repeating settled questions unless new evidence changes the design.
 
+## December 28 VOD household wait qualification
+
+Commit `1d2c2d2` on main implements the [household wait review](docs/design/VOD_HOUSEHOLD_WAITS.md). Active reads reuse locked checks within a transaction. An explicit cleanup retry signals only the failure seen by that Stop. Maintenance checks eligible operation pairs together and deletes completed outputs first. All 58 command and 27 reconfiguration cases passed in separate Windows runs on the same backend source. Intermittent connection acquisition delays remain under observation. Production attachment and shared caps remain off.
+
+Next, [exercise Android ambient scope changes](docs/design/VOD_HOUSEHOLD_WAITS.md#recommendation-and-next-work) during pending journal writes and player release. Preserve independent interactive playback, cleanup-only profile changes, stronger session fencing and explicit recovery. The [patched SvelteKit migration](docs/ci/SVELTEKIT_3_UPGRADE_REVIEW.md#december-27-review) remains a separate security priority.
+
 ## December 28 Stop and retirement qualification
 
 Commit `67a7c20` on main implements the [Stop contention review](docs/design/VOD_STOP_CONTENTION.md). One locked decision rechecks the credential, validates ownership and retires eligible local work. The admission owner signals cancellation and cleanup after confirmed commit even if the caller disconnects. Controlled tests identified a monitor blocking Stop and reproduced the old token-rotation race. All 56 command cases and 27 reconfiguration cases passed in separate Windows runs on the same source. Production attachment and shared caps remain off.
 
-Next, [attribute household waits during preparation, active status checks and history cleanup](docs/design/VOD_STOP_CONTENTION.md#next-work). Measure time between statements and reduce repeated lookups where safe. Preserve revocation, lock order, deadlines and independent failures. Then test account and profile changes during Android journal writes and player release. The [patched SvelteKit migration](docs/ci/SVELTEKIT_3_UPGRADE_REVIEW.md#december-27-review) remains a separate security priority.
+The [household follow-up](docs/design/VOD_HOUSEHOLD_WAITS.md#final-windows-verification) covers preparation, active status, history and receipt pruning.
 
 ## December 28 concurrent readiness qualification
 
