@@ -57,9 +57,10 @@ export function createAmbientRenewalLoss(trace, channel, now = () => performance
             } else if (path === `${viewer()}/settlement`) {
                 require(phase === 'withdrawn' && method === 'GET');
             } else {
-                require(playing() && entry.contextBound &&
-                    (method === 'GET' && path.startsWith(media()) ||
-                    method === 'POST' && [`${viewer()}/renew`, `${viewer()}/checkpoint`].includes(path)));
+                const renewing = phase === 'renewing' || phase === 'renewing-again';
+                const currentMedia = method === 'GET' && path.startsWith(media());
+                const command = method === 'POST' && [`${viewer()}/renew`, `${viewer()}/checkpoint`].includes(path);
+                require(entry.contextBound && ((playing() || renewing) && currentMedia || playing() && command));
                 if (path.endsWith('/renew')) {
                     require(now() - since >= 14000 && trace.slice(mediaFrom).some((e) => e.path.startsWith(media()) &&
                         e.path.endsWith('.m4s') && e.complete && [200, 206].includes(e.status)));

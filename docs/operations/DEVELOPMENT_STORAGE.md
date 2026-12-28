@@ -1,5 +1,11 @@
 # Development storage maintenance
 
+## December 28 settlement qualification cleanup
+
+The [settlement investigation](../design/VOD_SETTLEMENT_READS.md) used four command fixtures and two combined Android fixtures. The owner checks and installed AVD manager retired eight isolated devices totaling **28.18 GiB logical**. The last four accounted for a measured **13.86 GiB** increase in C drive free space during deletion. The first cleanup stopped when a process ID was occupied. After it cleared, checks ran again before removing the remaining device. No unrelated process was stopped. There is no combined physical-space measurement across both cleanups.
+
+Each of the six temporary PostgreSQL mounts was observed on the running lab container with its exact run label, full ID and private data directory on tmpfs. Before removal, verify root cleanup, matching unmount and destruction, the original anonymous volume identity and creation time, and no remaining references including stopped containers. All six verified fixtures were removed without force. No historic volumes, images, shared caches, application data or running services were targeted. Keep the individual receipts, reusable APKs and source fixtures. Long native runs can outlive the Docker event buffer. Future automation should persist the mount evidence at container startup.
+
 ## December 27 renewal qualification cleanup
 
 Across eleven [renewal qualification attempts](../design/ANDROID_AMBIENT_RENEWAL_RECOVERY.md#regression-evidence), the installed AVD manager retired 23 disposable emulators after checks of their run ownership, paths, processes and listeners. The removed files totaled **81.03 GiB logical**. Measured C drive free space gains summed to **79.59 GiB** across the eleven cleanup windows. Other host activity affects that sum. No test containers or listeners remained. Compact evidence, current APKs, SDKs, reusable caches and unrelated services were preserved.

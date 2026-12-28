@@ -5,6 +5,7 @@
 mod database;
 pub(super) mod handlers;
 mod service;
+mod snapshot;
 mod types;
 
 pub(in crate::domains::playback) use database::compatible;

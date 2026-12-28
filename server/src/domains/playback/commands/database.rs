@@ -59,9 +59,26 @@ pub(super) async fn cleanup_context(
     scope: Scope,
     idle: Option<i32>,
 ) -> Result<(), AdmissionError> {
+    cleanup_session(conn, scope, idle, None).await
+}
+
+pub(super) async fn cleanup_session(
+    conn: &mut PgConnection,
+    scope: Scope,
+    idle: Option<i32>,
+    hash: Option<&str>,
+) -> Result<(), AdmissionError> {
     vod::lock(conn, scope.user).await?;
-    let valid:Option<bool>=sqlx::query_scalar("SELECT s.credential_version=$3 AND s.expires_at>clock_timestamp() AND ($4::int IS NULL OR $4<=0 OR s.last_active_at>clock_timestamp()-make_interval(hours=>$4)) AND u.status='active' AND u.deleted_at IS NULL FROM user_sessions s JOIN users u ON u.id=s.user_id WHERE s.id=$1 AND s.user_id=$2 FOR UPDATE OF s")
-        .bind(scope.session).bind(scope.user).bind(scope.version).bind(idle).fetch_optional(conn).await?;
+    let valid: Option<bool> = sqlx::query_scalar(
+        "SELECT s.credential_version=$3 AND s.expires_at>clock_timestamp()
+          AND ($4::int IS NULL OR $4<=0 OR s.last_active_at>clock_timestamp()-make_interval(hours=>$4))
+          AND ($5::text IS NULL OR s.token_hash=$5)
+          AND u.status='active' AND u.deleted_at IS NULL
+         FROM user_sessions s JOIN users u ON u.id=s.user_id
+         WHERE s.id=$1 AND s.user_id=$2 FOR UPDATE OF s",
+    )
+    .bind(scope.session).bind(scope.user).bind(scope.version).bind(idle).bind(hash)
+    .fetch_optional(conn).await?;
     if valid != Some(true) || scope.transport == crate::extractors::CredentialTransport::Legacy {
         return Err(AdmissionError::Authority);
     }

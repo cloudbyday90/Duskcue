@@ -59,6 +59,8 @@ Attempt `abce915b-5f80-4c22-a96b-3ff1556d8d07` confirmed APK identity but the sc
 
 ### Combined gate remains incomplete
 
+This heading records the December 27 result. The [December 28 combined pass](VOD_SETTLEMENT_READS.md#combined-android-outcome) supersedes it for current qualification.
+
 Final run `9b35e085-2857-4724-8719-1b7fdaa08ea5` matched the focused APK, mobile, backend and host tool inputs. It passed the worker guard, both scope journeys, eight interactive journeys, both relay journeys and six ambient journeys including renewal, advancement and cold restore. All 23 journeys thus passed across matching runs. No combined run passed all 23.
 
 During `ambient-scope`, the profile switch returned 200, withdrawal returned 202 and the native settlement read returned 200. The independent settlement GET at `clients/mobile/integration_test/ambient_journeys.dart:222` then received a complete HTTP 503 with `VOD_COMMAND_006`. The gateway did not inject this response. The run stopped before the ambient group's independent database assertions. The trace establishes neither a leaked viewer nor the cause of the refusal.
@@ -66,6 +68,8 @@ During `ambient-scope`, the profile switch returned 200, withdrawal returned 202
 The final run lasted 1,456 seconds with 411 seconds remaining on the shared native deadline. Windows commit peaked at 87.67% and owned private memory at 6.80 GiB. Group and root cleanup completed. The [storage record](../operations/DEVELOPMENT_STORAGE.md#december-27-renewal-qualification-cleanup) covers disposal of the isolated emulators.
 
 ## Next increment
+
+The [December 28 investigation](VOD_SETTLEMENT_READS.md) follows the independent profile-switch observation through credential validation, PostgreSQL and commit.
 
 First, trace the profile-switch settlement refusal through the authenticated request, admission, database lookup and response. Record bounded error categories and phase durations. Reproduce with the same withdrawal and independent read, correct the demonstrated cause and require a clean combined run. Preserve the independent assertion and all deadlines.
 

@@ -1,5 +1,17 @@
 # Android ambient playback qualification
 
+## December 28 settlement regression
+
+Run the [controlled database cases](../design/VOD_SETTLEMENT_READS.md) through the managed VOD start suite before the combined Android test. For `ambient-scope`, retain the real profile switch and all three observations of the same withdrawal. Check the native HTTPS result, the context-bound HTTP helper and the Dart HTTPS read separately. Match the actual upstream outcome to the gateway record and compare with the bounded settlement diagnostics. A refused observer still fails the run. Require the independent server-side release checks and root cleanup.
+
+Run `63850991-0285-4227-b2e6-9345eb3fd502` passed the worker and twelve other Android journeys. The ambient trace then showed a complete second renewal without a recorded drop, an overlapping context-bound segment request without upstream status and an unsuccessful expiry witness. The fixture had forbidden segment requests as soon as it forwarded a renewal. A playing client still has its confirmed lease while the renewal is in flight. Allow only an already authorized GET for the exact output through that interval. The boundary for rejecting new reads remains the verified loss of the response. Neither pending phase permits a second renewal, checkpoint or another output. Test both interleavings without changing the Android application, elapsed-time checks or failure handling.
+
+The [Media3 load controller](https://developer.android.com/reference/androidx/media3/exoplayer/LoadControl?authuser=77) makes loading decisions from playback and buffering state. [HTTP Live Streaming](https://www.rfc-editor.org/rfc/rfc8216.html) defines media segment retrieval. Duskcue's renewal is a separate control operation. The regression injects a load between admission and the renewal response for the original and resumed output. It reproduced rejection before the fixture correction. Both interleavings now pass while an unbound read, another output, a competing command and a new read after loss are refused. The managed host suite passed 58 cases with two platform-specific skips.
+
+**Combined pass.** Run `0ebf5858-2eb1-4e4b-8820-93d9a6d8dbfc` passed the standalone encoder guard, two scope, eight interactive, two relay and eleven ambient journeys. All 14 ambient-suite viewers were released. Two seeks completed, the one personal interactive history entry was attributed correctly, the ambient sentinel stayed unchanged and zero Starts were unsettled. The [settlement evidence](../design/VOD_SETTLEMENT_READS.md#combined-android-outcome) identifies the exact inputs and the results of the independent reads.
+
+The managed workflow took 1,384 seconds including setup, with 484 seconds remaining on the shared native deadline at final telemetry. Windows commit peaked at 66.39% and owned private memory at 7.68 GiB. The receipt is `2026-12-28T11-16-12-669Z-cacaba17-ba6b-4ca1-a939-f52b0adf53ea.jsonl`. Root and all four native owners confirmed cleanup. See the [storage record](../operations/DEVELOPMENT_STORAGE.md#december-28-settlement-qualification-cleanup).
+
 ## December 27 renewal evidence
 
 Run the same managed suite with the [renewal recovery contract](../design/ANDROID_AMBIENT_RENEWAL_RECOVERY.md). Run the new `ambient-renewal-loss` case first on the cold app so its two lost acknowledgements concern a viewer without prior playback state. Keep the ten earlier ambient journeys in their original relative order, twelve other Android journeys and standalone worker guard. The thirty-minute native deadline includes all groups.
@@ -12,7 +24,7 @@ Run the same managed suite with the [renewal recovery contract](../design/ANDROI
 
 Keep independent evidence for the app assertions, HTTP sequence, backend state and root cleanup. The [storage procedure](../operations/DEVELOPMENT_STORAGE.md) applies after the managed process exits.
 
-**The combined gate remains incomplete.** The focused run passed all eleven ambient journeys and verified release in PostgreSQL. The final combined run passed the worker guard and all twelve other journeys, then stopped in the ambient profile-switch case on a 503 from the independent settlement read. Keep the [matching runs and their results](../design/ANDROID_AMBIENT_RENEWAL_RECOVERY.md#combined-gate-remains-incomplete) separate. Require one clean combined run before advancing the gate.
+**December 27 outcome.** The focused run passed all eleven ambient journeys and verified release in PostgreSQL. The final combined run that day passed the worker guard and all twelve other journeys, then stopped in the ambient profile-switch case on a 503 from the independent settlement read. Keep the [matching runs and their results](../design/ANDROID_AMBIENT_RENEWAL_RECOVERY.md#combined-gate-remains-incomplete) separate from the December 28 combined pass.
 
 ## December 27 withdrawal evidence
 

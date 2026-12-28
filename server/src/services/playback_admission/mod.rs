@@ -6,6 +6,7 @@ mod authority;
 mod database;
 mod error;
 mod ledger;
+pub(crate) mod observation;
 pub mod operator;
 mod owner;
 mod policy;

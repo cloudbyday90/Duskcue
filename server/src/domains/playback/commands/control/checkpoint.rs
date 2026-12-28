@@ -49,7 +49,7 @@ pub(super) async fn report(
     body: CheckpointRequest,
 ) -> Result<CheckpointResponse, CommandError> {
     if scope.binding.is_none() {
-        tracing::debug!(stage="binding", "VOD checkpoint refused");
+        tracing::debug!(stage = "binding", "VOD checkpoint refused");
         return Err(CommandError::Conflict);
     }
     if body.protocol != PROTOCOL

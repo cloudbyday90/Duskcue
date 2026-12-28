@@ -3,7 +3,7 @@
 // Licensed under AGPL-3.0. See LICENSE for details.
 
 use super::AdmissionOwner;
-use crate::services::playback_admission::{AdmissionError, database};
+use crate::services::playback_admission::{AdmissionError, database, observation};
 use sqlx::PgConnection;
 use std::{future::Future, pin::Pin, sync::Arc};
 
@@ -22,6 +22,12 @@ impl Drop for Completion {
 }
 
 pub(crate) type Work<'a, T> = Pin<Box<dyn Future<Output = Result<T, AdmissionError>> + Send + 'a>>;
+
+enum Operation {
+    Active,
+    Cleanup,
+    SettlementRead,
+}
 
 impl AdmissionOwner {
     pub(crate) async fn active_sql<T, F>(
@@ -62,6 +68,37 @@ impl AdmissionOwner {
         T: Send + 'static,
         F: for<'a> FnOnce(&'a mut PgConnection) -> Work<'a, T> + Send + 'static,
     {
+        self.run_sql(
+            if cleanup {
+                Operation::Cleanup
+            } else {
+                Operation::Active
+            },
+            action,
+        )
+        .await
+    }
+
+    pub(crate) async fn settlement_sql<T, F>(
+        self: &Arc<Self>,
+        action: F,
+    ) -> Result<T, AdmissionError>
+    where
+        T: Send + 'static,
+        F: for<'a> FnOnce(&'a mut PgConnection) -> Work<'a, T> + Send + 'static,
+    {
+        self.run_sql(Operation::SettlementRead, action).await
+    }
+
+    async fn run_sql<T, F>(
+        self: &Arc<Self>,
+        operation: Operation,
+        action: F,
+    ) -> Result<T, AdmissionError>
+    where
+        T: Send + 'static,
+        F: for<'a> FnOnce(&'a mut PgConnection) -> Work<'a, T> + Send + 'static,
+    {
         let permit = self
             .commands
             .clone()
@@ -69,7 +106,7 @@ impl AdmissionOwner {
             .map_err(|_| AdmissionError::Capacity)?;
         let receive = {
             let gate = self.gate.lock().map_err(|_| AdmissionError::Closed)?;
-            if gate.closed && !cleanup {
+            if gate.closed && matches!(operation, Operation::Active) {
                 return Err(AdmissionError::Closed);
             }
             let (send, receive) = tokio::sync::oneshot::channel();
@@ -80,9 +117,12 @@ impl AdmissionOwner {
                     owner: owner.clone(),
                     done: false,
                 };
-                let result =
-                    database::transaction(&owner.ledger.pool, async |conn| action(conn).await)
-                        .await;
+                let work =
+                    database::transaction(&owner.ledger.pool, async |conn| action(conn).await);
+                let result = match operation {
+                    Operation::SettlementRead => observation::settlement(work).await,
+                    _ => work.await,
+                };
                 let _ = send.send(result);
                 completion.done = true;
             });

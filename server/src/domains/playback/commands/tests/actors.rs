@@ -10,7 +10,7 @@ use crate::{
 use reqwest::{Method, StatusCode};
 use uuid::Uuid;
 
-fn hash(token: &str) -> String {
+pub(super) fn hash(token: &str) -> String {
     ring::digest::digest(&ring::digest::SHA256, token.as_bytes())
         .as_ref()
         .iter()

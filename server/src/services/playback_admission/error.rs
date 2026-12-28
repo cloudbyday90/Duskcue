@@ -36,6 +36,7 @@ pub enum AdmissionError {
 
 impl From<sqlx::Error> for AdmissionError {
     fn from(error: sqlx::Error) -> Self {
+        super::observation::failure(&error);
         match error
             .as_database_error()
             .and_then(|error| error.code())

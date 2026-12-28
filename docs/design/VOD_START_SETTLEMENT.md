@@ -2,6 +2,8 @@
 
 ## Status and authority
 
+The [December 28 settlement read review](VOD_SETTLEMENT_READS.md) documents one authenticated transaction, a committed receipt snapshot and bounded diagnostics. The withdrawal writer retains exclusive serialization and the same cleanup requirements.
+
 Implementation contract confirmed after `67c6efc`, October 28, 2026, against `903e670`. The user confirmed Q7 of [shared client migration](VOD_CLIENT_MIGRATION.md): include bounded server-owned withdrawal for an uncertain Start; permanently fence the exact UUID against later admission, retain already-owned preparation through actual completion, and report conclusive settlement. The user confirmed the complete concrete implementation contract. Scoped implementation and qualification are complete at `577b95f6bb473a64a79b506b2020f56d653264ba` on main; exact evidence and limits follow below.
 
 Preserve [admission](PLAYBACK_ADMISSION.md), [retention](PLAYBACK_RECEIPT_RETENTION.md), [command/delivery](VOD_COMMAND_DELIVERY.md), [reconfiguration](VOD_RECONFIGURATION.md), [output ownership](VOD_OUTPUT_LIFECYCLE.md) and [memory](MEMORY.md). This prerequisite supports controlled client qualification; it does not mount normal production routes, enable shared caps or add provider/recording playback.

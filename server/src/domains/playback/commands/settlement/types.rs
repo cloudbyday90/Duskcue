@@ -20,7 +20,6 @@ pub(super) struct IntentRow {
     pub preparation_complete: bool,
     pub promoted: bool,
     pub observed_at: DateTime<Utc>,
-    pub settled_at: Option<DateTime<Utc>>,
 }
 
 #[derive(Deserialize)]

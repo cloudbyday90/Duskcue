@@ -10,11 +10,17 @@ This document defines the implementation sequence for Duskcue. Each phase is dep
 
 Follow the Research → Document → Implement methodology in [CONTEXT.md](CONTEXT.md). Before finalizing a feature or domain design, resolve open decisions through [Design review with grill-me](CONTEXT.md#design-review-with-grill-me). Start with `$grill-me` and the phase or plan to examine, or load the [local skill](.agents/skills/grill-me/SKILL.md) directly. Record the confirmed decisions in that phase's authoritative documents before implementing them. Continue already agreed work without repeating settled questions unless new evidence changes the design.
 
+## December 28 profile-switch settlement qualification
+
+The [settlement read](docs/design/VOD_SETTLEMENT_READS.md) uses one retained transaction and one committed receipt snapshot after current authority checks. The controlled test reproduced the previous 503 under an intent lock. All 45 server command cases passed. The [combined Android workflow](docs/ci/ANDROID_AMBIENT_QUALIFICATION.md#december-28-settlement-regression) passed the worker guard and 23 journeys in one run, including profile-switch cleanup. Production attachment and shared caps remain off.
+
+Next, isolate intermittent playback readiness refusals during concurrent admission. Use bounded phase diagnostics and real household-lock and connection faults. Keep the independent status assertions and existing limits. Then test account and profile changes during journal writes and player release. The [patched SvelteKit migration](docs/ci/SVELTEKIT_3_UPGRADE_REVIEW.md#december-27-review) remains a separate security priority.
+
 ## December 27 Android ambient renewal recovery
 
 Implementation `2b7088b` fixes the [reservation observation time](docs/design/PLAYBACK_ADMISSION.md#receipt-timestamps-on-december-27-2026) and the [Android renewal recovery path](docs/design/ANDROID_AMBIENT_RENEWAL_RECOVERY.md). Check status cannot extend a lost lease. Explicit Play requires fresh evidence for the same viewer and output. Eleven focused Android journeys, 167 Flutter tests and 56 applicable host tests passed. The [qualification record](docs/ci/ANDROID_AMBIENT_QUALIFICATION.md#december-27-renewal-evidence) covers the separate combined gate.
 
-Next, diagnose the [profile-switch settlement 503](docs/design/ANDROID_AMBIENT_RENEWAL_RECOVERY.md#combined-gate-remains-incomplete) and require a clean combined run. Capture bounded, redacted evidence for intermittent ADB startup and HLS advancement failures. Then test account and profile changes while journal writes or Media3 release are pending. Keep production attachment and shared-cap enforcement disabled. The [patched SvelteKit migration](docs/ci/SVELTEKIT_3_UPGRADE_REVIEW.md#december-27-review) remains a separate security priority.
+The [December 27 failure](docs/design/ANDROID_AMBIENT_RENEWAL_RECOVERY.md#combined-gate-remains-incomplete) led to the December 28 qualification above. Preserve bounded ADB and HLS failure evidence if those intermittent symptoms recur.
 
 ## December 27 Android ambient Stop recovery
 

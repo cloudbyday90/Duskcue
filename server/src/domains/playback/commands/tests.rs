@@ -36,6 +36,7 @@ mod settlement;
 mod settlement_capacity;
 mod settlement_faults;
 mod settlement_lifecycle;
+mod settlement_reads;
 mod support;
 
 #[test]
@@ -150,7 +151,13 @@ async fn same_viewer_operations_preserve_revisions_progress_claims_and_cleanup()
 #[ignore = "requires owned disposable PostgreSQL18 and actual FFmpeg source fixtures"]
 async fn command_protocol_retains_scope_readiness_delivery_and_confirmed_cleanup()
 -> anyhow::Result<()> {
+    let _ = tracing_subscriber::fmt()
+        .with_env_filter("duskcue::settlement=debug")
+        .with_ansi(false)
+        .try_init();
     tokio::time::timeout(std::time::Duration::from_secs(600), async {
+        database::run(settlement_reads::profile_switch).await?;
+        println!("VOD_COMMAND_CASE settlement_reads passed");
         database::run(settlement::boundaries).await?;
         println!("VOD_COMMAND_CASE start_settlement passed");
         database::run(settlement_lifecycle::pruning).await?;
@@ -161,7 +168,7 @@ async fn command_protocol_retains_scope_readiness_delivery_and_confirmed_cleanup
         println!("VOD_COMMAND_CASE start_migration_rollback passed");
         database::run(settlement_lifecycle::legacy_compatibility).await?;
         println!("VOD_COMMAND_CASE start_legacy_fence passed");
-        for phase in 0..3 {
+        for phase in 0..4 {
             for before in [true, false] {
                 database::run(async |db| settlement_faults::wire(db, phase, before).await).await?;
                 println!("VOD_COMMAND_CASE start_wire_fault passed");

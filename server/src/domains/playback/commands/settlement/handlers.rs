@@ -8,7 +8,10 @@ use super::{
 };
 use crate::{
     domains::playback::commands::{
-        cleanup_auth::CleanupActor, error::CommandError, handlers::target, types::PROTOCOL,
+        cleanup_auth::{CleanupActor, CleanupCredential},
+        error::CommandError,
+        handlers::target,
+        types::PROTOCOL,
     },
     state::AppState,
 };
@@ -17,6 +20,7 @@ use axum::{
     body::to_bytes,
     extract::{Path, Request, State, rejection::PathRejection},
     http::{HeaderMap, HeaderValue, StatusCode, header},
+    response::{IntoResponse, Response},
 };
 use uuid::Uuid;
 
@@ -53,8 +57,13 @@ pub async fn withdraw(
 
 pub async fn read(
     State(state): State<AppState>,
-    CleanupActor(scope): CleanupActor,
+    credential: CleanupCredential,
     path: Result<Path<Uuid>, PathRejection>,
-) -> Result<Json<SettlementResponse>, CommandError> {
-    Ok(Json(service::read(&state, scope, target(path)?).await?))
+) -> Response {
+    match service::read(&state, credential, target(path).ok()).await {
+        Ok(service::Read::Found(settled)) => Json(settled).into_response(),
+        Ok(service::Read::Expired) => CleanupCredential::expired(),
+        Ok(service::Read::Invalid) => CommandError::Invalid.into_response(),
+        Err(error) => error.into_response(),
+    }
 }

@@ -33,7 +33,7 @@ pub(super) async fn row(
     conn: &mut PgConnection,
     id: Uuid,
 ) -> Result<Option<IntentRow>, AdmissionError> {
-    Ok(sqlx::query_as("SELECT household_id,session_id,credential_version,transport,profile_id,profile_revision,intent_hash,instance_id,admission_fenced,preparation_complete,promoted,settled_at,clock_timestamp() AS observed_at FROM playback_start_intents WHERE id=$1 FOR UPDATE")
+    Ok(sqlx::query_as("SELECT household_id,session_id,credential_version,transport,profile_id,profile_revision,intent_hash,instance_id,admission_fenced,preparation_complete,promoted,clock_timestamp() AS observed_at FROM playback_start_intents WHERE id=$1 FOR UPDATE")
         .bind(id).fetch_optional(conn).await?)
 }
 
@@ -44,6 +44,49 @@ pub(super) fn actor(row: &IntentRow, scope: Scope) -> Result<(), AdmissionError>
         && row.transport == transport(scope)?)
     .then_some(())
     .ok_or(AdmissionError::Conflict)
+}
+
+pub(super) async fn fence(
+    conn: &mut PgConnection,
+    scope: Scope,
+    id: Uuid,
+    instance: Uuid,
+) -> Result<(), AdmissionError> {
+    if let Some(saved) = row(conn, id).await? {
+        actor(&saved, scope)?;
+    } else {
+        let reserved: bool =
+            sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM playback_reservations WHERE id=$1)")
+                .bind(id)
+                .fetch_one(&mut *conn)
+                .await?;
+        if reserved {
+            return Err(AdmissionError::Conflict);
+        }
+        let expired: bool = sqlx::query_scalar(
+            "UPDATE playback_retention
+             SET cutoff=greatest(cutoff,date_trunc('milliseconds',clock_timestamp())-interval '5 minutes')
+             WHERE id RETURNING uuid_extract_timestamp($1)<cutoff",
+        ).bind(id).fetch_one(&mut *conn).await?;
+        if !expired {
+            sqlx::query(
+                "INSERT INTO playback_start_intents(id,household_id,session_id,credential_version,transport,instance_id,admission_fenced,preparation_complete)
+                 VALUES ($1,$2,$3,$4,$5,$6,true,true)",
+            )
+            .bind(id).bind(scope.user).bind(scope.session).bind(scope.version)
+            .bind(transport(scope)?).bind(instance).execute(&mut *conn).await?;
+        }
+    }
+    sqlx::query(
+        "UPDATE playback_start_intents SET admission_fenced=true WHERE id=$1 AND household_id=$2",
+    )
+    .bind(id)
+    .bind(scope.user)
+    .execute(&mut *conn)
+    .await?;
+    sqlx::query("UPDATE playback_reservations SET state='retiring' WHERE id=$1 AND household_id=$2 AND state='held'")
+        .bind(id).bind(scope.user).execute(conn).await?;
+    Ok(())
 }
 
 pub(in crate::domains::playback::commands) async fn register(

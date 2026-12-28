@@ -19,10 +19,11 @@ function session(initialMs = 60000) {
     const trace = [];
     let now = 0;
     const witness = createAmbientRenewalLoss(trace, start, () => now);
-    function request(method, path, body = {}, reply = {}, status = 200, location) {
+    function request(method, path, body = {}, reply = {}, status = 200, location, overlap) {
         const entry = { method, path, complete: true, status, contextBound: true };
         trace.push(entry);
         witness.admit(entry);
+        overlap?.();
         const outcome = witness.inspect(entry, encode(body), encode(reply), { location });
         if (outcome === 'drop') entry.dropped = true;
         if (outcome === 'unavailable') entry.clientStatus = 503;
@@ -33,9 +34,9 @@ function session(initialMs = 60000) {
         ...receipt, status: 'ready', ready: { output_revision: output }, stream_url: `${media}/manifest.m3u8`,
         observed_at: instant(now), lease_deadline: instant(deadline), ...extra,
     });
-    const renew = (extra) => request('POST', viewer + '/renew', {}, {
+    const renew = (extra, overlap) => request('POST', viewer + '/renew', {}, {
         ...receipt, status: 'renewed', observed_at: instant(now), lease_deadline: instant(now + 60000), ...extra,
-    });
+    }, 200, undefined, overlap);
     const phase = (phase) => witness.witness(encode({ phase }));
     const advance = (ms) => { now += ms; };
     const segment = () => request('GET', media + '/source/seg_0000.m4s');
@@ -82,6 +83,33 @@ test('ambient renewal requires two extended leases, explicit Play and verified r
     assert.deepEqual(f.witness.verify({ start, output }, [{ method: 'GET', path: settlement, status: 200, complete: true }]),
         { start, output });
     assert.equal(f.witness.armed, false);
+});
+
+test('current output may load during either outstanding renewal but never after the drop', () => {
+    const first = session();
+    assert.equal(first.renew({}, first.segment), 'drop');
+    assert.throws(first.segment, /evidence differs/);
+
+    const resumed = checked();
+    resumed.advance(16000);
+    resumed.phase('play');
+    resumed.read(75000);
+    resumed.segment();
+    resumed.advance(15000);
+    assert.equal(resumed.renew({}, resumed.segment), 'drop');
+    assert.throws(resumed.segment, /evidence differs/);
+});
+
+test('an outstanding renewal refuses mutations, other revisions and missing context', () => {
+    for (const overlap of [
+        f => f.renew(),
+        f => f.request('POST', viewer + '/checkpoint'),
+        f => f.request('GET', media.replace(output, start) + '/source/seg_0001.m4s'),
+        f => f.witness.admit({ method: 'GET', path: media + '/source/seg_0001.m4s', contextBound: false }),
+    ]) {
+        const f = session();
+        assert.throws(() => f.renew({}, () => overlap(f)), /evidence differs/);
+    }
 });
 
 test('ambient renewal rejects wrong viewers, stale deadlines and unconfirmed evidence', () => {

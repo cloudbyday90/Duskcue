@@ -12,7 +12,9 @@ pub(super) async fn wire(db: &Database, phase: u8, before: bool) -> anyhow::Resu
     let needle: &'static [u8] = match phase {
         0 => b"INSERT INTO playback_start_intents",
         1 => b"UPDATE playback_start_intents SET preparation_complete",
-        _ => b"UPDATE playback_start_intents SET admission_fenced=true",
+        2 => b"UPDATE playback_start_intents SET admission_fenced=true",
+        3 => b"AS matches_actor",
+        _ => anyhow::bail!("Unknown settlement fault phase"),
     };
     let proxy = Proxy::start(&db.url, needle, before, false).await?;
     proxy.resume();
@@ -24,6 +26,26 @@ pub(super) async fn wire(db: &Database, phase: u8, before: bool) -> anyhow::Resu
     let mut f = Fixture::with_owner_pool(db, Some(pool.clone())).await?;
     let result = async {
         let id = Uuid::now_v7();
+        if phase == 3 {
+            let path = format!("/api/v1/playback-commands/{id}");
+            let (status, reply) = f
+                .json(
+                    Method::POST,
+                    &format!("{path}/withdraw"),
+                    Some(json!({"protocol":"duskcue-vod-command/2"})),
+                )
+                .await?;
+            anyhow::ensure!(status == 202 && reply["status"] == "settled");
+            let route = format!("{path}/settlement");
+            proxy.arm();
+            let response = f.response(Method::GET, &route, None, false).await?;
+            proxy.resume();
+            anyhow::ensure!(proxy.dropped() == 1);
+            super::settlement_reads::assert_unavailable(response).await?;
+            let (status, reply) = f.json(Method::GET, &route, None).await?;
+            anyhow::ensure!(status == 200 && reply["status"] == "settled");
+            return Ok(());
+        }
         proxy.arm();
         let response = if phase == 2 {
             f.json(

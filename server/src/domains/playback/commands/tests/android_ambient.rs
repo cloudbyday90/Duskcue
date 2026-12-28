@@ -80,7 +80,9 @@ async fn released_seek(
 #[ignore = "requires managed isolated Android emulator, PostgreSQL18 and actual FFmpeg media"]
 async fn real_android_ambient_ownership() -> anyhow::Result<()> {
     let _ = tracing_subscriber::fmt()
-        .with_env_filter("duskcue::domains::playback::commands::control=debug")
+        .with_env_filter(
+            "duskcue::domains::playback::commands::control=debug,duskcue::settlement=debug",
+        )
         .with_ansi(false)
         .try_init();
     database::run(async |db| {

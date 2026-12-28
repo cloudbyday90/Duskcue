@@ -2,7 +2,11 @@
 // Copyright (C) 2026-2026 Duskcue Contributors
 // Licensed under AGPL-3.0. See LICENSE for details.
 
-use super::{AdmissionError, types::Row};
+use super::{
+    AdmissionError,
+    observation::{self, Phase},
+    types::Row,
+};
 use sqlx::{PgConnection, PgPool};
 use std::time::Duration;
 use tokio::time::{Instant, timeout_at};
@@ -13,10 +17,12 @@ pub(super) async fn transaction<T>(
     action: impl AsyncFnOnce(&mut PgConnection) -> Result<T, AdmissionError>,
 ) -> Result<T, AdmissionError> {
     let end = Instant::now() + Duration::from_secs(3);
-    let mut conn = timeout_at(end, pool.acquire())
-        .await
-        .map_err(|_| AdmissionError::Storage)??;
+    let mut conn = timeout_at(end, pool.acquire()).await.map_err(|_| {
+        observation::deadline();
+        AdmissionError::Storage
+    })??;
     conn.close_on_drop();
+    observation::phase(Phase::Begin);
     let result = timeout_at(end, async {
         sqlx::query("BEGIN ISOLATION LEVEL READ COMMITTED")
             .execute(&mut *conn)
@@ -33,17 +39,29 @@ pub(super) async fn transaction<T>(
         action(&mut conn).await
     })
     .await
-    .unwrap_or(Err(AdmissionError::Storage));
+    .unwrap_or_else(|_| {
+        observation::deadline();
+        Err(AdmissionError::Storage)
+    });
     match result {
         Ok(value) => {
+            observation::phase(Phase::Commit);
             timeout_at(end, sqlx::query("COMMIT").execute(&mut *conn))
                 .await
-                .map_err(|_| AdmissionError::Indeterminate)?
-                .map_err(|_| AdmissionError::Indeterminate)?;
+                .map_err(|_| {
+                    observation::deadline();
+                    AdmissionError::Indeterminate
+                })?
+                .map_err(|error| {
+                    observation::failure(&error);
+                    AdmissionError::Indeterminate
+                })?;
+            observation::cleanup();
             let _ = timeout_at(end, conn.close()).await;
             Ok(value)
         }
         Err(error) => {
+            observation::cleanup();
             let _ = timeout_at(end, sqlx::query("ROLLBACK").execute(&mut *conn)).await;
             let _ = timeout_at(end, conn.close()).await;
             Err(error)
