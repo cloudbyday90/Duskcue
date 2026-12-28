@@ -28,6 +28,7 @@ test('native failure diagnostics remain bounded, credential-free and never retry
         assert.ok(!JSON.stringify(result).includes('private-token'));
         assert.ok(!JSON.stringify(result).includes('abcdefghijk='));
         assert.match(result.appExit, /unavailable/);
+        assert.deepEqual(result.logcat, { lines: 0, fatal: 0, unresponsive: 0 });
         assert.deepEqual(calls.map(({ args }) => args[0]), ['logcat', 'shell']);
     } finally {
         const target = await realpath(directory);

@@ -12,6 +12,8 @@ import { pathToFileURL } from 'node:url';
 import { runBounded } from '../qualification/commands.mjs';
 import { androidStageBudget, androidLogFrames } from './android-stage-budget.mjs';
 import { androidVmUri, androidPid, androidProcessIdentity, androidPausedIsolate, androidFlutterMessage, androidPackage, androidCommandIdentity } from './android-vm-identity.mjs';
+import { androidObservation, observationFailure } from './android-observation.mjs';
+import { androidPlayerEvents } from './android-player-events.mjs';
 import { androidVmRead } from './android-vm-probe.mjs';
 import { ownAndroidAppLogs } from './android-app-logs.mjs';
 import { bootstrapAndroidDriver } from './android-driver-bootstrap.mjs';
@@ -118,7 +120,7 @@ test('the shared suite deadline cancels a real driver process without admitting 
 test('retained app producer attributes real phases, redacts split secrets, and closes only after the child', async () => temporary(async (directory) => {
     const budget = androidStageBudget(Date.now() + 10000);
     const phases = [];
-    const payload = 'I/flutter (123): The Dart VM service is listening on http://127.0.0.1:12345/abcdefghijk=/\nI/flutter (123): private-token\nI/flutter (123): ANDROID_PHASE background\n';
+    const payload = 'I/flutter (123): The Dart VM service is listening on http://127.0.0.1:12345/abcdefghijk=/\nI/flutter (123): private-token https://127.0.0.1:2345/secret/\nI/flutter (123): ANDROID_OBS baseline 1 seek configuration http 1 525 409\nI/flutter (123): ANDROID_PHASE background\n';
     const source = `process.stdout.write(${JSON.stringify(payload.slice(0, 55))}); setTimeout(()=>process.stdout.write(${JSON.stringify(payload.slice(55))}),20); setInterval(()=>{},1000)`;
     let args;
     const logs = ownAndroidAppLogs({ adb: 'owned-adb', adbPort: 23456, serial: 'emulator-5580', env: process.env }, {
@@ -134,6 +136,8 @@ test('retained app producer attributes real phases, redacts split secrets, and c
         const evidence = await readFile(join(directory, 'app.log'), 'utf8');
         assert.ok(!evidence.includes('private-token') && !evidence.includes('abcdefghijk='));
         assert.ok(evidence.includes('[redacted-local-capability-url]'));
+        assert.doesNotMatch(evidence, /secret|https:|127\.0\.0\.1/);
+        assert.deepEqual(JSON.parse(evidence).events, [['seek', 'configuration', 'http', 1, 525, 409]]);
     } finally { await logs.close(); budget.close(); }
 }));
 
@@ -173,7 +177,12 @@ test('read-only VM probes enforce coding, redirects, size, shared budget, cancel
             const timer = selected === 'stall' ? setTimeout(() => budget.fail(new Error('cancelled fixture')), 50) : null;
             try {
                 if (selected === 'good') assert.deepEqual(await androidVmRead(uri, 'getVM', {}, budget), vm);
-                else await assert.rejects(androidVmRead(uri, 'getVM', {}, budget));
+                else {
+                    const expected = { redirect: ['response'], coding: ['response'], invalid: ['invalid'],
+                        oversize: ['output'], budget: ['output'], partial: ['reset', 'truncated'], stall: ['cancelled'] };
+                    await assert.rejects(androidVmRead(uri, 'getVM', {}, budget), (error) =>
+                        expected[selected].includes(error.commandKind) && !error.message.includes(uri));
+                }
             } finally { clearTimeout(timer); budget.close(); }
         }
         assert.equal(requests, 8);
@@ -184,15 +193,20 @@ test('read-only VM probes enforce coding, redirects, size, shared budget, cancel
 });
 
 test('paused bootstrap rechecks PID/start/boot/forward identity and never resumes or replays app work', async () => {
-    for (const failure of [null, 'pid', 'start', 'boot', 'forward', 'probe', 'uncertain-forward']) await temporary(async (directory) => {
+    for (const failure of [null, 'pid', 'start', 'boot', 'forward', 'probe', 'uncertain-forward', 'readiness', 'vanished', 'exit', 'cleanup', 'probe-cleanup']) await temporary(async (directory) => {
         const budget = androidStageBudget(Date.now() + 10000);
+        const observation = androidObservation(budget);
+        if (failure === 'readiness') await mkdir(join(directory, 'vm-readiness.json'));
         const calls = []; let forwarded = false, launched = false, probes = 0, logsClosed = 0, pidReads = 0;
         const owner = { serial: 'emulator-5580', bootId: 'owned-boot', async command(args) {
             calls.push(args);
             const key = args.join(' ');
             if (key === `shell pidof ${androidPackage} || true`) return launched && ++pidReads > 1 ? '123' : '';
+            if (key === 'forward --list' && failure === 'vanished' && probes) return '';
+            if (key === 'forward --list' && failure === 'exit' && probes && !logsClosed) throw observationFailure('exit');
             if (key === 'forward --list') return forwarded ? `${failure === 'forward' && probes ? 'emulator-5582' : owner.serial} tcp:12345 tcp:12345` : '';
             if (args[0] === 'forward') {
+                if (args[1] === '--remove' && ['cleanup', 'probe-cleanup'].includes(failure)) throw new Error('secret refuse');
                 forwarded = args[1] !== '--remove';
                 if (failure === 'uncertain-forward' && args[1] === '--no-rebind') throw new Error('Accepted forward lost response');
                 return '';
@@ -207,22 +221,100 @@ test('paused bootstrap rechecks PID/start/boot/forward identity and never resume
         const dependencies = {
             ownLogs: () => ({ ready: Promise.resolve('http://127.0.0.1:12345/abcdefghijk=/'), async close() { logsClosed++; } }),
             readVm: async (_, method) => {
-                probes++; if (failure === 'probe') throw new Error('probe fault');
+                probes++; if (failure?.startsWith('probe')) throw new Error('secret probe fault');
                 return method === 'getVM' ? vm : probes === 2 ? { ...isolate, runnable: true, pauseEvent: { kind: 'None' } } : isolate;
             },
             isListening: async () => false,
         };
         try {
-            const operation = bootstrapAndroidDriver(owner, { fixture: {}, directory, port: 12345, budget, onPhase() {} }, dependencies);
-            if (failure) await assert.rejects(operation);
-            else { const result = await operation; await result.close(); assert.equal(logsClosed, 1); }
+            const operation = bootstrapAndroidDriver(owner, { fixture: {}, directory, port: 12345, budget, observation, onPhase() {} }, dependencies);
+            if (failure === 'cleanup') await assert.rejects((await operation).close());
+            else if (failure) await assert.rejects(operation);
+            else { const result = await operation; await result.close(); }
+            const report = observation.report();
+            assert.doesNotMatch(JSON.stringify(report), /secret|emulator|12345|owned-boot|proc\/|http:/);
+            assert.equal(report.first?.step, {
+                pid: 'pid', start: 'start', boot: 'boot', forward: 'mapping', probe: 'getVM',
+                'uncertain-forward': 'forward', readiness: 'evidence', vanished: 'mapping', exit: 'mapping',
+                'probe-cleanup': 'getVM',
+            }[failure]);
+            assert.equal(report.cleanup?.step, { cleanup: 'remove', 'probe-cleanup': 'remove', forward: 'inventory', vanished: 'inventory' }[failure]);
+            if (failure === 'vanished') assert.equal(report.first.reason, 'missing');
+            if (failure === 'forward') assert.equal(report.first.reason, 'mismatch');
+            if (failure === 'exit') assert.equal(report.first.reason, 'exit');
+            if (failure === 'readiness') assert.equal(report.first.reason, 'io');
+            assert.equal(logsClosed, failure === 'uncertain-forward' ? 0 : 1);
             assert.equal(calls.filter((args) => args.join(' ').startsWith('shell am start')).length, failure === 'uncertain-forward' ? 0 : 1);
             if (failure !== 'uncertain-forward') assert.ok(calls.some((args) => args.includes('start-paused')));
             assert.ok(!calls.some((args) => args.includes('resume') || args.includes('install')));
-            if (failure !== 'forward') assert.equal(forwarded, false);
-            else assert.ok(!calls.some((args) => args[1] === '--remove'));
+            if (!['forward', 'vanished', 'cleanup', 'probe-cleanup'].includes(failure)) assert.equal(forwarded, false);
+            if (['forward', 'vanished'].includes(failure)) assert.ok(!calls.some((args) => args[1] === '--remove'));
         } finally { budget.close(); }
     });
+});
+
+test('command telemetry keeps typed first and cleanup failures without raw causes', async () => {
+    const budget = androidStageBudget(Date.now() + 20000);
+    try {
+        let clock = 100;
+        const observation = androidObservation(budget, () => clock);
+        const { measure } = observation;
+        for (const [kind, source, options] of [
+            ['timeout', 'setInterval(()=>{},100)', { timeoutMs: 50 }],
+            ['output', 'process.stdout.write("sensitive-data")', { bytes: 2 }],
+            ['cancelled', 'process.exit(2)', { abortSignal: AbortSignal.abort() }],
+        ]) {
+            await assert.rejects(measure('before', 'command', async () => {
+                clock += 20;
+                await runBounded(process.execPath, ['-e', source], options);
+            }), { commandKind: kind });
+        }
+        await assert.rejects(measure('after', 'boot', () => runBounded('missing-duskcue-tool', [])), { commandKind: 'launch' });
+        await assert.rejects(measure('cleanup', 'logs', () => { throw new Error('private-token'); }));
+        const report = observation.report();
+        assert.equal(report.first.reason, 'timeout');
+        assert.equal(report.first.ms, 20);
+        assert.equal(report.cleanup.reason, 'refused');
+        assert.doesNotMatch(JSON.stringify(report), /sensitive-data|private-token|missing-duskcue/);
+        await assert.rejects(measure('invalid', 'command', () => {}));
+    } finally { budget.close(); }
+});
+
+test('exhausted VM probes do not open an HTTP request', async () => {
+    const budget = androidStageBudget(Date.now() + 10000);
+    budget.fail(new Error('expired'), 'deadline');
+    let connected = false;
+    const server = createServer();
+    server.on('connection', (socket) => { connected = true; socket.destroy(); });
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    try {
+        await assert.rejects(androidVmRead(`http://127.0.0.1:${server.address().port}/abcdefghijk=/`, 'getVM', {}, budget), /expired/);
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        assert.equal(connected, false);
+    } finally { budget.close(); await new Promise((resolve) => server.close(resolve)); }
+});
+
+test('player observations retain only bounded attributed fields in order', () => {
+    const lease = androidPlayerEvents('ambient-renewal-loss');
+    lease.observe('Ambient renewal cleanup flags {token: private}');
+    assert.ok(!lease.summary().lease);
+    lease.observe('Ambient renewal cleanup flags {lost: true, release_PLAYER: false}');
+    assert.deepEqual(lease.summary().lease, { lost: true, release_PLAYER: false });
+    const events = androidPlayerEvents('baseline');
+    const line = 'ANDROID_OBS baseline 1 seek configuration http 1 525 409';
+    for (const invalid of [
+        line.replace('baseline', 'relay-boundary'), line.replace('seek', 'private-token'),
+        line.replace('409', '204'), line.replace('409', '700'), line.replace('409', '0'),
+        line.replace('configuration', 'play'), line.replace('525', '240001'),
+        line.replace('525', '5'.repeat(160)), line + ' https://private/', line.replace(' 1 seek', ' 2 seek'),
+    ]) assert.throws(() => events.observe(invalid));
+    events.observe(line);
+    assert.throws(() => events.observe(line));
+    events.observe('ANDROID_OBS baseline 2 seek control failed 1 0 0');
+    assert.deepEqual(events.summary().events[0], ['seek', 'configuration', 'http', 1, 525, 409]);
+    for (let i = 3; i <= 48; i++) events.observe(`ANDROID_OBS baseline ${i} configure initialize begin 1 0 0`);
+    assert.throws(() => events.observe('ANDROID_OBS baseline 49 configure initialize begin 1 0 0'));
+    assert.ok(JSON.stringify(events.summary()).length < 4096);
 });
 
 test('host driver inventory freezes SDK package mappings and the transitive source graph', async () => temporary(async (workspace) => {

@@ -10,6 +10,8 @@ At review, the unchanged original suite reached seven passing journeys, then `fl
 
 The latest failure occurs with healthy host reserves: peak test-private allocation is 7.458 GiB and peak system commit is about 65.94/76.92 GiB. App-exit diagnostics show no current-app crash. The evidence does not establish whether ADB forwarding, the VM-service socket or Flutter-tool orchestration causes the disconnect. This proposal improves explicit ownership and diagnostics; it is not a claim that a root cause has already been proven. See [memory attribution](QUALIFICATION_MEMORY_ATTRIBUTION.md).
 
+See [December interactive diagnostics](ANDROID_INTERACTIVE_DIAGNOSTICS.md) for the current ownership handoff, failure categories and saved evidence format.
+
 ## Source-backed feasibility
 
 Official URLs were discovered through MCP search. [FlutterDriver.connect](https://api.flutter.dev/flutter/flutter_driver/FlutterDriver/connect.html) accepts `VM_SERVICE_URL`, resumes a paused application and requires an external bound on connection time. The [integration driver](https://api.flutter.dev/flutter/package-integration_test_integration_test_driver/integrationDriver.html) connects, requests results and closes the driver; its test timeout does not cover the preceding connection wait. [ADB documentation](https://android.googlesource.com/platform/packages/modules/adb/%2B/refs/heads/master/docs/user/adb.1.md) supports explicit server/serial selection and non-rebinding forwards.

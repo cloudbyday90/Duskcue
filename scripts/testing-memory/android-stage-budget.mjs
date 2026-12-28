@@ -7,23 +7,26 @@ export function androidStageBudget(suiteDeadline, { now = Date.now(), bytes = 16
     const deadline = Math.min(suiteDeadline, now + 240000);
     const bootstrapDeadline = Math.min(deadline, now + 30000);
     const cancellation = new AbortController();
-    let total = 0, failure;
-    const fail = (error) => { failure ||= error; cancellation.abort(); };
-    const timer = setTimeout(() => fail(new Error('Android stage exceeded its deadline.')), deadline - now);
+    let total = 0, failure, reason;
+    const fail = (error, kind = 'cancelled') => {
+        if (!failure) { failure = error; reason = kind; }
+        cancellation.abort();
+    };
+    const timer = setTimeout(() => fail(new Error('Android stage exceeded its deadline.'), 'deadline'), deadline - now);
     return {
         deadline, bootstrapDeadline, signal: cancellation.signal,
-        get bytes() { return total; }, get failure() { return failure; },
+        get reason() { return reason; }, get bytes() { return total; }, get failure() { return failure; },
         fail,
         consume(size) {
             if (!Number.isSafeInteger(size) || size < 0) throw new Error('Invalid Android output accounting.');
             total += size;
-            if (total > bytes) fail(new Error('Android stage exceeded its shared output budget.'));
+            if (total > bytes) fail(new Error('Android stage exceeded its shared output budget.'), 'output');
             if (failure) throw failure;
         },
         remaining(bootstrap = false) {
             if (failure) throw failure;
             const remaining = (bootstrap ? bootstrapDeadline : deadline) - Date.now();
-            if (remaining <= 0) { fail(new Error('Android bootstrap or stage deadline expired.')); throw failure; }
+            if (remaining <= 0) { fail(new Error('Android bootstrap or stage deadline expired.'), 'deadline'); throw failure; }
             return remaining;
         },
         close() { clearTimeout(timer); },

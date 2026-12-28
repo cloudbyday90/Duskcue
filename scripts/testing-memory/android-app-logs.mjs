@@ -4,7 +4,7 @@
 
 import { join } from 'node:path';
 import { runBounded } from '../qualification/commands.mjs';
-import { redactAndroidOutput } from './android-evidence.mjs';
+import { androidPlayerEvents } from './android-player-events.mjs';
 import { androidLogFrames } from './android-stage-budget.mjs';
 import { androidFlutterMessage, androidVmUri } from './android-vm-identity.mjs';
 
@@ -14,11 +14,13 @@ export function ownAndroidAppLogs(owner, { pid, port, directory, fixture, budget
     budget.signal.addEventListener('abort', stopForBudget, { once: true });
     let stopping = false, uri, resolveUri, rejectUri;
     const phases = new Set();
+    const playback = androidPlayerEvents(fixture.scenario);
     const ready = new Promise((resolve, reject) => { resolveUri = resolve; rejectUri = reject; });
     ready.catch(() => {});
     const frames = androidLogFrames((line) => {
         const message = androidFlutterMessage(line, pid);
         if (message === null) return;
+        playback.observe(message);
         const found = androidVmUri(message, port);
         if (found) {
             if (uri) throw new Error('Duplicate Android VM-service announcement.');
@@ -36,7 +38,8 @@ export function ownAndroidAppLogs(owner, { pid, port, directory, fixture, budget
         '-b', 'main', '-v', 'brief', `--pid=${pid}`, 'flutter:I', '*:S'], {
         env: owner.env, timeoutMs: budget.remaining(), outputBudget: budget, abortSignal: cancellation.signal,
         log: join(directory, 'app.log'), redact: [fixture.token, fixture.peer_token, fixture.other_token].filter(Boolean),
-        sanitize: redactAndroidOutput, onChunk(chunk, channel) { if (channel === 'stdout') frames.write(chunk); },
+        sanitize: () => JSON.stringify({ service: uri ? '[redacted-local-capability-url]' : null, phases: [...phases], ...playback.summary() }),
+        onChunk(chunk, channel) { if (channel === 'stdout') frames.write(chunk); },
     }).then(() => { throw new Error('Owned Android log producer exited unexpectedly.'); }).catch((error) => {
         if (stopping && error.message === 'Owned qualification command was cancelled by resource admission.') return;
         budget.fail(error); rejectUri(error); throw error;

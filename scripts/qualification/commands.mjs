@@ -8,8 +8,12 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { createInterface } from 'node:readline';
 
+export function commandFailure(kind, message) {
+    return Object.assign(new Error(message), { commandKind: kind });
+}
+
 export async function runBounded(executable, args, { cwd, env = process.env, log, bytes = 16777216, timeoutMs = 300000, onLine, onChunk, outputBudget, redact = [], sanitize, forward = false, captureBytes = 65536, abortSignal } = {}) {
-    if (abortSignal?.aborted) throw new Error('Owned qualification command was cancelled before startup.');
+    if (abortSignal?.aborted) throw commandFailure('cancelled', 'Owned qualification command was cancelled before startup.');
     if (log) await mkdir(dirname(log), { recursive: true });
     const buffered = [];
     const writer = log && !redact.length && !sanitize ? createWriteStream(log, { flags: 'wx' }) : null;
@@ -19,7 +23,7 @@ export async function runBounded(executable, args, { cwd, env = process.env, log
     let total = 0;
     let stdout = '';
     let stderr = '';
-    let failure;
+    let failure, failureKind;
     let force;
     const paused = new Set();
     const signal = (kind) => {
@@ -29,21 +33,21 @@ export async function runBounded(executable, args, { cwd, env = process.env, log
             else if (child.exitCode === null && child.signalCode === null) child.kill(kind);
         } catch (error) { if (error.code !== 'ESRCH') failure ||= 'Owned process-group termination could not be requested.'; }
     };
-    const stop = (reason) => {
-        failure ||= reason;
+    const stop = (reason, kind = 'io') => {
+        if (!failure) { failure = reason; failureKind = kind; }
         signal('SIGTERM');
         for (const stream of paused) stream.resume();
         paused.clear();
         force ||= setTimeout(() => signal('SIGKILL'), 1000);
     };
-    const outcome = new Promise((resolve, reject) => {
-        child.once('error', reject);
+    const outcome = new Promise((resolve) => {
+        child.once('error', () => stop('Owned qualification command could not run.', child.pid ? 'io' : 'launch'));
         child.once('close', (code, signal) => resolve({ code, signal }));
     });
     outcome.catch(() => {});
-    const timer = setTimeout(() => stop('Owned qualification command exceeded its deadline.'), timeoutMs);
-    const interrupt = () => stop('Owned qualification command was interrupted.');
-    const cancelled = () => stop('Owned qualification command was cancelled by resource admission.');
+    const timer = setTimeout(() => stop('Owned qualification command exceeded its deadline.', 'timeout'), timeoutMs);
+    const interrupt = () => stop('Owned qualification command was interrupted.', 'interrupted');
+    const cancelled = () => stop('Owned qualification command was cancelled by resource admission.', 'cancelled');
     process.on('SIGINT', interrupt);
     process.on('SIGTERM', interrupt);
     abortSignal?.addEventListener('abort', cancelled, { once: true });
@@ -56,7 +60,7 @@ export async function runBounded(executable, args, { cwd, env = process.env, log
     for (const [stream, channel] of [[child.stdout, 'stdout'], [child.stderr, 'stderr']]) {
         stream.on('data', (chunk) => {
             total += chunk.length;
-            if (total > bytes) { stop('Owned qualification command exceeded its log bound.'); return; }
+            if (total > bytes) { stop('Owned qualification command exceeded its log bound.', 'output'); return; }
             try { outputBudget?.consume(chunk.length); onChunk?.(chunk, channel); }
             catch (error) { stop(error.message); return; }
             const drains = [];
@@ -88,7 +92,7 @@ export async function runBounded(executable, args, { cwd, env = process.env, log
         const result = await outcome;
         if (writer) { writer.end(); await written; }
         if (log && (redact.length || sanitize)) await writeFile(log, clean(Buffer.concat(buffered).toString('utf8')), { flag: 'wx' });
-        if (failure) throw new Error(failure);
+        if (failure) throw commandFailure(failureKind || 'io', failure);
         return { ...result, stdout: clean(stdout), stderr: clean(stderr), bytes: total };
     } finally {
         clearTimeout(timer);

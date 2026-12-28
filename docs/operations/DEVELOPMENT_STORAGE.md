@@ -1,5 +1,11 @@
 # Development storage maintenance
 
+## December 28 interactive diagnostics cleanup
+
+The [Android diagnostics series](../ci/ANDROID_INTERACTIVE_DIAGNOSTICS.md#combined-acceptance) retired seven owned AVDs through the installed manager. The first guard interruption left an incomplete booted-owner record. Preserved that record and independently confirmed exact process exit, no remaining emulator, ADB or VM listeners, correct device registration and disk paths before removing its AVD. Ordinary runs confirmed owner cleanup. The devices occupied 24.68 GiB of logical files. The summed immediate free-space increase was 24.26 GiB. Across the entire build and test period free space decreased by 2.11 GiB, including concurrent host writes and retained outputs.
+
+Verified container creation, mount ownership, unmount, destruction and absence of references before removing three disposable PostgreSQL volumes. Verified names, receipts and hashes before removing 24 generated media copies totaling 7,359,114 bytes. For the interrupted run the checks included its corpus, creation times, comparison against the successful fixture set and exact local digests. Retained source fixtures, APKs, reusable build caches and compact receipts. No other project or service was stopped.
+
 ## December 28 Android ambient scope cleanup
 
 The [scope test series](../ci/ANDROID_AMBIENT_QUALIFICATION.md#december-28-results-for-the-scope-tests) retired twelve owned emulator devices after their processes and listeners closed. The virtual devices occupied 42.51 GiB of logical files. Summing the immediate free-space changes around removal gives 41.79 GiB. Host free space fell by 3.68 GiB across the entire build and qualification period, which includes concurrent host writes and retained reusable builds.

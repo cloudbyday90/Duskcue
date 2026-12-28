@@ -7,7 +7,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { runBounded } from '../qualification/commands.mjs';
-import { redactAndroidOutput } from './android-evidence.mjs';
+import { androidObservation, observationFailure } from './android-observation.mjs';
 import { portAvailable } from './android-owner.mjs';
 import { captureAndroidFailure } from './android-diagnostics.mjs';
 import { androidStageBudget } from './android-stage-budget.mjs';
@@ -24,21 +24,23 @@ async function privateBootstrap(owner, bytes, budget) {
         `run-as ${packageName} sh -c 'umask 077; mkdir -p no_backup; cat > no_backup/playback-bootstrap.json'`], {
         env: owner.env, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'],
     });
-    let size = 0, failed = false, force;
-    const stop = () => { failed = true; child.kill(); force ||= setTimeout(() => child.kill('SIGKILL'), 1000); };
-    const result = new Promise((resolve, reject) => { child.once('error', reject); child.once('close', (code, signal) => resolve({ code, signal })); });
-    result.catch(() => {});
+    let size = 0, failed, force;
+    const stop = (kind) => { failed ||= kind; child.kill(); force ||= setTimeout(() => child.kill('SIGKILL'), 1000); };
+    const result = new Promise((resolve) => {
+        child.once('error', () => { failed ||= child.pid ? 'io' : 'launch'; });
+        child.once('close', (code, signal) => resolve({ code, signal }));
+    });
     for (const stream of [child.stdout, child.stderr]) stream.on('data', (data) => {
         try { budget.consume(data.length); size += data.length; if (size > 65536) throw new Error('Bootstrap output exceeded its bound.'); }
-        catch { stop(); }
+        catch { stop('output'); }
     });
-    child.stdin.on('error', stop);
-    const deadline = setTimeout(stop, timeoutMs);
-    const cancel = stop;
+    child.stdin.on('error', () => stop('io'));
+    const deadline = setTimeout(() => stop('timeout'), timeoutMs);
+    const cancel = () => stop('cancelled');
     budget.signal.addEventListener('abort', cancel, { once: true });
     if (budget.signal.aborted) cancel();
     child.stdin.end(bytes);
-    try { const exit = await result; if (failed || exit.code !== 0 || exit.signal) throw new Error('Owned private bootstrap transfer failed.'); }
+    try { const exit = await result; if (failed || exit.code !== 0 || exit.signal) throw observationFailure(failed || (exit.signal ? 'signal' : 'exit')); }
     finally { clearTimeout(deadline); clearTimeout(force); budget.signal.removeEventListener('abort', cancel); }
 }
 
@@ -47,16 +49,19 @@ export async function runAndroidStage(workspace, owner, { fixture, sdk, dart, dr
     if (!Number.isSafeInteger(remaining) || remaining <= 0) throw new Error('Shared native suite deadline expired.');
     const port = await portAvailable();
     const budget = androidStageBudget(fixture.native_deadline);
+    const observation = androidObservation(budget);
     let background;
     let backgroundError;
-    let execution;
     let driverFailure;
     let bootstrap;
     try {
-        await writeFile(join(directory, 'vm-port.json'), JSON.stringify({ port, bootId: owner.bootId }));
-        if ((await androidDriverInputs(workspace, sdk, dart)).sha256 !== driverInputs.sha256) throw new Error('Android SDK driver inputs changed before its stage.');
-        await privateBootstrap(owner, Buffer.from(JSON.stringify({ ...fixture, vm_service_port: port })), budget);
-        bootstrap = await bootstrapAndroidDriver(owner, { fixture, directory, port, budget,
+        await observation.measure('stage', 'inputs', async () => {
+            await writeFile(join(directory, 'vm-port.json'), JSON.stringify({ port, bootId: owner.bootId }));
+            if ((await androidDriverInputs(workspace, sdk, dart)).sha256 !== driverInputs.sha256) throw observationFailure('mismatch');
+        }, 'io');
+        await observation.measure('stage', 'transfer', () =>
+            privateBootstrap(owner, Buffer.from(JSON.stringify({ ...fixture, vm_service_port: port })), budget));
+        bootstrap = await bootstrapAndroidDriver(owner, { fixture, directory, port, budget, observation,
             onPhase(line) {
                 onPhase?.(line);
                 if (fixture.scenario === 'ambient-background' && line.endsWith('ANDROID_PHASE ambient-background')) {
@@ -86,25 +91,32 @@ export async function runAndroidStage(workspace, owner, { fixture, sdk, dart, dr
                 FLUTTER_SUPPRESS_ANALYTICS: 'true', DART_SUPPRESS_ANALYTICS: 'true', VM_SERVICE_URL: bootstrap.uri,
                 DUSKCUE_ANDROID_SCENARIO: fixture.scenario, DUSKCUE_ANDROID_EVIDENCE: directory };
         delete env.FLUTTER_WEB_TEST;
-        execution = await runBounded(dart, ['--old_gen_heap_size=1536', `--packages=${driverInputs.config}`, 'test_driver/vod_commands.dart'], {
-            cwd: join(workspace, 'clients/mobile'), env,
-            timeoutMs: budget.remaining(), outputBudget: budget, abortSignal: budget.signal,
-            log: join(directory, 'sdk-driver.log'), redact: [fixture.token, fixture.peer_token, fixture.other_token].filter(Boolean), sanitize: redactAndroidOutput,
+        await observation.measure('stage', 'driver', async () => {
+            const result = await runBounded(dart, ['--old_gen_heap_size=1536', `--packages=${driverInputs.config}`, 'test_driver/vod_commands.dart'], {
+                cwd: join(workspace, 'clients/mobile'), env,
+                timeoutMs: budget.remaining(), outputBudget: budget, abortSignal: budget.signal,
+                log: join(directory, 'sdk-driver.log'), sanitize: (text) =>
+                    text.includes('Android integration assertion failed.') ? 'Integration assertion failed.' : 'Driver output withheld.',
+            });
+            if (result.code !== 0 || result.signal) throw observationFailure(result.signal ? 'signal' : 'exit');
         });
     } catch (error) { driverFailure = error; }
     await background;
     const failures = [driverFailure, backgroundError, budget.failure].filter(Boolean);
-    if (execution && (execution.code !== 0 || execution.signal)) failures.unshift(new Error(`Actual Android ${fixture.scenario} failed; inspect the bounded owned log.`));
     try { await bootstrap?.close(); } catch (error) { failures.push(error); }
     if (budget.failure && !failures.includes(budget.failure)) failures.push(budget.failure);
     budget.close();
-    await writeFile(join(directory, 'stage-budget.json'), JSON.stringify({ bytes: budget.bytes, deadline: budget.deadline, bootstrapDeadline: budget.bootstrapDeadline, failed: failures.length !== 0 }));
+    try {
+        await writeFile(join(directory, 'stage-budget.json'), JSON.stringify({
+            bytes: budget.bytes, deadline: budget.deadline, bootstrapDeadline: budget.bootstrapDeadline,
+            failed: failures.length !== 0, ...observation.report(),
+        }));
+    } catch { failures.push(observationFailure('io')); }
     if (failures.length) {
         try { await captureAndroidFailure(owner, directory, fixture); }
         catch (error) { failures.push(error); }
         throw new AggregateError(failures, 'Android driver or owned debug cleanup failed.');
     }
-    if (execution.code !== 0 || execution.signal) throw new Error(`Actual Android ${fixture.scenario} failed; inspect the bounded owned log.`);
     if (fixture.scenario === 'baseline' && !background) throw new Error('Actual Android OS background phase was not observed.');
     if (fixture.scenario === 'ambient-background' && !background) throw new Error('Actual ambient Home/lock phase was not observed.');
     if (await owner.command(['shell', 'cat', '/proc/sys/kernel/random/boot_id']) !== owner.bootId) throw new Error('Owned Android guest rebooted during its stage.');

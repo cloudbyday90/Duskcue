@@ -17,7 +17,7 @@ Future<void> main() async {
   final driver = await FlutterDriver.connect(logCommunicationToFile: false);
   final response = await readNativeResult(driver);
   if (!response.allTestsPassed) {
-    stderr.writeln('Failure Details:\n${response.formattedFailureDetails}');
+    stderr.writeln('Android integration assertion failed.');
     exit(1);
   }
   await writeResult(directory, scenario, response.data);

@@ -3,6 +3,7 @@
 // Licensed under AGPL-3.0. See LICENSE for details.
 
 import { request } from 'node:http';
+import { observationFailure } from './android-observation.mjs';
 import { androidVmUri } from './android-vm-identity.mjs';
 
 export async function androidVmRead(uri, method, parameters, budget) {
@@ -15,9 +16,10 @@ export async function androidVmRead(uri, method, parameters, budget) {
     url.search = new URLSearchParams(parameters).toString();
     let size = 0, failure, response;
     const chunks = [];
+    const timeoutMs = Math.min(5000, budget.remaining(true));
     const req = request(url, { method: 'GET', agent: false, headers: { 'Accept-Encoding': 'identity', Accept: 'application/json' } });
-    const cancel = () => req.destroy(new Error('Android VM readiness was cancelled.'));
-    const timer = setTimeout(() => req.destroy(new Error('Android VM readiness deadline expired.')), Math.min(5000, budget.remaining(true)));
+    const cancel = () => req.destroy(observationFailure('cancelled'));
+    const timer = setTimeout(() => req.destroy(observationFailure('timeout')), timeoutMs);
     budget.signal.addEventListener('abort', cancel, { once: true });
     if (budget.signal.aborted) cancel();
     try {
@@ -28,7 +30,7 @@ export async function androidVmRead(uri, method, parameters, budget) {
                 response = value;
                 if (value.statusCode !== 200 || value.headers['content-encoding'] && value.headers['content-encoding'] !== 'identity'
                     || !/^application\/json(?:;\s*charset=utf-8)?$/i.test(value.headers['content-type'] || '')) {
-                    failure ||= new Error('Android VM readiness refused status, coding or type.');
+                    failure ||= observationFailure('response');
                     req.destroy(failure);
                     return;
                 }
@@ -36,7 +38,7 @@ export async function androidVmRead(uri, method, parameters, budget) {
                 value.on('data', (chunk) => {
                     try {
                         budget.consume(chunk.length); size += chunk.length;
-                        if (size > 1048576) throw new Error('Android VM readiness body exceeded its bound.');
+                        if (size > 1048576) throw observationFailure('output');
                         chunks.push(chunk);
                     } catch (error) { failure ||= error; req.destroy(error); }
                 });
@@ -44,10 +46,17 @@ export async function androidVmRead(uri, method, parameters, budget) {
             req.end();
         });
         if (response && !response.closed) await new Promise((resolve) => response.once('close', resolve));
-        if (failure) throw failure;
-        if (!response?.complete) throw new Error('Android VM readiness response is incomplete.');
-        const data = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks)));
-        if (data.error || !data.result || data.jsonrpc !== '2.0') throw new Error('Android VM readiness did not return a JSON-RPC result.');
+        if (failure) {
+            if (failure.code === 'ECONNRESET') throw observationFailure('reset');
+            if (failure.code === 'ECONNREFUSED') throw observationFailure('connect');
+            if (failure.code === 'ETIMEDOUT') throw observationFailure('timeout');
+            throw observationFailure(budget.reason ?? failure.commandKind ?? 'io');
+        }
+        if (!response?.complete) throw observationFailure('truncated');
+        let data;
+        try { data = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks))); }
+        catch { throw observationFailure('invalid'); }
+        if (!data || data.error || !data.result || data.jsonrpc !== '2.0') throw observationFailure('invalid');
         return data.result;
     } finally {
         clearTimeout(timer);

@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { hashFile } from '../qualification/source.mjs';
 
 export function redactAndroidOutput(text) {
-    return text.replace(/(?:http|ws):\/\/(?:127\.0\.0\.1|localhost):\d+\/[^\s'"<>)]*/g, '[redacted-local-capability-url]');
+    return text.replace(/(?:https?|wss?):\/\/(?:127\.0\.0\.1|localhost):\d+\/[^\s'"<>)]*/g, '[redacted-local-capability-url]');
 }
 
 export function androidFailure(error, token, depth = 0) {
@@ -63,6 +63,7 @@ export async function androidToolInputs(workspace) {
         'android-runtime.mjs', 'android-scope-app.mjs', 'android-relay-app.mjs', 'android-relay-witness.mjs',
         'android-ambient-app.mjs', 'android-ambient-policy.mjs', 'android-ambient-start-loss.mjs',
         'android-ambient-seek-loss.mjs', 'android-ambient-stop-loss.mjs', 'android-ambient-renewal-loss.mjs', 'android-diagnostics.mjs',
+        'android-ambient-storage.mjs', 'android-observation.mjs', 'android-debug-forward.mjs', 'android-player-events.mjs',
         'android-driver-bootstrap.mjs', 'android-driver-inputs.mjs',
         'android-stage-budget.mjs', 'android-vm-identity.mjs', 'android-vm-probe.mjs', 'android-app-logs.mjs', 'android-adb-policy.mjs',
         'android-fault-stage.mjs', 'android-fault-gateway.mjs', 'android-fault-policy.mjs', 'android-sdk.mjs', 'presets.mjs', 'qualify-vod-output.mjs', 'owned-process.mjs']) {

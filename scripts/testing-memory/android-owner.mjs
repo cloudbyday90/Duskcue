@@ -8,7 +8,7 @@ import { mkdir, readFile, writeFile, appendFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { randomUUID } from 'node:crypto';
-import { runBounded } from '../qualification/commands.mjs';
+import { commandFailure, runBounded } from '../qualification/commands.mjs';
 import { hashFile } from '../qualification/source.mjs';
 import { stopOwnedProcess } from './owned-process.mjs';
 import { validateAndroidHardware, validateAndroidAvd } from './android-evidence.mjs';
@@ -95,7 +95,7 @@ export async function createAndroidOwner(workspace, directory) {
     const persistOwner = () => writeFile(join(directory, 'owner.json'), JSON.stringify(ownership, null, 2));
     const command = async (args, options = {}) => {
         const result = await runBounded(adb, ['-P', String(adbPort), '-s', serial, ...args], { env, timeoutMs: 15000, bytes: 1048576, ...options });
-        if (result.code !== 0 || result.signal) throw new Error(`Owned ADB ${args[0]} failed.`);
+        if (result.code !== 0 || result.signal) throw commandFailure(result.signal ? 'signal' : 'exit', 'Owned ADB command failed.');
         return result.stdout.trim();
     };
     const close = async () => {

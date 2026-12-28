@@ -2,6 +2,8 @@
 
 ## December 28 storage and player release checks
 
+**Combined follow-up passed.** The [interactive diagnostics run](ANDROID_INTERACTIVE_DIAGNOSTICS.md#combined-acceptance) passed all twelve ambient journeys within the full 24-journey gate. The earlier focused and interrupted attempts below describe the preceding input set.
+
 The [scope change review](../design/ANDROID_AMBIENT_SCOPE.md) adds `ambient-storage` and strengthens `ambient-scope`. Preserve the older journeys in order and the full shared thirty-minute deadline. A separate [qualification-only latch](../../clients/mobile/android/app/src/qualification/kotlin/com/duskcue/mobile/ambient/AmbientScopeProbe.kt) waits off main for at most twenty seconds. Production has no latch or probe channel.
 
 - Hold an actual synced, uncommitted Start record beyond its five-second observer during a profile change. Repeat across a server change and return. Require no Start, retained admission refusal until completion, a cleared journal and a retired service.
@@ -12,7 +14,7 @@ The [scope change review](../design/ANDROID_AMBIENT_SCOPE.md) adds `ambient-stor
 
 Focused run `9d83621c-c619-45a5-8c19-b74d5f02f515` passed all twelve ambient journeys in 760.28 seconds of native test time. The database accounted for ten core viewers, four lost-response viewers and one viewer in the new storage race. All fifteen were released. Both seeks completed, only the interactive viewer wrote personal history, the sentinel stayed intact and zero Starts remained unsettled. Separate relay run `2517ae65-ce7a-4aed-92b9-3226b69e415e` confirmed both viewers released and two quality changes.
 
-The four [combined runs](../design/ANDROID_AMBIENT_SCOPE.md#qualification-results) passed the worker and both interactive scope checks. All four stopped in the interactive group, before relay or ambient. Keep the combined gate open. A focused pass does not demonstrate completion of the 24 journeys under one deadline.
+The four [combined runs](../design/ANDROID_AMBIENT_SCOPE.md#qualification-results) passed the worker and both interactive scope checks. All four stopped in the interactive group, before relay or ambient. The focused pass left the combined gate open until the later diagnostics run.
 
 | Verified input | SHA-256 |
 | --- | --- |

@@ -40,6 +40,8 @@ The [output owner](../../clients/mobile/android/app/src/main/kotlin/com/duskcue/
 
 ## Qualification results
 
+The later [diagnostics run](../ci/ANDROID_INTERACTIVE_DIAGNOSTICS.md#combined-acceptance) closed the combined gate for the same application behavior. The results below describe the original scope implementation.
+
 The [native test protocol](../ci/ANDROID_AMBIENT_QUALIFICATION.md#december-28-storage-and-player-release-checks) ran on isolated Android with real HTTP, TLS, PostgreSQL and FFmpeg. The production and qualification debug APKs share Flutter input digest `edc8924d9aefe7fc0c43bc1a807020fc9ff8eb2111a60259b1aa22528998fce1`. Package identity checks passed. An archive check found the scope probe class, latch control method and fixture CA only in the qualification APK. These checks cover the tested builds. No release was created.
 
 | Attempt | Observation |
@@ -54,10 +56,10 @@ The [native test protocol](../ci/ANDROID_AMBIENT_QUALIFICATION.md#december-28-st
 | `2517ae65-ce7a-4aed-92b9-3226b69e415e` | The separate relay boundary and format journeys both passed. |
 | `9957ad0b-aa59-4e92-a3fc-b12dd9cc6e44` | The encoder, scope pair and interactive baseline including seek passed. The bootstrap command `forward --list` failed in cold-retain before the driver connected. The debug mapping check and outer cleanup completed. |
 
-**Combined regression remains open.** The focused passes establish the ambient scope and relay results independently. None of the four combined runs completed the interactive group. CPU load fluctuated during testing. The evidence does not establish load as the cause. Each attempt used a new isolated server fixture and device state. No command was replayed inside a failed journey.
+**Original combined regression was incomplete.** The focused passes establish the ambient scope and relay results independently. None of the four combined runs completed the interactive group. CPU load fluctuated during testing. The evidence does not establish load as the cause. Each attempt used a new isolated server fixture and device state. No command was replayed inside a failed journey.
 
 ## Recommendation and next work
 
 Keep the immediate pause and privacy boundary with an application-owned drain, serialized private storage, Media3 public release checks and explicit recovery. This can delay the next ambient Start, including across a service restart, but leaves navigation and the independently owned interactive player available. Keep production attachment and shared caps disabled.
 
-Next, record bounded failure categories and timings for the [driver bootstrap](../../scripts/testing-memory/android-driver-bootstrap.mjs) and interactive attachment. The [transport](../../clients/mobile/lib/playback/commands/transport.dart) preserves the non-success HTTP status in `VodFailure`. The [baseline test](../../clients/mobile/integration_test/vod_commands_test.dart) reports only the broader failure code. Capture the integer status and an allowlisted test step, without URLs, identifiers, headers, bodies, raw driver logs or automatic retries. Distinguish an ADB command timeout from a missing mapping or a changed process. Re-run all 24 journeys together with the worker guard on a quiet host within the existing limits before claiming combined qualification.
+The [diagnostics follow-up](../ci/ANDROID_INTERACTIVE_DIAGNOSTICS.md#reading-the-evidence) now records a bounded test step, HTTP refusal status when available, initialization timings and ADB failure categories. Continue observing intermittent transport loss without adding retries or extending the shared deadline.

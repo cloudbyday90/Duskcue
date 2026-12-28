@@ -1,5 +1,9 @@
 # Android interactive playback qualification
 
+## December 28 combined acceptance
+
+The [diagnostics run](ANDROID_INTERACTIVE_DIAGNOSTICS.md#combined-acceptance) passed all eight interactive journeys together with two scope, two relay and twelve ambient cases. It confirms actual player initialization after seek and reconfiguration, preserves the unchanged production debug APK and supersedes the open combined gate in the previous scope review. The [diagnostic format](ANDROID_INTERACTIVE_DIAGNOSTICS.md#reading-the-evidence) keeps private receipts separate from typed failure and timing data.
+
 ## November 1 relay and complete native acceptance
 
 The [relay authority](ANDROID_RELAY_QUALIFICATION.md#final-complete-regression) owns the latest qualified boundary and exact fingerprints. All twelve journeys pass on resource `a7e2c0c0-5466-4af2-a23e-ee59024a79a7`, plus the standalone Windows worker guard. The original ten and their SQL assertions remain unchanged; the fresh companion proves two released viewers/two histories/zero unsettled Starts, two explicit quality changes and actual 1920×1080, 1280×720 and 854×480 H.264/AAC stereo BT.709 output with native authored frames. One unchanged guest at a time remains inside the shared thirty-minute deadline.

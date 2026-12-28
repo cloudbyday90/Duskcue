@@ -66,6 +66,8 @@ Future<void> runStorageScenario(
           DateTime.now().isBefore(end)) {
         await tester.pump(const Duration(milliseconds: 100));
       }
+      expect(coordinator.attaching, isFalse);
+      expect(coordinator.native.quarantined, isFalse);
       expect(coordinator.native.controller?.value.isInitialized, isTrue);
       await coordinator.pause();
       final raw = await journal.read();

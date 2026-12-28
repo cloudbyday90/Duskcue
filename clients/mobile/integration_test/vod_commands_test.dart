@@ -14,7 +14,8 @@ import 'package:duskcue_mobile/playback/commands/clock.dart';
 import 'package:duskcue_mobile/playback/commands/controller.dart';
 import 'package:duskcue_mobile/playback/commands/journal.dart';
 import 'package:duskcue_mobile/playback/commands/scope.dart';
-import 'package:duskcue_mobile/playback/commands/transport.dart';
+import 'observed_transport.dart';
+import 'playback_observation.dart';
 import 'package:duskcue_mobile/playback/commands/wire.dart';
 import 'package:duskcue_mobile/playback/coordinator.dart';
 import 'package:duskcue_mobile/playback/provider.dart';
@@ -57,11 +58,21 @@ void main() {
       profile: entity(fixture['profile']),
       ready: true,
     );
+    final observation = PlaybackObservation(text(fixture['scenario']));
     final commands = PlaybackCommands(
-      PlaybackTransport(identity: () => identity, clock: PlaybackClock()),
+      ObservedTransport(
+        observation,
+        identity: () => identity,
+        clock: PlaybackClock(),
+      ),
       PlaybackJournal(SecureJournalStorage()),
     );
-    final coordinator = PlaybackCoordinator(commands);
+    final coordinator = PlaybackCoordinator(
+      commands,
+      createPlayer: observation.player,
+    );
+    void observeAttachment() => observation.observe(coordinator);
+    coordinator.addListener(observeAttachment);
     if (fixture['suite'] == 'relay') {
       await runRelayJourney(
         tester,
@@ -74,6 +85,7 @@ void main() {
       return;
     }
     if (fixture['scenario'] == 'worker-recovery') {
+      observation.step = JourneyStep.recovery;
       await runWorkerRecovery(
         tester,
         binding,
@@ -85,6 +97,7 @@ void main() {
       return;
     }
     if (fixture['scenario'] == 'lost-outcomes') {
+      observation.step = JourneyStep.reconcile;
       await runLostOutcomes(
         tester,
         binding,
@@ -96,6 +109,7 @@ void main() {
       return;
     }
     if (fixture['scenario'] != 'baseline') {
+      observation.step = JourneyStep.storage;
       await runStorageScenario(
         tester,
         binding,
@@ -106,22 +120,18 @@ void main() {
       );
       return;
     }
-    final attachmentClock = Stopwatch();
-    var maximumAttachmentMs = 0;
-    void observeAttachment() {
-      if (coordinator.attaching && !attachmentClock.isRunning) {
-        attachmentClock
-          ..reset()
-          ..start();
-      } else if (!coordinator.attaching && attachmentClock.isRunning) {
-        attachmentClock.stop();
-        if (attachmentClock.elapsedMilliseconds > maximumAttachmentMs) {
-          maximumAttachmentMs = attachmentClock.elapsedMilliseconds;
-        }
-      }
+    bool replaced(String? oldOutput) {
+      final next = coordinator.native.generation;
+      return next != null &&
+          !next.disposed &&
+          !coordinator.attaching &&
+          !coordinator.native.quarantined &&
+          next.player.value.isInitialized &&
+          next.output != oldOutput &&
+          next.output == commands.record?.output &&
+          coordinator.native.ready?.output == next.output;
     }
 
-    coordinator.addListener(observeAttachment);
     Future<void> until(bool Function() condition, {int seconds = 30}) async {
       final end = DateTime.now().add(Duration(seconds: seconds));
       while (!condition() && DateTime.now().isBefore(end)) {
@@ -131,15 +141,16 @@ void main() {
         condition(),
         isTrue,
         reason:
-            'Bounded native observation failed: state=${commands.state}, '
-            'code=${commands.error?.code}, busy=${commands.busy}, '
+            'Bounded native observation failed: step=${observation.step.name}, '
+            'busy=${commands.busy}, '
             'monitoring=${commands.monitoring}, attaching=${coordinator.attaching}, '
-            'attachmentMs=${attachmentClock.elapsedMilliseconds}, '
+            'maximumAttachmentMs=${observation.maximumAttachmentMs}, '
             'nativeInitialized=${coordinator.native.controller?.value.isInitialized}',
       );
     }
 
     try {
+      final startup = Stopwatch()..start();
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
@@ -160,6 +171,7 @@ void main() {
             coordinator.native.controller?.value.isInitialized == true &&
             !coordinator.attaching,
       );
+      observation.step = JourneyStep.frame;
       final firstGeneration = coordinator.native.generation!;
       final start = commands.record!.start,
           history = commands.receipt!.ready!.history;
@@ -169,6 +181,7 @@ void main() {
             !firstGeneration.disposed &&
             firstGeneration.player.value.position.inMilliseconds >= 500,
       );
+      final frameAt = startup.elapsedMilliseconds;
       await binding.convertFlutterSurfaceToImage();
       await tester.pump();
       final beforeMs = firstGeneration.player.value.position.inMilliseconds;
@@ -196,21 +209,21 @@ void main() {
       );
       image.dispose();
       codec.dispose();
+      observation.frame(frameAt);
+      observation.step = JourneyStep.pause;
       await coordinator.pause();
       await tester.pump();
       expect(coordinator.native.controller!.value.isPlaying, isFalse);
+      observation.step = JourneyStep.checkpoint;
       await commands.checkpoints.flush(force: true);
       final previous = commands.record!.output;
+      observation.step = JourneyStep.seek;
       await coordinator.seek(2000);
-      await until(
-        () =>
-            !coordinator.attaching &&
-            coordinator.native.ready?.output == commands.record?.output &&
-            commands.record?.output != previous,
-      );
+      await until(() => replaced(previous));
       expect(coordinator.native.controller!.value.isPlaying, isFalse);
       expect(commands.record!.start, start);
       expect(commands.receipt!.ready!.history, history);
+      observation.step = JourneyStep.tracks;
       final audio = await playbackTracks(commands, audio: true);
       final subtitles = await playbackTracks(commands, audio: false);
       expect(audio.length, 2);
@@ -219,17 +232,13 @@ void main() {
       final selectedAudio = audio
           .firstWhere((track) => track.index != commands.admitted!.audio)
           .index;
+      observation.step = JourneyStep.configure;
       await coordinator.configure(
         audio: selectedAudio,
         subtitle: subtitles.last.index,
         resolution: 480,
       );
-      await until(
-        () =>
-            !coordinator.attaching &&
-            coordinator.native.ready?.output == commands.record?.output &&
-            commands.record?.output != changedFrom,
-      );
+      await until(() => replaced(changedFrom));
       expect(commands.admitted!.audio, selectedAudio);
       expect(commands.admitted!.subtitle, subtitles.last.index);
       expect(coordinator.native.controller!.value.isPlaying, isFalse);
@@ -242,6 +251,7 @@ void main() {
       }
 
       coordinator.addListener(observeLifecycle);
+      observation.step = JourneyStep.background;
       debugPrint('ANDROID_PHASE background');
       await until(
         () => observedBackground && !coordinator.background,
@@ -252,8 +262,10 @@ void main() {
       expect(coordinator.requiresPlay, isTrue);
       expect(coordinator.native.generation, isNull);
       await until(() => commands.canAct);
+      observation.step = JourneyStep.resume;
       await coordinator.play();
       await until(() => coordinator.native.controller?.value.isPlaying == true);
+      observation.step = JourneyStep.close;
       await coordinator.close();
       expect(commands.record, isNull);
       expect(coordinator.native.generation, isNull);
@@ -269,7 +281,7 @@ void main() {
         'paused_tracks_quality': true,
         'explicit_background_play': true,
         'confirmed_cleanup': true,
-        'maximum_native_attachment_ms': maximumAttachmentMs,
+        'maximum_native_attachment_ms': observation.maximumAttachmentMs,
       };
     } finally {
       coordinator.removeListener(observeAttachment);
