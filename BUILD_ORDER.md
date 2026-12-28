@@ -10,11 +10,17 @@ This document defines the implementation sequence for Duskcue. Each phase is dep
 
 Follow the Research → Document → Implement methodology in [CONTEXT.md](CONTEXT.md). Before finalizing a feature or domain design, resolve open decisions through [Design review with grill-me](CONTEXT.md#design-review-with-grill-me). Start with `$grill-me` and the phase or plan to examine, or load the [local skill](.agents/skills/grill-me/SKILL.md) directly. Record the confirmed decisions in that phase's authoritative documents before implementing them. Continue already agreed work without repeating settled questions unless new evidence changes the design.
 
+## December 28 Android ambient scope changes
+
+Commit `31abec7` on main implements [ambient scope changes](docs/design/ANDROID_AMBIENT_SCOPE.md) during journal writes and player release. The app pauses and hides the old player while retaining cleanup. A profile change preserves same-session cleanup evidence. A stronger change discards valid local evidence once owned work settles. The [focused tests](docs/ci/ANDROID_AMBIENT_QUALIFICATION.md#december-28-results-for-the-scope-tests) passed twelve ambient and two relay journeys separately. Four combined runs passed the worker guard and both interactive scope cases but stopped in the interactive group. Production attachment and shared caps remain off.
+
+Next, [distinguish interactive startup and command failures](docs/design/ANDROID_AMBIENT_SCOPE.md#recommendation-and-next-work) with bounded, redacted ADB and HTTP diagnostics. Repeat all 24 Android journeys under the shared deadline without automatic retries. The [patched SvelteKit migration](docs/ci/SVELTEKIT_3_UPGRADE_REVIEW.md#december-27-review) remains a separate security priority.
+
 ## December 28 VOD household wait qualification
 
 Commit `1d2c2d2` on main implements the [household wait review](docs/design/VOD_HOUSEHOLD_WAITS.md). Active reads reuse locked checks within a transaction. An explicit cleanup retry signals only the failure seen by that Stop. Maintenance checks eligible operation pairs together and deletes completed outputs first. All 58 command and 27 reconfiguration cases passed in separate Windows runs on the same backend source. Intermittent connection acquisition delays remain under observation. Production attachment and shared caps remain off.
 
-Next, [exercise Android ambient scope changes](docs/design/VOD_HOUSEHOLD_WAITS.md#recommendation-and-next-work) during pending journal writes and player release. Preserve independent interactive playback, cleanup-only profile changes, stronger session fencing and explicit recovery. The [patched SvelteKit migration](docs/ci/SVELTEKIT_3_UPGRADE_REVIEW.md#december-27-review) remains a separate security priority.
+The [Android follow-up](docs/design/ANDROID_AMBIENT_SCOPE.md#qualification-results) exercises the pending journal and player release cases. Keep unrelated connection acquisition outliers under observation.
 
 ## December 28 Stop and retirement qualification
 
