@@ -2,6 +2,8 @@
 
 ## Status and scope
 
+The [December 28 scope change review](ANDROID_AMBIENT_SCOPE.md) covers interleaving profile and stronger identity changes with atomic journal writes and native output release. Follow its [test protocol](../ci/ANDROID_AMBIENT_QUALIFICATION.md#december-28-storage-and-player-release-checks) for current lifecycle evidence.
+
 Implementation in progress, November 2026. The operator confirmed all nine decisions and the complete shared contract published at `8c8cb53`. The resumed continuation passes current analysis, Flutter/host tests, both APK checks and seven actual ambient journeys with exact PostgreSQL cleanup/history assertions. [Current qualification](../ci/ANDROID_AMBIENT_QUALIFICATION.md#current-seven-journey-outcome) records immutable input identities and distinguishes this bounded milestone from the remaining actual-owner fault matrix. Earlier admission refusals stay historical; production attachment/caps remain off.
 
 This follows the [qualified Android relay increment](../ci/ANDROID_RELAY_QUALIFICATION.md). Ambient means the existing curated local-media channels, including foreground video and background audio. It does not mean IPTV channels, provider VOD, recordings or audio-only media. The [existing ambient authority](PROFILES_AND_AMBIENT_CHANNELS.md) continues to govern eligibility and exclusion from personal history.

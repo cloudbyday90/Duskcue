@@ -10,6 +10,7 @@ import { ambientStartLossStage } from './android-ambient-start-loss.mjs';
 import { ambientSeekLossStage } from './android-ambient-seek-loss.mjs';
 import { ambientStopLossStage } from './android-ambient-stop-loss.mjs';
 import { ambientRenewalLossStage } from './android-ambient-renewal-loss.mjs';
+import { verifyAmbientStorage } from './android-ambient-storage.mjs';
 
 export async function runAndroidAmbientApplication(workspace, owner, fixture) {
     const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -32,14 +33,19 @@ export async function runAndroidAmbientApplication(workspace, owner, fixture) {
             [ambientRenewalLossStage, secure.ambientRenewal],
         ]);
         let httpOffset, startWitness, seekWitness, stopWitness, renewalWitness;
+        let storageOffset, storageWitness;
         const result = await runAndroidApplication(workspace, owner, { ...fixture, origin: secure.origin, http_origin: http.origin }, {
             beforeStage(scenario) {
+                if (scenario === 'ambient-storage') storageOffset = [secure.trace.length, http.trace.length];
                 const witness = witnesses.get(scenario);
                 if (!witness) return;
                 httpOffset = http.trace.length;
                 witness.arm();
             },
             afterStage(stage) {
+                if (stage.scenario === 'ambient-storage') {
+                    storageWitness = verifyAmbientStorage(stage, secure.trace.slice(storageOffset[0]), http.trace.slice(storageOffset[1]));
+                }
                 if (stage.scenario === ambientStartLossStage) {
                     const start = secure.ambientLoss.verify(stage, http.trace.slice(httpOffset));
                     startWitness = { start, output: stage.output };
@@ -53,6 +59,8 @@ export async function runAndroidAmbientApplication(workspace, owner, fixture) {
             },
         });
         if (!startWitness || !seekWitness || !stopWitness || !renewalWitness) throw new Error('Ambient loss witnesses are incomplete.');
+        if (!storageWitness) throw new Error('Ambient storage witness is incomplete.');
+        await writeFile(join(owner.directory, 'ambient-storage.json'), JSON.stringify(storageWitness), { flag: 'wx' });
         const traces = [http.trace, secure.trace];
         const starts = traces.flat().filter((entry) => entry.method === 'POST' && entry.path === '/api/v1/playback-commands');
         if (!http.trace.some((entry) => entry.path === '/api/v1/playback-commands' && entry.status === 202)

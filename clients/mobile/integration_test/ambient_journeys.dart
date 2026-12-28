@@ -8,8 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:duskcue_mobile/playback/commands/wire.dart';
-import 'package:duskcue_mobile/services/service_providers.dart';
-import 'package:duskcue_mobile/stores/session_store.dart';
+import 'ambient_scope_races.dart';
 import 'ambient_support.dart';
 import 'ambient_start_loss.dart';
 import 'ambient_seek_loss.dart';
@@ -203,21 +202,16 @@ Future<void> runAmbientJourney(
           'cleanup_only_restore': true,
           'missed_lease_refused': true,
         });
+      case 'ambient-storage':
+        evidence.addAll(await AmbientScopeRaces(f, channel).storage());
       case 'ambient-scope':
         f.api.setBearerToken(text(fixture['peer_token']));
         await tester.pump(const Duration(seconds: 1));
         await f.open();
         final old = f.status.requestId!;
-        final selected = await f.container
-            .read(profileServiceProvider)
-            .switchProfile(entity(fixture['peer_profile']));
-        f.container
-            .read(sessionProvider.notifier)
-            .resolveProfileScope(
-              activeProfileId: selected.activeProfile.id,
-              profileSelectionRequired: false,
-            );
-        await f.until((s) => s.cleanupPending && !s.isPlaying);
+        final races = AmbientScopeRaces(f, channel);
+        await races.profileRelease();
+        expect(f.status.requestId, old);
         await f.stop();
         final settled = await f.api.get<Map<String, dynamic>>(
           '/api/v1/playback-commands/$old/settlement',
@@ -225,9 +219,7 @@ Future<void> runAmbientJourney(
         expect(settled.data?['status'], 'settled');
         await f.open();
         final next = f.status.requestId!;
-        await f.api.post('/api/v1/auth/logout');
-        f.api.setBearerToken(text(fixture['token']));
-        await f.until((s) => !s.isPlaying && !s.isActive && !s.cleanupPending);
+        await races.strongerRelease();
         final refused = await scopeHttp(
           Uri.parse(text(fixture['http_origin'])),
           text(fixture['peer_token']),
@@ -237,6 +229,7 @@ Future<void> runAmbientJourney(
         evidence.addAll({
           'profile_cleanup_only': true,
           'strong_scope_clear': true,
+          'release_barrier': true,
         });
       case 'ambient-concurrency':
         await ambientConcurrency(tester, fixture, f);

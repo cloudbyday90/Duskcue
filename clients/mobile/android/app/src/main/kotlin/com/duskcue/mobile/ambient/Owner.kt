@@ -75,12 +75,13 @@ internal class AmbientOwner(context: Context) {
     @Volatile var restoredEpoch = -1L
     var restoring: NativeWork<Unit>? = null
     private var stopping: NativeWork<Unit>? = null
-    var scopeFence: CompletableFuture<Unit>? = null
+    @Volatile var scopeFence: CompletableFuture<Unit>? = null
+    @Volatile var discardJournal = false
     private var view: PlayerView? = null
     private var viewIdentity: AmbientIdentity? = null
 
     fun current(rt: AmbientRuntime, forCleanup: Boolean = false): Boolean =
-        if (forCleanup) rt.identity.cleanupSame(identity)
+        if (forCleanup) !discardJournal && rt.identity.cleanupSame(identity)
         else runtime === rt && rt.token == epochs.get() && !rt.cleanupOnly && rt.identity.same(identity)
 
     fun outputCurrent(rt: AmbientRuntime, output: String): Boolean = try {
@@ -104,14 +105,19 @@ internal class AmbientOwner(context: Context) {
         emit()
     }
 
-    fun save(rt: AmbientRuntime, record: AmbientRecord) {
-        demand(current(rt, rt.cleanupOnly), "scope_changed")
-        rt.pendingRecord = record
-        journal.write(record).result.get()
-        demand(current(rt, rt.cleanupOnly), "scope_changed")
-        rt.record = record
-        journalPresent = true
-        rt.pendingRecord = null
+    fun save(rt: AmbientRuntime, record: AmbientRecord, cleanupWrite: Boolean = false) {
+        val write = synchronized(lock) {
+            demand(current(rt, cleanupWrite) && runtime === rt, "scope_changed")
+            rt.pendingRecord = record
+            journal.write(record)
+        }
+        write.result.get()
+        synchronized(lock) {
+            demand(current(rt, cleanupWrite) && runtime === rt, "scope_changed")
+            rt.record = record
+            journalPresent = true
+            rt.pendingRecord = null
+        }
     }
 
     fun start(args: Map<*, *>) {
@@ -209,7 +215,15 @@ internal class AmbientOwner(context: Context) {
     fun stop(): CompletableFuture<Unit> = synchronized(lock) {
         stopping?.let { if (!it.completion.isDone) return it.result }
         val rt = runtime
-        if (scopeFence?.isDone == false) return scopeFence!!.thenCompose { stop() }
+        if (scopeFence?.isDone == false) {
+            val epoch = epochs.get()
+            return scopeFence!!.thenCompose {
+                synchronized(lock) {
+                    demand(epoch == epochs.get() && (runtime === rt || runtime == null), "scope_changed")
+                    stop()
+                }
+            }
+        }
         if (withdrawalPending()) {
             return CompletableFuture<Unit>().apply { completeExceptionally(AmbientFailure("ambient_cleanup_pending")) }
         }
@@ -268,6 +282,9 @@ internal class AmbientOwner(context: Context) {
 
     fun fence(args: Map<*, *>?): CompletableFuture<Unit> = synchronized(lock) {
         val next = args?.let(::AmbientIdentity)
+        if (identity?.cleanupSame(next) == false) discardJournal = true
+        fallback = null
+        lastError = null
         bindingInitialized = true
         identity = next
         epochs.incrementAndGet()
@@ -277,6 +294,7 @@ internal class AmbientOwner(context: Context) {
             rt.cleanupOnly = true
             rt.requiresPlay = true
             rt.playIntent = false
+            rt.sample = null
             rt.lease?.stop()
             rt.sampleTimer?.close()
             rt.output?.let { retireOutput(rt, it) }
@@ -322,10 +340,17 @@ internal class AmbientOwner(context: Context) {
             Unit
         }
     }
-    fun mediaSession(): MediaSession? = runtime?.output?.session
+    fun mediaSession(): MediaSession? = runtime?.takeIf { current(it) }?.output?.session
     fun status(): Map<String, Any?> {
         val rt = runtime
-        val visible = rt?.identity?.same(identity) == true
+        val visible = rt != null && current(rt)
+        if (scopeFence?.isDone == false || discardJournal || rt != null && !rt.identity.same(identity)) {
+            val cleanup = rt != null && current(rt, true) && !discardJournal && scopeFence?.isDone == true && !quarantined
+            return mapOf("protocol" to PROTOCOL, "state" to "cleanup", "cleanup_pending" to true,
+                "is_active" to cleanup, "is_playing" to false, "requires_play" to true,
+                "request_id" to if (cleanup) rt?.record?.start else null,
+                "withdrawal_pending" to (cleanup && withdrawalPending()))
+        }
         val sample = if (visible && rt?.leaseLost == false) rt.sample else null
         val expired = rt?.leaseLost == true && rt.phase == "ready" && !rt.leaseValid(clock)
         return mapOf("protocol" to if (legacyMode) "legacy" else PROTOCOL,

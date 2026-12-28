@@ -89,7 +89,7 @@ internal fun AmbientOwner.settle(rt: AmbientRuntime, send: Boolean, continuing: 
         val actual = rt.protocol.context(cleanup = true)
         demand(actual.matches(record.scope, cleanup = true), "scope_changed")
         if (withdraw) {
-            save(rt, record.copy(phase = "cleanup"))
+            save(rt, record.copy(phase = "cleanup"), cleanupWrite = true)
             val reply = rt.protocol.call("POST", commandPath(record.start, "/withdraw"), JSONObject().put("protocol", PROTOCOL), cleanup = true)
             if (rt.protocol.settled(reply, record.start, withdrawal = true)) { clearSettled(rt, continuing); return }
         }

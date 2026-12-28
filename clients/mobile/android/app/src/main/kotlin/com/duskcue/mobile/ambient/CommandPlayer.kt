@@ -34,8 +34,14 @@ internal class CommandPlayer(
     private val title: String,
     private val controls: AmbientControls,
 ) : SimpleBasePlayer(Looper.getMainLooper()) {
+    private var revoked = false
     fun changed() { invalidateState() }
+    fun revoke() {
+        revoked = true
+        invalidateState()
+    }
     override fun getState(): State {
+        if (revoked) return State.Builder().build()
         val available = controls.available()
         val commands = Player.Commands.Builder().addAll(Player.COMMAND_GET_CURRENT_MEDIA_ITEM, Player.COMMAND_GET_TIMELINE,
             Player.COMMAND_GET_METADATA, Player.COMMAND_GET_VOLUME, Player.COMMAND_SET_VIDEO_SURFACE,

@@ -8,7 +8,7 @@ import { ambientStopLossStage } from './android-ambient-stop-loss.mjs';
 import { ambientRenewalLossStage } from './android-ambient-renewal-loss.mjs';
 
 export const ambientStages = Object.freeze([ambientRenewalLossStage, 'ambient-background', 'ambient-controls', 'ambient-advance',
-    'ambient-cold-retain', 'ambient-cold-restore', 'ambient-scope', 'ambient-concurrency',
+    'ambient-cold-retain', 'ambient-cold-restore', 'ambient-storage', 'ambient-scope', 'ambient-concurrency',
     ambientStartLossStage, ambientSeekLossStage, ambientStopLossStage]);
 const flags = Object.freeze({
     'ambient-background': ['native_http_tls', 'negative_tls', 'owned_probe_completion', 'background_renewal', 'unsupported_sources_refused', 'strict_formats'],
@@ -16,7 +16,8 @@ const flags = Object.freeze({
     'ambient-advance': ['natural_advance', 'replacement_cleanup'],
     'ambient-cold-retain': ['retained_for_process_death'],
     'ambient-cold-restore': ['cleanup_only_restore', 'missed_lease_refused'],
-    'ambient-scope': ['profile_cleanup_only', 'strong_scope_clear'],
+    'ambient-storage': ['late_unsent_clear', 'server_boundary', 'active_cleanup_only'],
+    'ambient-scope': ['profile_cleanup_only', 'strong_scope_clear', 'release_barrier'],
     'ambient-concurrency': ['independent_interactive'],
     [ambientStartLossStage]: ['lost_start_retained', 'checked_without_playback', 'explicit_play_decoded'],
     [ambientSeekLossStage]: ['lost_seek_retained', 'failed_viewer_read_retained', 'checked_without_playback', 'explicit_play_decoded'],

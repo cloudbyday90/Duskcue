@@ -1,5 +1,27 @@
 # Android ambient playback qualification
 
+## December 28 storage and player release checks
+
+The [scope change review](../design/ANDROID_AMBIENT_SCOPE.md) adds `ambient-storage` and strengthens `ambient-scope`. Preserve the older journeys in order and the full shared thirty-minute deadline. A separate [qualification-only latch](../../clients/mobile/android/app/src/qualification/kotlin/com/duskcue/mobile/ambient/AmbientScopeProbe.kt) waits off main for at most twenty seconds. Production has no latch or probe channel.
+
+- Hold an actual synced, uncommitted Start record beyond its five-second observer during a profile change. Repeat across a server change and return. Require no Start, retained admission refusal until completion, a cleared journal and a retired service.
+- Hold an admitted viewer's active record before atomic commit. Switch profile, observe a cleanup-only viewer with no media, reject Play and confirm withdrawal and settlement. The [gateway check](../../scripts/testing-memory/android-ambient-storage.mjs) requires one accepted Start between the profile changes, one withdrawal, no delivery, checkpoint, renewal or configuration and an independent settlement read. PostgreSQL must identify the exact additional released viewer and completed output separately from the previous fourteen.
+- Hold release after pausing actual decoded playback. Change profile and then test another playing viewer across logout and credential replacement. Check unavailable controller commands, removed metadata, paused playback, blocked admission and retained cleanup. Preserve independent settlement, credential refusal, personal history, the ambient sentinel and zero unsettled Starts.
+
+### December 28 results for the scope tests
+
+Focused run `9d83621c-c619-45a5-8c19-b74d5f02f515` passed all twelve ambient journeys in 760.28 seconds of native test time. The database accounted for ten core viewers, four lost-response viewers and one viewer in the new storage race. All fifteen were released. Both seeks completed, only the interactive viewer wrote personal history, the sentinel stayed intact and zero Starts remained unsettled. Separate relay run `2517ae65-ce7a-4aed-92b9-3226b69e415e` confirmed both viewers released and two quality changes.
+
+The four [combined runs](../design/ANDROID_AMBIENT_SCOPE.md#qualification-results) passed the worker and both interactive scope checks. All four stopped in the interactive group, before relay or ambient. Keep the combined gate open. A focused pass does not demonstrate completion of the 24 journeys under one deadline.
+
+| Verified input | SHA-256 |
+| --- | --- |
+| Backend | `43cb0a2b970b6156917fbc0cb3c9d546752b561cc8eedf34d2b66cd6ede355f4` |
+| Production debug APK | `19b5f2aa31b699c2244c065efec9876b07e2c0278c5bfba6077261d708e01772` |
+| Qualification debug APK | `0c3bc5dc935b5e3dd8bbb2f9dc81f2da2e2b8b5c0a814bbb4881a9c36896b9d5` |
+
+The host checks passed 59 cases with two platform skips. Flutter analysis was clean and all 167 tests passed, including recovery status semantics. TalkBack on physical hardware remains unverified. Dart formatting, Rust formatting and the legal header check passed. Keep the existing Gradle, Android Gradle plugin and Kotlin versions for this change. Track Flutter's support warnings separately. See the [storage record](../operations/DEVELOPMENT_STORAGE.md#december-28-android-ambient-scope-cleanup) for fixture retirement.
+
 ## December 28 settlement regression
 
 Run the [controlled database cases](../design/VOD_SETTLEMENT_READS.md) through the managed VOD start suite before the combined Android test. For `ambient-scope`, retain the real profile switch and all three observations of the same withdrawal. Check the native HTTPS result, the context-bound HTTP helper and the Dart HTTPS read separately. Match the actual upstream outcome to the gateway record and compare with the bounded settlement diagnostics. A refused observer still fails the run. Require the independent server-side release checks and root cleanup.

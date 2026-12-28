@@ -25,6 +25,7 @@ import java.util.UUID
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
 
 internal data class AmbientSample(val position: Long, val duration: Long, val playing: Boolean, val buffering: Boolean, val frames: Long)
 
@@ -54,7 +55,14 @@ internal class AmbientOutput(
 ) {
     private val alive = AtomicBoolean(true)
     private val sessionIdentity = UUID.randomUUID().toString()
-    private val releaseFailed = AtomicBoolean()
+    enum class ReleaseStep { TIMEOUT, PAUSE, REVOKE, DETACH, SESSION, FACADE, PLAYER }
+    private val firstFailure = AtomicReference<ReleaseStep?>()
+    val failedStep get() = firstFailure.get()
+    val renderedFrames get() = frames.get() > 0
+
+    private inline fun releaseStep(step: ReleaseStep, action: () -> Unit) {
+        try { action() } catch (_: Throwable) { firstFailure.compareAndSet(null, step) }
+    }
     private val frames = AtomicLong()
     private val loaders = AmbientLoaders()
     private val outputPrefix = commandPath(start, "/outputs/${ready.output}/hls/")
@@ -108,7 +116,7 @@ internal class AmbientOutput(
                         if (state == Player.STATE_ENDED && alive.get() && current()) ended()
                     }
                     override fun onPlayerError(error: PlaybackException) {
-                        if (error.errorCode == PlaybackException.ERROR_CODE_TIMEOUT) releaseFailed.set(true)
+                        if (error.errorCode == PlaybackException.ERROR_CODE_TIMEOUT) firstFailure.compareAndSet(null, ReleaseStep.TIMEOUT)
                         prepared.completeExceptionally(AmbientFailure("native_playback_failed"))
                         if (alive.get() && current()) failed(error)
                     }
@@ -159,19 +167,30 @@ internal class AmbientOutput(
     @Synchronized fun retire(lane: NativeLane, publish: (Result<Unit>) -> Unit): CompletableFuture<Unit> {
         retiring?.let { return it }
         alive.set(false)
+        val detached = onMain {
+            releaseStep(ReleaseStep.PAUSE) { player?.pause() }
+            releaseStep(ReleaseStep.REVOKE) { facade?.revoke() }
+            Unit
+        }
         source.cancel()
         prepared.completeExceptionally(AmbientFailure("output_retired"))
         val work = lane.run(timeoutMs = 30000, publish = publish) {
             try { created.get() } catch (_: Exception) { }
+            releaseStep(ReleaseStep.DETACH) { detached.get() }
+            beforeAmbientRelease()
             onMain {
-                try { session?.release(); facade?.release(); player?.release() }
-                catch (_: Throwable) { releaseFailed.set(true) }
-                finally { session = null; facade = null; player = null; worker?.quitSafely() }
+                releaseStep(ReleaseStep.SESSION) { session?.release() }
+                releaseStep(ReleaseStep.FACADE) { facade?.release() }
+                releaseStep(ReleaseStep.PLAYER) { player?.release() }
+                session = null
+                facade = null
+                player = null
+                worker?.quitSafely()
             }.get()
             source.drain().get()
             loaders.close().get()
             worker?.join()
-            demand(!releaseFailed.get(), "native_cleanup_failed")
+            demand(failedStep == null, "native_cleanup_failed")
             Unit
         }
         retiring = work.actual

@@ -210,19 +210,22 @@ class _AmbientPlayerScreenState extends ConsumerState<AmbientPlayerScreen> {
                       ),
                       if (_status.error != null || _problem != null) ...[
                         const SizedBox(height: 8),
-                        Text(
-                          _problem ??
-                              switch (_status.error) {
-                                'lease_uncertain' =>
-                                  'Check status before playing again, or stop the channel.',
-                                'lease_expired' =>
-                                  'Select Stop channel to finish cleanup.',
-                                _ =>
-                                  _status.withdrawalPending
-                                      ? 'Check status to confirm channel cleanup.'
-                                      : 'Playback needs attention. Check status or stop the channel.',
-                              },
-                          style: TextStyle(color: theme.colorScheme.error),
+                        Semantics(
+                          liveRegion: true,
+                          child: Text(
+                            _problem ??
+                                switch (_status.error) {
+                                  'lease_uncertain' =>
+                                    'Check status before playing again, or stop the channel.',
+                                  'lease_expired' =>
+                                    'Select Stop channel to finish cleanup.',
+                                  _ =>
+                                    _status.withdrawalPending
+                                        ? 'Check status to confirm channel cleanup.'
+                                        : 'Playback needs attention. Check status or stop the channel.',
+                                },
+                            style: TextStyle(color: theme.colorScheme.error),
+                          ),
                         ),
                       ],
                       const SizedBox(height: 12),

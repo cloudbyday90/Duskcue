@@ -54,6 +54,7 @@ internal class AmbientJournal(private val path: File, timers: AmbientTimers) {
             try {
                 stream.write(bytes)
                 stream.fd.sync()
+                beforeAmbientCommit(record)
                 file.finishWrite(stream)
             } catch (error: Exception) { file.failWrite(stream); throw error }
             demand(readActual() == record, "journal_unavailable")

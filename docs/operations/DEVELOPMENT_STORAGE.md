@@ -1,5 +1,11 @@
 # Development storage maintenance
 
+## December 28 Android ambient scope cleanup
+
+The [scope test series](../ci/ANDROID_AMBIENT_QUALIFICATION.md#december-28-results-for-the-scope-tests) retired twelve owned emulator devices after their processes and listeners closed. The virtual devices occupied 42.51 GiB of logical files. Summing the immediate free-space changes around removal gives 41.79 GiB. Host free space fell by 3.68 GiB across the entire build and qualification period, which includes concurrent host writes and retained reusable builds.
+
+Checked container labels, exact mounts, destruction, unmount and remaining references before removing nine disposable PostgreSQL volumes without force. The first compiler interruption used separate guard evidence. Verified ownership, paths and hashes for 68 generated media files totaling 20,812,726 bytes before deletion. Kept compact receipts, diagnostics, source fixtures, APKs, SDKs and shared caches. No service interruption, application data deletion or WSL compaction occurred.
+
 ## December 28 household wait qualification cleanup
 
 The [household wait series](../design/VOD_HOUSEHOLD_WAITS.md#final-windows-verification) used ten temporary PostgreSQL containers. Verified run labels, mount identities, destruction, unmount and absence of references before removing their ten anonymous volumes without force. The guarded interruption used separate event and process evidence. Verified ownership, exact paths and hashes before removing 60 generated media copies totaling 12,874,240 logical bytes. The interrupted fixture used its corpus manifest and separately checked source hashes. Each run retains its cleanup receipts.

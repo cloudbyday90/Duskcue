@@ -278,12 +278,18 @@ void main() {
     service.stopGate!.complete();
     await tester.pumpAndSettle();
     expect(router.routeInformationProvider.value.uri.path, '/ambient/player');
-    expect(
-      find.text(
-        'The viewing session changed. Check status to review any remaining cleanup.',
-      ),
-      findsOneWidget,
+    final message = find.text(
+      'The viewing session changed. Check status to review any remaining cleanup.',
     );
+    expect(message, findsOneWidget);
+    final announcement = find
+        .ancestor(of: message, matching: find.byType(Semantics))
+        .first;
+    expect(
+      tester.widget<Semantics>(announcement).properties.liveRegion,
+      isTrue,
+    );
+    expect(find.text('Check status'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     router.dispose();
     service.dispose();

@@ -12,6 +12,7 @@ import { createFaultGateway } from './android-fault-gateway.mjs';
 import { faultRoute, fixedOrigin } from './android-fault-policy.mjs';
 import { createRelayWitness } from './android-relay-witness.mjs';
 import { ambientFlags, ambientStages } from './android-ambient-policy.mjs';
+import { verifyAmbientStorage } from './android-ambient-storage.mjs';
 import { ambientStartLossStage, ambientStartWitnessPath } from './android-ambient-start-loss.mjs';
 import { ambientSeekLossStage, ambientSeekWitnessPath } from './android-ambient-seek-loss.mjs';
 import { ambientStopLossStage, ambientStopWitnessPath } from './android-ambient-stop-loss.mjs';
@@ -67,13 +68,33 @@ test('ambient gateway confines channels and uses verified TLS without changing n
         await assert.rejects(secure(`/api/v1/ambient-channels/${id}/next`, { trusted: false }));
         await assert.rejects(secure(`/api/v1/ambient-channels/${id}/next`, { hostname: 'canary.invalid' }));
         assert.deepEqual(seen, [`/api/v1/ambient-channels/${id}/next`]);
-        assert.equal(ambientStages.length, 11);
+        assert.equal(ambientStages.length, 12);
+        assert.ok(ambientFlags('ambient-storage').includes('late_unsent_clear'));
+        assert.ok(ambientFlags('ambient-scope').includes('release_barrier'));
         assert.equal(ambientStages[0], ambientRenewalLossStage);
         assert.deepEqual(ambientStages.slice(-3), [ambientStartLossStage, ambientSeekLossStage, ambientStopLossStage]);
         assert.ok(!ambientFlags('ambient-cold-retain').includes('confirmed_cleanup'));
         assert.ok(ambientFlags('ambient-cold-restore').includes('confirmed_cleanup'));
         assert.throws(() => ambientFlags('unknown'));
     } finally { await gateway.close(); await source.close(); }
+});
+
+test('ambient storage requires a single accepted viewer without output delivery or replay', () => {
+    const result = { start: id, output: id.replace(/.$/, 'd') };
+    const post = (path, status) => ({ method: 'POST', path, status, complete: true, contextBound: true });
+    const first = post('/api/v1/profiles/peer/switch', 200);
+    const start = post('/api/v1/playback-commands', 202);
+    const next = post('/api/v1/profiles/initial/switch', 200);
+    const withdraw = post(`${root}/withdraw`, 202);
+    const observed = [{ path: `${root}/settlement`, method: 'GET', complete: true, status: 200 }];
+    const actual = [first, start, next, withdraw];
+    assert.deepEqual(verifyAmbientStorage(result, actual, observed), result);
+    for (const extra of [start, withdraw, post(`${root}/renew`, 200), { path: `${root}/outputs/file`, method: 'GET' }]) {
+        assert.throws(() => verifyAmbientStorage(result, [...actual, extra], observed));
+    }
+    assert.throws(() => verifyAmbientStorage(result, [first, next, start, withdraw], observed));
+    assert.throws(() => verifyAmbientStorage(result, actual, []));
+    assert.throws(() => verifyAmbientStorage(result, actual, [...observed, start]));
 });
 
 test('ambient Start loss requires a matching full 202 and ordered explicit actions', async () => {

@@ -10,6 +10,8 @@ import io.flutter.embedding.engine.FlutterShellArgs
 import io.flutter.plugin.common.MethodChannel
 import org.json.JSONObject
 import com.duskcue.mobile.ambient.AmbientNativeProbe
+import com.duskcue.mobile.ambient.AmbientScopeProbe
+import com.duskcue.mobile.ambient.AmbientOutput
 import com.duskcue.mobile.ambient.AmbientApplication
 import com.duskcue.mobile.ambient.AmbientFailure
 import com.duskcue.mobile.ambient.AmbientNotificationProbe
@@ -57,11 +59,18 @@ class QualificationActivity : MainActivity() {
                     "storageRestore" -> { storage.restore(); result.success(null) }
                     "ambientFixtureCa" -> result.success(resources.openRawResource(R.raw.ambient_fixture_ca).use { it.readNBytes(4096) })
                     "ambientHostReleased" -> result.success(AmbientApplication.owner(applicationContext).host == null)
+                    "ambientScopeArm" -> { AmbientScopeProbe.arm(call.arguments as String); result.success(null) }
+                    "ambientScopeObserved" -> result.success(AmbientScopeProbe.observed(
+                        AmbientApplication.owner(applicationContext), call.arguments == true))
+                    "ambientScopeRelease" -> { AmbientScopeProbe.release(); result.success(null) }
                     "ambientLeaseDiagnostics" -> {
                         val owner = AmbientApplication.owner(applicationContext)
                         result.success(synchronized(owner.lock) {
                             val rt = owner.runtime
-                            mapOf("lost" to (rt?.leaseLost == true), "lease_idle" to (rt?.lease?.idle() == true),
+                            val output = rt?.output
+                            val release = AmbientOutput.ReleaseStep.entries.associate { "release_${it.name}" to (output?.failedStep == it) }
+                            release + mapOf("frames_seen" to (output?.renderedFrames == true),
+                                "lost" to (rt?.leaseLost == true), "lease_idle" to (rt?.lease?.idle() == true),
                                 "journal_idle" to (!owner.journal.pending() && !owner.journal.failed),
                                 "output_closed" to (rt?.output == null && owner.outputs.isEmpty()),
                                 "quarantined" to owner.quarantined, "network_failed" to owner.http.failed,

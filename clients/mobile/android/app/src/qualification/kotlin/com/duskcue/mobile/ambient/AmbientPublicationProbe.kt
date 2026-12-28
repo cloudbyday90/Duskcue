@@ -78,9 +78,17 @@ internal class AmbientPublicationProbe(private val context: Context, private val
             val unchanged = owner.epochs.get()
             owner.bind(args("1:1")).get(5, TimeUnit.SECONDS)
             check(owner.epochs.get() == unchanged)
+            val account = checkNotNull(owner.identity)
+            val scope = AmbientScope(fingerprint(account.origin), account.account,
+                "019a6275-6000-7000-8000-000000000003", "1", account.profile, "1", "sc1." + "a".repeat(43))
+            val record = AmbientRecord(scope, "019a6275-6000-7000-8000-000000000004")
+            owner.journal.write(record).actual.get(5, TimeUnit.SECONDS)
             val work = owner.commands.run { entered.countDown(); check(release.await(5, TimeUnit.SECONDS)) }
             check(entered.await(2, TimeUnit.SECONDS))
-            val fenced = owner.fence(args("2:1"))
+            val other = args("1:1") + ("user_id" to "019a6275-6000-7000-8000-000000000005")
+            val fenced = owner.fence(other)
+            check(owner.discardJournal && owner.fence(args("1:1")) === fenced && owner.discardJournal)
+            check(owner.fence(args("2:1")) === fenced)
             check(owner.identity?.epoch == "2:1" && !fenced.isDone)
             rejected { owner.bind(args("1:1")) }
             val current = owner.bind(args("2:1"))
@@ -93,6 +101,7 @@ internal class AmbientPublicationProbe(private val context: Context, private val
             fenced.get(5, TimeUnit.SECONDS)
             rejected { current.get(5, TimeUnit.SECONDS) }
             latest.get(5, TimeUnit.SECONDS)
+            check(!owner.discardJournal && owner.journal.read().actual.get(5, TimeUnit.SECONDS) == null)
             check(owner.identity?.epoch == "2:2" && !owner.quarantined && owner.outputs.isEmpty())
             val before = owner.epochs.get()
             owner.fence(args("2:2")).get(5, TimeUnit.SECONDS)

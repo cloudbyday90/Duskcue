@@ -47,9 +47,12 @@ internal fun AmbientOwner.open(rt: AmbientRuntime, after: String? = null) {
     if (clock.stale()) rt.protocol.context()
     val record = AmbientRecord(rt.protocol.scope!!, clock.id())
     save(rt, record)
-    demand(current(rt), "scope_changed")
-    rt.phase = "starting"
-    rt.dispatched = true
+    synchronized(lock) {
+        demand(current(rt), "scope_changed")
+        rt.phase = "starting"
+        rt.dispatched = true
+        fallback = null
+    }
     emit()
     val reply = rt.protocol.call("POST", "/api/v1/playback-commands", JSONObject()
         .put("protocol", PROTOCOL).put("request_id", record.start).put("selection", selection.json()))
@@ -60,12 +63,17 @@ internal fun AmbientOwner.open(rt: AmbientRuntime, after: String? = null) {
 }
 
 private fun AmbientOwner.legacyFallback(rt: AmbientRuntime) {
-    demand(current(rt) && rt.record == null && rt.pendingRecord == null && !quarantined && !journal.pending() && !journal.failed, "ambient_cleanup_pending")
-    val args = fallback ?: throw AmbientFailure("scope_changed")
-    legacyMode = true
-    if (runtime === rt) runtime = null
-    onMain { host?.legacy(args); Unit }.get()
-    fallback = null
+    onMain {
+        synchronized(lock) {
+            demand(current(rt) && rt.record == null && rt.pendingRecord == null && !quarantined && !journal.pending() && !journal.failed, "ambient_cleanup_pending")
+            val args = fallback ?: throw AmbientFailure("scope_changed")
+            fallback = null
+            legacyMode = true
+            runtime = null
+            host?.legacy(args)
+        }
+        Unit
+    }.get()
 }
 
 internal fun AmbientOwner.adopt(rt: AmbientRuntime, receipt: AmbientReceipt, completedSeek: String? = null) {
