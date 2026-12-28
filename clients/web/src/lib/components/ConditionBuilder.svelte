@@ -6,7 +6,7 @@
   See LICENSE file for details.
 -->
 <script>
-    import { m } from '$lib/paraglide/messages.js';
+    import { m } from '#lib/paraglide/messages.js';
     import ConditionBuilder from './ConditionBuilder.svelte';
 
     export const CONDITION_FIELDS = [
@@ -99,14 +99,12 @@
             <span class="match-label">{m.lib_components_conditionbuilder_match()}</span>
             <button
                 type="button"
-                class="seg-btn"
-                class:active={node.operator === 'and'}
+                class={['seg-btn', { active: node.operator === 'and' }]}
                 onclick={() => setOperator('and')}
             >{m.lib_components_conditionbuilder_all()}</button>
             <button
                 type="button"
-                class="seg-btn"
-                class:active={node.operator === 'or'}
+                class={['seg-btn', { active: node.operator === 'or' }]}
                 onclick={() => setOperator('or')}
             >{m.lib_components_conditionbuilder_any()}</button>
             <span class="match-label">{m.lib_components_conditionbuilder_of_the_following()}</span>
@@ -129,8 +127,8 @@
                         />
                     </div>
                 {:else}
-                    {@const meta = fieldMeta(rule.field)}
-                    {@const ops = operatorsFor(rule.field)}
+                    {const meta = $derived(fieldMeta(rule.field))}
+                    {const ops = $derived(operatorsFor(rule.field))}
                     <select class="cond-field" value={rule.field} onchange={(e) => changeField(idx, e.currentTarget.value)}>
                         {#each CONDITION_FIELDS as f}
                             <option value={f.field}>{f.label}</option>

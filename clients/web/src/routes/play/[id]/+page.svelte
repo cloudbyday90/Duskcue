@@ -6,18 +6,18 @@
   See LICENSE file for details.
 -->
 <script>
-    import { m } from '$lib/paraglide/messages.js';
-    import { messageLocale } from '$lib/localization/message-locale.js';
-    import { localizeUrl } from '$lib/paraglide/runtime.js';
+    import { m } from '#lib/paraglide/messages.js';
+    import { messageLocale } from '#lib/localization/message-locale.js';
+    import { localizeUrl } from '#lib/paraglide/runtime.js';
     import { onMount, onDestroy } from 'svelte';
-    import { page } from '$app/stores';
-    import { beforeNavigate, goto, replaceState } from '$app/navigation';
-    import { player } from '$lib/stores/player.js';
-    import { currentUser } from '$lib/stores/auth.js';
-    import { getServerOrigin } from '$lib/api/core.js';
-    import { isAllowedDesktopRoute } from '$lib/navigation/routes.js';
-    import { loadPlaybackEntry } from '$lib/playback/entry.js';
-    import Player from '$lib/components/Player.svelte';
+    import { page } from '$app/state';
+    import { beforeNavigate, goto } from '$app/navigation';
+    import { player } from '#lib/stores/player.js';
+    import { currentUser } from '#lib/stores/auth.js';
+    import { getServerOrigin } from '#lib/api/core.js';
+    import { isAllowedDesktopRoute } from '#lib/navigation/routes.js';
+    import { loadPlaybackEntry } from '#lib/playback/entry.js';
+    import Player from '#lib/components/Player.svelte';
 
     let loading = $state(true);
     let entry = $state(null);
@@ -27,15 +27,16 @@
     let closing = false;
     let activeDestination;
     let activePlaybackHref;
+    let pendingPlaybackHref;
     let playerView = $state();
     let pendingNavigation = null;
     let approvedNavigation = false;
     let alive = true;
     let clearRestoration = null;
     let closeError = $state(false);
-    const suppliedDestination = $page.url.searchParams.get('return_to') || '';
+    const suppliedDestination = page.url.searchParams.get('return_to') || '';
     const fallbackDestination = isAllowedDesktopRoute(suppliedDestination) && suppliedDestination.startsWith('/media/')
-        ? suppliedDestination : `/media/${encodeURIComponent($page.params.id)}`;
+        ? suppliedDestination : `/media/${encodeURIComponent(page.params.id)}`;
 
     async function load() {
         controller?.abort();
@@ -44,8 +45,8 @@
         loading = true;
         error = '';
         try {
-            const result = await loadPlaybackEntry($page.params.id, {
-                fileId: $page.url.searchParams.get('file') || '',
+            const result = await loadPlaybackEntry(page.params.id, {
+                fileId: page.url.searchParams.get('file') || '',
                 returnTo: suppliedDestination,
                 signal: request.signal,
             });
@@ -65,6 +66,7 @@
         load();
     });
     beforeNavigate((navigation) => {
+        if (navigation.shallow && navigation.type === 'goto' && pendingPlaybackHref && navigation.to?.url.href === pendingPlaybackHref) return;
         if (approvedNavigation || !playerView || navigation.to?.url.pathname.startsWith('/auth/')) return;
         if (navigation.willUnload) {
             controller?.abort();
@@ -73,10 +75,10 @@
         }
         if (!$player.sessionId && !$player.loading && $player.release?.phase === 'idle') return;
         const destination = navigation.to?.url;
-        if (!destination || destination.origin !== $page.url.origin) return;
+        if (!destination || destination.origin !== page.url.origin) return;
         navigation.cancel();
         if (pendingNavigation) return;
-        const restore = navigation.type === 'popstate' ? waitForRestoredHistory(activePlaybackHref || $page.url.href) : Promise.resolve();
+        const restore = navigation.type === 'popstate' ? waitForRestoredHistory(activePlaybackHref || page.url.href) : Promise.resolve();
         pendingNavigation = { destination: `${destination.pathname}${destination.search}${destination.hash}`, delta: navigation.type === 'popstate' ? navigation.delta : null, restore };
         playerView.requestClose().then((released) => { if (released && alive) handleStop(); }).catch(() => {});
     });
@@ -107,12 +109,22 @@
         pendingNavigation = null;
     }
 
-    function handleActiveChange(state) {
+    async function handleActiveChange(state) {
         activeDestination = state.destination;
         const query = new URLSearchParams({ file: state.file.id, return_to: state.destination });
-        const playbackUrl = localizeUrl(new URL(`/play/${encodeURIComponent(state.item.id)}?${query}`, $page.url));
-        replaceState(`${playbackUrl.pathname}${playbackUrl.search}${playbackUrl.hash}`, $page.state);
-        activePlaybackHref = window.location.href;
+        const playbackUrl = localizeUrl(new URL(`/play/${encodeURIComponent(state.item.id)}?${query}`, page.url.href));
+        if (!alive || closing || pendingNavigation) return;
+        pendingPlaybackHref = playbackUrl.href;
+        try {
+            await goto(playbackUrl, { shallow: true, replace: true, state: page.state });
+        } catch {
+            return;
+        } finally {
+            if (pendingPlaybackHref === playbackUrl.href) {
+                pendingPlaybackHref = null;
+                activePlaybackHref = window.location.href;
+            }
+        }
     }
 
     async function handleStop(destination = null) {
@@ -160,7 +172,7 @@
             {/if}
         </div>
     {:else if entry}
-        <Player bind:this={playerView} {entry} profileId={$currentUser?.active_profile_id} preferenceContext={{ serverOrigin: getServerOrigin() || $page.url.origin, userId: $currentUser?.id }} mediaItem={entry.item} mediaFileId={entry.file.id} startPositionMs={entry.startPositionMs} onactivechange={handleActiveChange} onexitintent={titleExitIntent} onstop={handleStop} />
+        <Player bind:this={playerView} {entry} profileId={$currentUser?.active_profile_id} preferenceContext={{ serverOrigin: getServerOrigin() || page.url.origin, userId: $currentUser?.id }} mediaItem={entry.item} mediaFileId={entry.file.id} startPositionMs={entry.startPositionMs} onactivechange={handleActiveChange} onexitintent={titleExitIntent} onstop={handleStop} />
     {/if}
 </div>
 

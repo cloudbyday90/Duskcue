@@ -5,8 +5,8 @@
 -->
 <script>
     import { onDestroy, untrack } from 'svelte';
-    import { parseCap } from '$lib/live-tv-management/schema.js';
-    import { m } from '$lib/paraglide/messages.js';
+    import { parseCap } from '#lib/live-tv-management/schema.js';
+    import { m } from '#lib/paraglide/messages.js';
     let { value, writable, submit, before = async () => true, ondirty = () => {} } = $props();
     let enabled = $state(false); let cap = $state(''); let profiles = $state(false); let limit = $state(false); let error = $state(false);
     const policyContext = $derived([value.assignment_id, value.revision, value.source_generation].join(':'));

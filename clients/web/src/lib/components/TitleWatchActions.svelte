@@ -5,8 +5,8 @@
 -->
 
 <script>
-    import { m } from '$lib/paraglide/messages.js';
-    import { messageLocale } from '$lib/localization/message-locale.js';
+    import { m } from '#lib/paraglide/messages.js';
+    import { messageLocale } from '#lib/localization/message-locale.js';
     import { onDestroy } from 'svelte';
     import { updateWatchData } from '../api/playback.js';
 

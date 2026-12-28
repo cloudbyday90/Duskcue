@@ -5,22 +5,22 @@
 -->
 
 <script>
-    import { m } from '$lib/paraglide/messages.js';
-    import { messageLocale } from '$lib/localization/message-locale.js';
+    import { m } from '#lib/paraglide/messages.js';
+    import { messageLocale } from '#lib/localization/message-locale.js';
     import { onDestroy, tick, untrack } from 'svelte';
-    import { page } from '$app/stores';
+    import { page } from '$app/state';
     import { goto } from '$app/navigation';
-    import Artwork from '$lib/components/Artwork.svelte';
-    import EpisodeGallery from '$lib/components/EpisodeGallery.svelte';
-    import TitleWatchActions from '$lib/components/TitleWatchActions.svelte';
-    import TitleFiles from '$lib/components/TitleFiles.svelte';
-    import { loadTitleData, loadTitleEpisodes, loadTitleWatchFiles } from '$lib/media/title-data.js';
-    import { selectTitleSeason, selectTitleEpisode, selectedSeasonRoute, titleOrigin, titleDurationMs } from '$lib/media/title-selection.js';
-    import { prepareTitlePlayback } from '$lib/media/title-playback.js';
-    import { titleRoute } from '$lib/navigation/routes.js';
-    import { formatDuration, formatYear, formatRating, formatTimestamp, formatPercent } from '$lib/utils/format.js';
+    import Artwork from '#lib/components/Artwork.svelte';
+    import EpisodeGallery from '#lib/components/EpisodeGallery.svelte';
+    import TitleWatchActions from '#lib/components/TitleWatchActions.svelte';
+    import TitleFiles from '#lib/components/TitleFiles.svelte';
+    import { loadTitleData, loadTitleEpisodes, loadTitleWatchFiles } from '#lib/media/title-data.js';
+    import { selectTitleSeason, selectTitleEpisode, selectedSeasonRoute, titleOrigin, titleDurationMs } from '#lib/media/title-selection.js';
+    import { prepareTitlePlayback } from '#lib/media/title-playback.js';
+    import { titleRoute } from '#lib/navigation/routes.js';
+    import { formatDuration, formatYear, formatRating, formatTimestamp, formatPercent } from '#lib/utils/format.js';
 
-    let itemId = $derived($page.params.id);
+    let itemId = $derived(page.params.id);
     let data = $state(null);
     let loading = $state(true);
     let loadError = $state('');
@@ -46,9 +46,9 @@
 
     let item = $derived(data?.item);
     let seasons = $derived(data?.seasons ?? []);
-    let origin = $derived(titleOrigin($page.url.searchParams.get('from'), item?.type));
-    let requestedSeason = $derived($page.url.searchParams.get('season'));
-    let requestedEpisode = $derived($page.url.searchParams.get('episode'));
+    let origin = $derived(titleOrigin(page.url.searchParams.get('from'), item?.type));
+    let requestedSeason = $derived(page.url.searchParams.get('season'));
+    let requestedEpisode = $derived(page.url.searchParams.get('episode'));
     let season = $derived(selectTitleSeason(seasons, requestedSeason));
     let seasonId = $derived(season?.id);
     let selectedEpisode = $derived(selectTitleEpisode(episodes, requestedEpisode));
@@ -74,8 +74,8 @@
             loadTitleData(id, { signal: controller.signal }).then(async (result) => {
                 if (controller.signal.aborted) return;
                 if (['episode', 'season'].includes(result.item.type) && result.item.series_id) {
-                    const destination = titleRoute(result.item, titleOrigin($page.url.searchParams.get('from'), 'series'));
-                    await goto(destination, { replaceState: true });
+                    const destination = titleRoute(result.item, titleOrigin(page.url.searchParams.get('from'), 'series'));
+                    await goto(destination, { replace: true });
                     return;
                 }
                 data = result;
@@ -128,7 +128,7 @@
     $effect(() => {
         const selected = selectedEpisode;
         if (!selected || requestedEpisode || episodesLoading) return;
-        untrack(() => { goto(titleRoute(selected, origin), { replaceState: true, keepFocus: true, noScroll: true }); });
+        untrack(() => { goto(titleRoute(selected, origin), { replace: true, reset: false }); });
     });
 
     $effect(() => {
@@ -156,12 +156,12 @@
 
     function selectSeason(id) {
         const selected = seasons.find((candidate) => candidate.id === id);
-        if (selected) goto(selectedSeasonRoute(item, selected, origin), { keepFocus: true, noScroll: true });
+        if (selected) goto(selectedSeasonRoute(item, selected, origin), { reset: false });
     }
 
     function selectEpisode(episode) {
         playbackError = '';
-        goto(titleRoute(episode, origin), { keepFocus: true, noScroll: true });
+        goto(titleRoute(episode, origin), { reset: false });
     }
 
     function retryGallery() {

@@ -6,12 +6,12 @@
   See LICENSE file for details.
 -->
 <script>
-    import { hasCapability } from '$lib/stores/auth.js';
-    import { notifications } from '$lib/stores/notifications.js';
+    import { hasCapability } from '#lib/stores/auth.js';
+    import { notifications } from '#lib/stores/notifications.js';
     import {
         getTraktIntegrationSettings,
         updateTraktIntegrationSettings,
-    } from '$lib/api/trakt.js';
+    } from '#lib/api/trakt.js';
 
     let canManage = $state(false);
     let loading = $state(true);
@@ -102,7 +102,7 @@
                     <h2>Application credentials</h2>
                     <p>Register a Duskcue application in Trakt, then store its client ID, client secret, and matching redirect URI here.</p>
                 </div>
-                <span class:configured={settings?.is_configured} class="status-badge">
+                <span class={['status-badge', { configured: settings?.is_configured }]}>
                     {settings?.is_configured ? 'Configured' : 'Needs credentials'}
                 </span>
             </div>

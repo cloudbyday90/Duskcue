@@ -7,12 +7,12 @@
 <script>
     import { onMount, tick } from 'svelte';
     import { beforeNavigate, goto } from '$app/navigation';
-    import { page } from '$app/stores';
-    import { m } from '$lib/paraglide/messages.js';
-    import { messageLocale } from '$lib/localization/message-locale.js';
-    import { navigationGuard } from '$lib/navigation/guard.js';
-    import { selectDesktopServer } from '$lib/desktop/session.js';
-    import { createServerSelection } from '$lib/desktop/selection.js';
+    import { page } from '$app/state';
+    import { m } from '#lib/paraglide/messages.js';
+    import { messageLocale } from '#lib/localization/message-locale.js';
+    import { navigationGuard } from '#lib/navigation/guard.js';
+    import { selectDesktopServer } from '#lib/desktop/session.js';
+    import { createServerSelection } from '#lib/desktop/selection.js';
     import DesktopServerDiscardDialog from './DesktopServerDiscardDialog.svelte';
 
     let { server = null, onbeforeselect = () => navigationGuard.requestNavigationTransition(), onselected = (_result) => {}, onsettled = (_result) => {} } = $props();
@@ -68,7 +68,7 @@
         if (!dirty && !selecting) return;
         if (navigation.willUnload) { navigation.cancel(); return; }
         const destination = navigation.to?.url;
-        if (!destination || (destination.pathname === $page.url.pathname && destination.search === $page.url.search)) return;
+        if (!destination || (destination.pathname === page.url.pathname && destination.search === page.url.search)) return;
         navigation.cancel();
         const delta = navigation.type === 'popstate' ? navigation.delta : null;
         navigationGuard.requestNavigationTransition().then(async (allowed) => {

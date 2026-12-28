@@ -107,10 +107,16 @@ test('an observer timeout retains the underlying operation until actual completi
 
 test('installed identities and every supporting version must match the locked candidate', () => {
     const versions = { ...EXPECTED, ...Object.fromEntries(SUPPORT.map((name) => [name, '1.2.3'])) };
-    const manifest = { dependencies: { '@sveltejs/adapter-static': '^3.0.11' }, devDependencies: { '@sveltejs/kit': '^2.70.4' } };
+    const manifest = { dependencies: { '@sveltejs/adapter-static': '^4.0.2' }, devDependencies: { '@sveltejs/kit': '^3.7.0' } };
     const lock = { lockfileVersion: 3, packages: { '': structuredClone(manifest), ...Object.fromEntries(Object.entries(versions).map(([name, version]) => [`node_modules/${name}`, { version }])) } };
     const installed = Object.fromEntries(Object.entries(versions).map(([name, version]) => [name, { name, version }]));
     assert.deepEqual(validateInstallation(manifest, lock, installed), versions);
+    assert.throws(() => validateInstallation({ ...manifest, overrides: { cookie: '^0.7.0' } }, lock, installed), /framework cookie/);
+    for (const name of ['@sveltejs/kit', 'cookie']) {
+        const nested = structuredClone(lock);
+        nested.packages[`node_modules/example/node_modules/${name}`] = { version: '0.7.0' };
+        assert.throws(() => validateInstallation(manifest, nested, installed), /Unexpected nested/);
+    }
     for (const name of Object.keys(installed)) {
         const changed = structuredClone(installed);
         changed[name].version = '0.0.0';

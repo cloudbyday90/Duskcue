@@ -5,10 +5,10 @@
 -->
 
 <script>
-    import { m } from '$lib/paraglide/messages.js';
-    import { messageLocale } from '$lib/localization/message-locale.js';
+    import { m } from '#lib/paraglide/messages.js';
+    import { messageLocale } from '#lib/localization/message-locale.js';
     import Artwork from './Artwork.svelte';
-    import { getLocale } from '$lib/paraglide/runtime.js';
+    import { getLocale } from '#lib/paraglide/runtime.js';
     import { titleRoute } from '../navigation/routes.js';
     import { formatDuration, formatTimestamp, formatPercent } from '../utils/format.js';
 
@@ -51,9 +51,9 @@
     {/if}
     <ul class="episode-list" aria-busy={loading}>
         {#each episodes as episode (episode.id)}
-            {@const watched = episode.watch_state?.is_watched === true}
-            {@const resume = watched ? 0 : episode.watch_state?.resume_position_ms ?? 0}
-            <li class:selected={episode.id === selectedId}>
+            {const watched = $derived(episode.watch_state?.is_watched === true)}
+            {const resume = $derived(watched ? 0 : episode.watch_state?.resume_position_ms ?? 0)}
+            <li class={{ selected: episode.id === selectedId }}>
                 <a lang={episode.episode_number == null ? messageLocale('tonight_title_episodes') : messageLocale('tonight_title_episode_number')} class="episode-link" href={titleRoute(episode, origin)} aria-current={episode.id === selectedId ? 'true' : undefined} onclick={(event) => selectLink(event, episode)}>
                     <div class="episode-art"><Artwork itemId={episode.id} type="thumbnail" size="w320" mediaType="episode" /></div>
                     <div lang={getLocale()} class="episode-copy">
@@ -62,7 +62,7 @@
                         <p class="episode-meta">
                             {#if episode.duration_ms > 0}<span>{formatDuration(episode.duration_ms / 1000)}</span>{/if}
                             <span lang={watched ? messageLocale('tonight_title_watched') : messageLocale('tonight_title_unwatched')}>{watched ? m.tonight_title_watched() : m.tonight_title_unwatched()}</span>
-                            <span lang={episode.availability?.can_play ? messageLocale('tonight_title_available') : messageLocale('tonight_title_unavailable')} class:unavailable={!episode.availability?.can_play}>{episode.availability?.can_play ? m.tonight_title_available() : m.tonight_title_unavailable()}</span>
+                            <span lang={episode.availability?.can_play ? messageLocale('tonight_title_available') : messageLocale('tonight_title_unavailable')} class={{ unavailable: !episode.availability?.can_play }}>{episode.availability?.can_play ? m.tonight_title_available() : m.tonight_title_unavailable()}</span>
                         </p>
                         {#if resume > 0}
                             <p lang={messageLocale('tonight_title_resume_from')}>{m.tonight_title_resume_from({ position: formatTimestamp(resume) })}</p>

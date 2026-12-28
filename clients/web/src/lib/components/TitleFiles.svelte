@@ -5,8 +5,8 @@
 -->
 
 <script>
-    import { m } from '$lib/paraglide/messages.js';
-    import { messageLocale } from '$lib/localization/message-locale.js';
+    import { m } from '#lib/paraglide/messages.js';
+    import { messageLocale } from '#lib/localization/message-locale.js';
     let { files = [], error = '', busy = false, onplay, onretry } = $props();
 </script>
 
@@ -19,7 +19,7 @@
     {:else}
         <ul>
             {#each files as file (file.id)}
-                {@const name = file.file_path?.split(/[\\/]/).pop() || file.container_format || file.id}
+                {const name = $derived(file.file_path?.split(/[\\/]/).pop() || file.container_format || file.id)}
                 <li>
                     <div class="file-copy"><strong>{name}</strong><p>{[file.video_resolution, file.video_codec, file.video_dynamic_range, file.audio_codec, file.audio_language].filter(Boolean).join(' · ')}</p></div>
                     <span lang={file.is_healthy === true ? messageLocale('tonight_title_available') : messageLocale('tonight_title_unavailable')}>{file.is_healthy === true ? m.tonight_title_available() : m.tonight_title_unavailable()}</span>

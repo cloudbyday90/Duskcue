@@ -6,13 +6,13 @@
   See LICENSE file for details.
 -->
 <script>
-    import { m } from '$lib/paraglide/messages.js';
+    import { m } from '#lib/paraglide/messages.js';
     import { onMount } from 'svelte';
-    import { libraries, libraryList } from '$lib/stores/libraries.js';
-    import { hasCapability } from '$lib/stores/auth.js';
-    import { notifications } from '$lib/stores/notifications.js';
-    import { MEDIA_TYPE_LABELS } from '$lib/utils/constants.js';
-    import { isTauriDesktop, pickLibraryFolder } from '$lib/desktop/tauri.js';
+    import { libraries, libraryList } from '#lib/stores/libraries.js';
+    import { hasCapability } from '#lib/stores/auth.js';
+    import { notifications } from '#lib/stores/notifications.js';
+    import { MEDIA_TYPE_LABELS } from '#lib/utils/constants.js';
+    import { isTauriDesktop, pickLibraryFolder } from '#lib/desktop/tauri.js';
 
     let loading = $state(true);
     let showCreate = $state(false);

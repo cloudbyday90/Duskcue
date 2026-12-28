@@ -6,16 +6,16 @@
 
 <script>
     import { untrack, onDestroy, getContext } from 'svelte';
-    import { page } from '$app/stores';
+    import { page } from '$app/state';
     import { goto } from '$app/navigation';
-    import { m } from '$lib/paraglide/messages.js';
-    import { messageLocale } from '$lib/localization/message-locale.js';
-    import { getBrowseLibrary, getBrowseCollection, listBrowseCollectionItems } from '$lib/api/browsing.js';
-    import { listMediaItems } from '$lib/api/media.js';
-    import { hasCapability } from '$lib/stores/auth.js';
-    import { createScopedResource } from '$lib/browsing/scoped-resource.js';
-    import { createCursorPager } from '$lib/browsing/cursor-pager.js';
-    import { catalogQuery, collectionQuery, collectionListOrigin, libraryListOrigin, paginationDepth, browsingUrl, currentOrigin } from '$lib/browsing/query.js';
+    import { m } from '#lib/paraglide/messages.js';
+    import { messageLocale } from '#lib/localization/message-locale.js';
+    import { getBrowseLibrary, getBrowseCollection, listBrowseCollectionItems } from '#lib/api/browsing.js';
+    import { listMediaItems } from '#lib/api/media.js';
+    import { hasCapability } from '#lib/stores/auth.js';
+    import { createScopedResource } from '#lib/browsing/scoped-resource.js';
+    import { createCursorPager } from '#lib/browsing/cursor-pager.js';
+    import { catalogQuery, collectionQuery, collectionListOrigin, libraryListOrigin, paginationDepth, browsingUrl, currentOrigin } from '#lib/browsing/query.js';
     import BrowseFilters from './BrowseFilters.svelte';
     import GalleryResults from './GalleryResults.svelte';
     import LibraryScanAction from './LibraryScanAction.svelte';
@@ -28,9 +28,9 @@
         const { collection_id, ...query } = params;
         return collection_id ? listBrowseCollectionItems(collection_id, query, options) : listMediaItems(query, options);
     });
-    let query = $derived(kind === 'library' ? catalogQuery($page.url.searchParams, { libraryId: itemId }) : collectionQuery($page.url.searchParams));
-    let origin = $derived(currentOrigin($page.url));
-    let back = $derived(kind === 'collection' ? collectionListOrigin($page.url.searchParams.get('from')) : libraryListOrigin($page.url.searchParams.get('from')));
+    let query = $derived(kind === 'library' ? catalogQuery(page.url.searchParams, { libraryId: itemId }) : collectionQuery(page.url.searchParams));
+    let origin = $derived(currentOrigin(page.url));
+    let back = $derived(kind === 'collection' ? collectionListOrigin(page.url.searchParams.get('from')) : libraryListOrigin(page.url.searchParams.get('from')));
     let canManage = $derived(kind === 'library' && $manageLibraries && activeProfile?.()?.profile_type === 'standard');
 
     $effect(() => {
@@ -40,21 +40,21 @@
 
     $effect(() => {
         const params = kind === 'collection' ? { ...query, collection_id: itemId } : query;
-        const depth = paginationDepth($page.url.searchParams.get('pages'));
+        const depth = paginationDepth(page.url.searchParams.get('pages'));
         untrack(() => pager.load(params, depth));
     });
 
     onDestroy(() => { resource.dispose(); pager.dispose(); });
 
     function updateFilters(changes) {
-        goto(browsingUrl($page.url, changes), { keepFocus: true, noScroll: true });
+        goto(browsingUrl(page.url, changes), { reset: false });
     }
 
     async function loadMore(retry = false) {
         const before = origin;
         await (retry ? pager.retry() : pager.next());
         if (origin !== before || pager.getState().error || pager.getState().moreError) return;
-        goto(browsingUrl($page.url, { pages: pager.getState().loadedPages }, false), { keepFocus: true, noScroll: true, replaceState: true });
+        goto(browsingUrl(page.url, { pages: pager.getState().loadedPages }, false), { reset: false, replace: true });
     }
 
     function reloadAfterScan() {

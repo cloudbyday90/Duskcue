@@ -40,6 +40,21 @@ test('bounded literal-loopback HTTP preserves raw malformed paths and refuses re
     });
 });
 
+test('the session probe only admits a fixed synthetic identity on loopback', async () => {
+    await withServer((request, response) => {
+        response.end(JSON.stringify({ method: request.method, path: request.url, cookie: request.headers.cookie }));
+    }, async (requests, origin) => {
+        const nonce = '087c113a-57ab-4f64-b4a4-26f13d73f839';
+        assert.throws(() => requests.postSessionProbe(origin, 'invalid'), /identity/);
+        assert.throws(() => requests.postSessionProbe('http://example.invalid', nonce), /loopback/);
+        const response = await requests.postSessionProbe(origin, nonce);
+        assert.deepEqual(JSON.parse(response.body), {
+            method: 'POST', path: '/api/v1/security-session', cookie: `security_probe=${nonce}`,
+        });
+        assert.equal(requests.pending, 0);
+    });
+});
+
 test('response overflow destroys and joins owned HTTP before capacity returns', async () => {
     await withServer((_, response) => response.end(Buffer.alloc(8192)), async (requests, origin) => {
         await assert.rejects(requests.get(origin, '/large', { maxBytes: 1024 }), /body bound/);

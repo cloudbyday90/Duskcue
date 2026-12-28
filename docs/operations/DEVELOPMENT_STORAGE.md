@@ -1,5 +1,11 @@
 # Development storage maintenance
 
+## December 28 web migration cleanup
+
+The [SvelteKit migration](../ci/SVELTEKIT_3_MIGRATION.md#local-verification) left zero owned synthetic fixture entries, matching test Node processes, active workload markers or listeners on the browser test port. The static shell was tested before the final Node rebuild. Rebuild static output before desktop packaging. Preserve the installed graph, compiler state, current Node build, reusable fixtures and compact test records.
+
+The private ignored `kit3-maintenance-2026-12-28.json` records 1,553,765,367,808 free bytes before and 1,553,002,205,184 after the series on the shared Windows drive. The 0.71 GiB decrease includes concurrent host writes. No shared cache, personal data, Docker image, volume, WSL disk or unrelated service was modified for cleanup.
+
 ## December 28 interactive diagnostics cleanup
 
 The [Android diagnostics series](../ci/ANDROID_INTERACTIVE_DIAGNOSTICS.md#combined-acceptance) retired seven owned AVDs through the installed manager. The first guard interruption left an incomplete booted-owner record. Preserved that record and independently confirmed exact process exit, no remaining emulator, ADB or VM listeners, correct device registration and disk paths before removing its AVD. Ordinary runs confirmed owner cleanup. The devices occupied 24.68 GiB of logical files. The summed immediate free-space increase was 24.26 GiB. Across the entire build and test period free space decreased by 2.11 GiB, including concurrent host writes and retained outputs.

@@ -5,11 +5,11 @@
 -->
 <script>
     import { getContext } from 'svelte';
-    import { auth } from '$lib/stores/auth.js';
-    import { createOwnerPolicyController } from '$lib/live-tv-management/owner-controller.js';
-    import { parseCap } from '$lib/live-tv-management/schema.js';
-    import Frame from '$lib/components/LiveTvManagementFrame.svelte';
-    import { m } from '$lib/paraglide/messages.js';
+    import { auth } from '#lib/stores/auth.js';
+    import { createOwnerPolicyController } from '#lib/live-tv-management/owner-controller.js';
+    import { parseCap } from '#lib/live-tv-management/schema.js';
+    import Frame from '#lib/components/LiveTvManagementFrame.svelte';
+    import { m } from '#lib/paraglide/messages.js';
     const profile = getContext('active-profile')?.(); const commands = getContext('live-tv-management-commands');
     const controller = createOwnerPolicyController({ auth, commands, profileId: profile?.id });
     let frame; let cap = $state(''); let dirty = $state(false); let error = $state(false);

@@ -6,12 +6,12 @@
   See LICENSE file for details.
 -->
 <script>
-    import { m } from '$lib/paraglide/messages.js';
+    import { m } from '#lib/paraglide/messages.js';
     import { onMount } from 'svelte';
-    import { listUsers, deleteUser } from '$lib/api/users.js';
-    import { listInvitations, createInvitation as apiCreateInvitation, revokeInvitation as apiRevokeInvitation } from '$lib/api/auth.js';
-    import { hasCapability } from '$lib/stores/auth.js';
-    import { notifications } from '$lib/stores/notifications.js';
+    import { listUsers, deleteUser } from '#lib/api/users.js';
+    import { listInvitations, createInvitation as apiCreateInvitation, revokeInvitation as apiRevokeInvitation } from '#lib/api/auth.js';
+    import { hasCapability } from '#lib/stores/auth.js';
+    import { notifications } from '#lib/stores/notifications.js';
 
     let loading = $state(true);
     let users = $state([]);

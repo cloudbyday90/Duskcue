@@ -6,9 +6,9 @@
   See LICENSE file for details.
 -->
 <script>
-    import { m } from '$lib/paraglide/messages.js';
-    import { getHealth } from '$lib/api/settings.js';
-    import { currentUser, userHasAnyCapability, userHasCapability } from '$lib/stores/auth.js';
+    import { m } from '#lib/paraglide/messages.js';
+    import { getHealth } from '#lib/api/settings.js';
+    import { currentUser, userHasAnyCapability, userHasCapability } from '#lib/stores/auth.js';
 
     const ADMIN_CAPABILITIES = ['can_manage_server', 'can_manage_users', 'can_manage_libraries'];
 

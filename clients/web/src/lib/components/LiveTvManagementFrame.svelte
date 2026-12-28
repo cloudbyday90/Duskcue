@@ -6,14 +6,14 @@
 <script>
     import { onMount, tick } from 'svelte';
     import { beforeNavigate, goto } from '$app/navigation';
-    import { navigationGuard } from '$lib/navigation/guard.js';
-    import { getServerOrigin } from '$lib/api/core.js';
-    import { listenSessionChanges } from '$lib/household/session-sync.js';
-    import { problemText } from '$lib/live-tv-management/presentation.js';
-    import { formatInstant, deviceTimeZone } from '$lib/time/presentation.js';
-    import { getLocale } from '$lib/paraglide/runtime.js';
-    import { messageLocale } from '$lib/localization/message-locale.js';
-    import { m } from '$lib/paraglide/messages.js';
+    import { navigationGuard } from '#lib/navigation/guard.js';
+    import { getServerOrigin } from '#lib/api/core.js';
+    import { listenSessionChanges } from '#lib/household/session-sync.js';
+    import { problemText } from '#lib/live-tv-management/presentation.js';
+    import { formatInstant, deviceTimeZone } from '#lib/time/presentation.js';
+    import { getLocale } from '#lib/paraglide/runtime.js';
+    import { messageLocale } from '#lib/localization/message-locale.js';
+    import { m } from '#lib/paraglide/messages.js';
 
     let { title, intro, controller, commands, standard, dirty = false, ondiscard = () => {}, children } = $props();
     let root; let heading; let dialog; let cancelButton; let resolver = null; let invoker = null;

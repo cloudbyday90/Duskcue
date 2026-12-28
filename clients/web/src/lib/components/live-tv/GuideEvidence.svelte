@@ -4,7 +4,7 @@
   Licensed under AGPL-3.0. See LICENSE for details.
 -->
 <script>
-    import { m } from '$lib/paraglide/messages.js';
+    import { m } from '#lib/paraglide/messages.js';
     import TextEvidence from './TextEvidence.svelte';
     let { guide } = $props();
 </script>

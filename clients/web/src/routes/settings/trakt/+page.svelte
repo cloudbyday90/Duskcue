@@ -7,7 +7,7 @@
 -->
 <script>
     import { onDestroy, onMount } from 'svelte';
-    import { notifications } from '$lib/stores/notifications.js';
+    import { notifications } from '#lib/stores/notifications.js';
     import {
         getTraktAccount,
         getTraktSyncSettings,
@@ -17,7 +17,7 @@
         triggerTraktSync,
         unlinkTraktAccount,
         updateTraktSyncSettings,
-    } from '$lib/api/trakt.js';
+    } from '#lib/api/trakt.js';
 
     let loading = $state(true);
     let loadError = $state('');

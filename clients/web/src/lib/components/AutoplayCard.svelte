@@ -5,8 +5,8 @@
 -->
 
 <script>
-    import { m } from '$lib/paraglide/messages.js';
-    import { messageLocale } from '$lib/localization/message-locale.js';
+    import { m } from '#lib/paraglide/messages.js';
+    import { messageLocale } from '#lib/localization/message-locale.js';
     import { onDestroy, tick } from 'svelte';
 
     let { state: autoplayState, onplaynext = () => {}, oncancel = () => {}, onretry = () => {}, onfocuschange = (_focused) => {} } = $props();

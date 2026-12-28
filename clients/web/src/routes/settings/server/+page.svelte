@@ -6,10 +6,10 @@
 
 <script>
     import { getContext, onMount } from 'svelte';
-    import { m } from '$lib/paraglide/messages.js';
-    import { messageLocale } from '$lib/localization/message-locale.js';
-    import { initializeDesktopSession } from '$lib/desktop/session.js';
-    import DesktopServerSelector from '$lib/components/DesktopServerSelector.svelte';
+    import { m } from '#lib/paraglide/messages.js';
+    import { messageLocale } from '#lib/localization/message-locale.js';
+    import { initializeDesktopSession } from '#lib/desktop/session.js';
+    import DesktopServerSelector from '#lib/components/DesktopServerSelector.svelte';
 
     const lifecycle = getContext('desktop-server-selection');
     let loading = $state(true);

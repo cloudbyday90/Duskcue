@@ -6,14 +6,14 @@
   See LICENSE file for details.
 -->
 <script>
-    import { m } from '$lib/paraglide/messages.js';
-    import { messageLocale } from '$lib/localization/message-locale.js';
+    import { m } from '#lib/paraglide/messages.js';
+    import { messageLocale } from '#lib/localization/message-locale.js';
     import { onMount, getContext } from 'svelte';
-    import { setLocale } from '$lib/paraglide/runtime.js';
-    import { getUserPreferences, updateUserPreferences } from '$lib/api/users.js';
-    import { auth, currentUser, userHasAnyCapability, userHasCapability } from '$lib/stores/auth.js';
-    import { notifications } from '$lib/stores/notifications.js';
-    import { isTauriDesktop } from '$lib/desktop/tauri.js';
+    import { setLocale } from '#lib/paraglide/runtime.js';
+    import { getUserPreferences, updateUserPreferences } from '#lib/api/users.js';
+    import { auth, currentUser, userHasAnyCapability, userHasCapability } from '#lib/stores/auth.js';
+    import { notifications } from '#lib/stores/notifications.js';
+    import { isTauriDesktop } from '#lib/desktop/tauri.js';
 
     const ADMIN_CAPABILITIES = ['can_manage_server', 'can_manage_users', 'can_manage_libraries'];
     const activeProfile = getContext('active-profile');

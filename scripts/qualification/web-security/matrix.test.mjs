@@ -26,7 +26,8 @@ function ledger(platform = 'win32') {
         { id: 'static-patterns', status: 'passed', literalPatterns: 21 },
         { id: 'cache-attribute', status: 'passed', artifactChecked: true },
         { id: 'cache-browser', status: 'passed', inlineControl: 1, markerAbsent: true, dialogs: 0, cleanupConfirmed: true },
-        { id: 'client-origin', status: 'passed', hydrated: true, healthyRouteRequests: 1, hostileRouteRequests: 1, foreignRequests: 0, markerAbsent: true, cleanupConfirmed: true },
+        { id: 'client-origin', status: 'passed', hydrated: true, healthyRouteRequests: 1, hostileRouteRequests: 1,
+            foreignRequests: 0, missingRouteRejected: true, markerAbsent: true, cleanupConfirmed: true },
         { id: 'preview-windows', status: platform === 'win32' ? 'passed' : 'not-qualified', platform, positivePages: 1, positiveData: 1, sentinelVerified: true, blockedPaths: 2 },
         ...FETCH_CASES.map((item) => ({ id: item.id, status: 'passed', sinkCleanupConfirmed: true, httpStatus: item.external ? 200 : 302,
             location: item.external ? null : '/target', body: item.external ? 'target-nonce' : 'jump-nonce', requests: item.external ? [item.requested, '/target'] : [item.requested] })),
@@ -49,6 +50,7 @@ test('missing, duplicate, unknown and skipped case identities are refused', () =
 test('positive controls, exact fetch sequences, nonce and cleanup are mandatory', () => {
     for (const [id, key, value] of [['cache-browser', 'inlineControl', 0], ['cache-browser', 'dialogs', 1], ['client-origin', 'healthyRouteRequests', 0],
         ['client-origin', 'hostileRouteRequests', 0], ['client-origin', 'foreignRequests', 1], ['client-origin', 'cleanupConfirmed', false],
+        ['client-origin', 'missingRouteRejected', false],
         ['immutable-sse', 'immutable', false], ['immutable-sse', 'ordinaryHeaderAbsent', false],
         ['preview-windows', 'sentinelVerified', false], ['preview-windows', 'positiveData', 0], ['fetch-asset', 'requests', ['/asset.txt', '/target']],
         ['fetch-error', 'body', 'jump-stale'], ['fetch-external', 'httpStatus', 302], ['fetch-rerouted', 'sinkCleanupConfirmed', false]]) {

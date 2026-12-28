@@ -7,11 +7,11 @@
 -->
 <script>
     import { onMount, getContext } from 'svelte';
-    import ProfileNameEditor from '$lib/components/ProfileNameEditor.svelte';
-    import { listLibraries } from '$lib/api/libraries.js';
-    import { createProfile, deleteProfile, listProfiles, updateProfile } from '$lib/api/profiles.js';
-    import { currentUser } from '$lib/stores/auth.js';
-    import { notifications } from '$lib/stores/notifications.js';
+    import ProfileNameEditor from '#lib/components/ProfileNameEditor.svelte';
+    import { listLibraries } from '#lib/api/libraries.js';
+    import { createProfile, deleteProfile, listProfiles, updateProfile } from '#lib/api/profiles.js';
+    import { currentUser } from '#lib/stores/auth.js';
+    import { notifications } from '#lib/stores/notifications.js';
 
     const RATINGS = ['TV-Y', 'TV-Y7', 'G', 'TV-G', 'PG', 'TV-PG', 'PG-13', 'TV-14', 'R', 'TV-MA', 'NC-17'];
 
@@ -195,7 +195,7 @@
     {:else}
         <div class="profile-grid">
             {#each profiles as profile}
-                <section class="profile-card" class:active={profile.id === $currentUser?.active_profile_id}>
+                <section class={['profile-card', { active: profile.id === $currentUser?.active_profile_id }]}>
                     <div class="avatar">{profile.name?.[0]?.toUpperCase() || 'P'}</div>
                     <div class="profile-heading"><h2>{profile.name}</h2>{#if profile.profile_type === 'kids'}<span>Kids</span>{/if}{#if profile.is_default}<span>Default</span>{/if}</div>
                     <ProfileNameEditor {profile} disabled={saving} onupdated={nameUpdated} />

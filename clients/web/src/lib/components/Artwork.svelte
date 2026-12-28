@@ -5,11 +5,11 @@
 -->
 
 <script>
-    import { getArtwork } from '$lib/api/artwork.js';
-    import posterPlaceholder from '$lib/assets/placeholder-poster.svg';
-    import backdropPlaceholder from '$lib/assets/placeholder-backdrop.svg';
-    import thumbnailPlaceholder from '$lib/assets/placeholder-thumbnail.svg';
-    import logoPlaceholder from '$lib/assets/placeholder-logo.svg';
+    import { getArtwork } from '#lib/api/artwork.js';
+    import posterPlaceholder from '#lib/assets/placeholder-poster.svg';
+    import backdropPlaceholder from '#lib/assets/placeholder-backdrop.svg';
+    import thumbnailPlaceholder from '#lib/assets/placeholder-thumbnail.svg';
+    import logoPlaceholder from '#lib/assets/placeholder-logo.svg';
 
     let {
         itemId,
@@ -76,7 +76,7 @@
     });
 </script>
 
-<div bind:this={container} class="artwork" class:failed style:aspect-ratio={ratio}>
+<div bind:this={container} class={['artwork', { failed }]} style:aspect-ratio={ratio}>
     {#if source && !failed}
         <img src={source} {alt} onerror={() => failed = true} />
     {:else}

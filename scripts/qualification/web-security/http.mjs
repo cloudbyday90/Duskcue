@@ -9,7 +9,17 @@ export class LoopbackRequests {
     #closing = false;
     get pending() { return this.#pending.size; }
 
-    get(origin, path, { signal, timeoutMs = 5000, maxBytes = 65536 } = {}) {
+    get(origin, path, options) {
+        return this.#send(origin, path, options);
+    }
+
+    postSessionProbe(origin, nonce, signal, publicOrigin = origin) {
+        if (!/^[a-f0-9-]{36}$/.test(nonce)) throw new Error('Invalid session probe identity.');
+        if (publicOrigin.length > 128 || new URL(publicOrigin).origin !== publicOrigin) throw new Error('Invalid probe origin.');
+        return this.#send(origin, '/api/v1/security-session', { signal }, nonce, publicOrigin);
+    }
+
+    #send(origin, path, { signal, timeoutMs = 5000, maxBytes = 65536 } = {}, nonce, publicOrigin) {
         if (this.#closing) throw new Error('HTTP admission is closed.');
         if (this.#pending.size) throw new Error('An owned HTTP operation is still pending.');
         if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 5000 || !Number.isInteger(maxBytes) || maxBytes < 1 || maxBytes > 65536) throw new Error('Invalid HTTP operation bound.');
@@ -38,8 +48,15 @@ export class LoopbackRequests {
         const abort = () => marker.cancel();
         const timer = setTimeout(() => request?.destroy(new Error('Owned request deadline exceeded.')), timeoutMs);
         try {
-            request = http.request({ hostname: '127.0.0.1', port: Number(url.port), method: 'GET', path, agent: false, maxHeaderSize: 16384,
-                headers: { connection: 'close', host: url.host } });
+            const headers = { connection: 'close', host: url.host };
+            const body = nonce ? JSON.stringify({ nonce }) : undefined;
+            if (body) Object.assign(headers, {
+                'content-type': 'application/json', 'content-length': Buffer.byteLength(body),
+                cookie: `security_probe=${nonce}`, origin: publicOrigin, 'x-forwarded-host': 'ignored.invalid',
+                'x-forwarded-proto': 'ignored', 'x-forwarded-for': '192.0.2.1',
+            });
+            request = http.request({ hostname: '127.0.0.1', port: Number(url.port), method: body ? 'POST' : 'GET', path,
+                agent: false, maxHeaderSize: 16384, headers });
             request.on('socket', (owned) => {
                 socket = owned;
                 owned.once('close', () => { socketClosed = true; finish(); });
@@ -63,7 +80,7 @@ export class LoopbackRequests {
             request.once('close', () => { requestClosed = true; finish(); });
             signal?.addEventListener('abort', abort, { once: true });
             if (signal?.aborted) abort();
-            request.end();
+            request.end(body);
         } catch (error) {
             failure ||= error;
             if (request) request.destroy(error);

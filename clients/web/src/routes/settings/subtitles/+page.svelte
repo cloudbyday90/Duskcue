@@ -6,10 +6,10 @@
   See LICENSE file for details.
 -->
 <script>
-    import { m } from '$lib/paraglide/messages.js';
-    import { subtitleSettings } from '$lib/stores/subtitles.js';
-    import { hasCapability } from '$lib/stores/auth.js';
-    import { notifications } from '$lib/stores/notifications.js';
+    import { m } from '#lib/paraglide/messages.js';
+    import { subtitleSettings } from '#lib/stores/subtitles.js';
+    import { hasCapability } from '#lib/stores/auth.js';
+    import { notifications } from '#lib/stores/notifications.js';
 
     let loading = $state(true);
     let canManage = $state(false);

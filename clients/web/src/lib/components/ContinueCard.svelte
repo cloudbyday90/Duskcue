@@ -5,11 +5,11 @@
 -->
 
 <script>
-    import { m } from '$lib/paraglide/messages.js';
-    import { messageLocale } from '$lib/localization/message-locale.js';
+    import { m } from '#lib/paraglide/messages.js';
+    import { messageLocale } from '#lib/localization/message-locale.js';
     import Artwork from './Artwork.svelte';
-    import { titleRoute, playRoute } from '$lib/navigation/routes.js';
-    import { formatDuration } from '$lib/utils/format.js';
+    import { titleRoute, playRoute } from '#lib/navigation/routes.js';
+    import { formatDuration } from '#lib/utils/format.js';
 
     let { item, origin = '/dashboard' } = $props();
     let canPlay = $derived(item.availability?.can_play === true);

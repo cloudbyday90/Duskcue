@@ -5,9 +5,9 @@
 -->
 
 <script>
-    import { getLocale } from '$lib/paraglide/runtime.js';
-    import { m } from '$lib/paraglide/messages.js';
-    import { messageLocale } from '$lib/localization/message-locale.js';
+    import { getLocale } from '#lib/paraglide/runtime.js';
+    import { m } from '#lib/paraglide/messages.js';
+    import { messageLocale } from '#lib/localization/message-locale.js';
     let {
         profiles = [], loading = false, switchingProfileId = null,
         deviceCanRememberProfile = false, rememberProfileOnDevice = $bindable(false),

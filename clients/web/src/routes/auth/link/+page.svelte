@@ -6,17 +6,17 @@
   See LICENSE file for details.
 -->
 <script>
-    import { m } from '$lib/paraglide/messages.js';
-    import { page } from '$app/stores';
+    import { m } from '#lib/paraglide/messages.js';
+    import { page } from '$app/state';
     import { goto } from '$app/navigation';
-    import { getDeviceLinkingRequest, verifyDeviceCode } from '$lib/api/auth.js';
-    import { notifications } from '$lib/stores/notifications.js';
+    import { getDeviceLinkingRequest, verifyDeviceCode } from '#lib/api/auth.js';
+    import { notifications } from '#lib/stores/notifications.js';
 
     let code = $state('');
     let loading = $state(false);
     let request = $state(null);
 
-    let urlCode = $derived($page.url.searchParams.get('code') || $page.url.searchParams.get('user_code') || '');
+    let urlCode = $derived(page.url.searchParams.get('code') || page.url.searchParams.get('user_code') || '');
 
     $effect(() => {
         if (urlCode) {

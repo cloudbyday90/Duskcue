@@ -6,9 +6,9 @@
 
 <script>
     import { onDestroy } from 'svelte';
-    import { m } from '$lib/paraglide/messages.js';
-    import { messageLocale } from '$lib/localization/message-locale.js';
-    import { scanLibrary } from '$lib/api/libraries.js';
+    import { m } from '#lib/paraglide/messages.js';
+    import { messageLocale } from '#lib/localization/message-locale.js';
+    import { scanLibrary } from '#lib/api/libraries.js';
 
     let { libraryId, oncomplete } = $props();
     let scanning = $state(false);

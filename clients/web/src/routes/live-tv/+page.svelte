@@ -6,15 +6,15 @@
 <script>
     import { getContext, onMount, onDestroy, tick } from 'svelte';
     import { get } from 'svelte/store';
-    import { auth, currentUser } from '$lib/stores/auth.js';
-    import { getServerOrigin } from '$lib/api/core.js';
-    import { m } from '$lib/paraglide/messages.js';
-    import { getLocale } from '$lib/paraglide/runtime.js';
-    import { messageLocale } from '$lib/localization/message-locale.js';
-    import { createCatalogController } from '$lib/live-tv/controller.js';
-    import { formatInstant } from '$lib/live-tv/presentation.js';
-    import ChannelBrowser from '$lib/components/live-tv/ChannelBrowser.svelte';
-    import ProgrammeGuide from '$lib/components/live-tv/ProgrammeGuide.svelte';
+    import { auth, currentUser } from '#lib/stores/auth.js';
+    import { getServerOrigin } from '#lib/api/core.js';
+    import { m } from '#lib/paraglide/messages.js';
+    import { getLocale } from '#lib/paraglide/runtime.js';
+    import { messageLocale } from '#lib/localization/message-locale.js';
+    import { createCatalogController } from '#lib/live-tv/controller.js';
+    import { formatInstant } from '#lib/live-tv/presentation.js';
+    import ChannelBrowser from '#lib/components/live-tv/ChannelBrowser.svelte';
+    import ProgrammeGuide from '#lib/components/live-tv/ProgrammeGuide.svelte';
 
     const activeProfile = getContext('active-profile');
     const profile = activeProfile?.();

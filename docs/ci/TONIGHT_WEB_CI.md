@@ -1,5 +1,9 @@
 # Fresh-checkout Tonight web qualification
 
+## December 28, 2026 changes
+
+The [Kit 3 migration](SVELTEKIT_3_MIGRATION.md) adds two checks to the [workflow](../../.github/workflows/tonight-qualification.yml). The web job starts the production server and restricts its imports to Node built-ins and the shipped build. The browser job runs a separate Chromium test of the static fallback after evaluating the caption report. It uses a mocked desktop bridge, one worker, no retries, no development server and a separate output directory. It leaves the main suite's JSON and caption counts intact. Native WebView2 qualification remains a separate job.
+
 Prepared October 7, 2026. This Linux CI path qualifies the current shared web sources and encoded browser fixtures. It does not qualify native desktop behavior, assistive-technology speech, production database orchestration or deployment. No local heavy workflow was launched while preparing it.
 
 ## Final complete qualification — October 8

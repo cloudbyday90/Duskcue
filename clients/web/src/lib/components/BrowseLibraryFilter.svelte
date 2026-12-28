@@ -6,11 +6,11 @@
 
 <script>
     import { onMount, onDestroy } from 'svelte';
-    import { m } from '$lib/paraglide/messages.js';
-    import { messageLocale } from '$lib/localization/message-locale.js';
-    import { getLocale } from '$lib/paraglide/runtime.js';
-    import { listBrowseLibraries } from '$lib/api/browsing.js';
-    import { createCursorPager } from '$lib/browsing/cursor-pager.js';
+    import { m } from '#lib/paraglide/messages.js';
+    import { messageLocale } from '#lib/localization/message-locale.js';
+    import { getLocale } from '#lib/paraglide/runtime.js';
+    import { listBrowseLibraries } from '#lib/api/browsing.js';
+    import { createCursorPager } from '#lib/browsing/cursor-pager.js';
 
     let { value = '', onchange } = $props();
     const pager = createCursorPager(listBrowseLibraries, 100);

@@ -5,7 +5,9 @@
 import { once } from 'node:events';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { isBuiltin, registerHooks } from 'node:module';
+import { within } from './fixture.mjs';
 import { PATHS } from './patterns.mjs';
 
 const [kind, web, nonce] = process.argv.slice(2);
@@ -22,8 +24,18 @@ if (kind === 'static') {
 } else if (kind === 'server' || kind === 'preview') {
     let native;
     if (kind === 'server') {
-        const { server } = await import(pathToFileURL(join(process.cwd(), 'build/index.js')).href);
-        native = server.server;
+        const root = join(process.cwd(), 'build');
+        registerHooks({
+            resolve(specifier, context, next) {
+                const result = next(specifier, context);
+                if (!isBuiltin(result.url) && !within(root, fileURLToPath(result.url))) {
+                    throw new Error('Server bundle depends on files outside the shipped build.');
+                }
+                return result;
+            },
+        });
+        const { server } = await import(pathToFileURL(join(root, 'index.js')).href);
+        native = server;
     } else {
         const { preview } = await import(pathToFileURL(join(web, 'node_modules/vite/dist/node/index.js')).href);
         const selected = await preview({ root: process.cwd(), configFile: 'vite.config.js', configLoader: 'native', preview: { host: '127.0.0.1', port: 0, strictPort: true } });

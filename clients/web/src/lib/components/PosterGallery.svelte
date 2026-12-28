@@ -5,11 +5,11 @@
 -->
 
 <script>
-    import { m } from '$lib/paraglide/messages.js';
-    import { messageLocale } from '$lib/localization/message-locale.js';
+    import { m } from '#lib/paraglide/messages.js';
+    import { messageLocale } from '#lib/localization/message-locale.js';
     import MediaCard from './MediaCard.svelte';
-    import { titleRoute } from '$lib/navigation/routes.js';
-    import { formatDuration } from '$lib/utils/format.js';
+    import { titleRoute } from '#lib/navigation/routes.js';
+    import { formatDuration } from '#lib/utils/format.js';
 
     let { items = [], origin } = $props();
 

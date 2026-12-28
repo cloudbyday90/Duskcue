@@ -6,36 +6,37 @@
   See LICENSE file for details.
 -->
 <script>
-    import { m } from '$lib/paraglide/messages.js';
-    import { deLocalizeUrl, localizeUrl, getLocaleForUrl } from '$lib/paraglide/runtime.js';
-    import { messageLocale } from '$lib/localization/message-locale.js';
-    import { syncDocumentLanguage } from '$lib/localization/document-language.js';
+    import { m } from '#lib/paraglide/messages.js';
+    import { deLocalizeUrl, localizeUrl, getLocaleForUrl } from '#lib/paraglide/runtime.js';
+    import { messageLocale } from '#lib/localization/message-locale.js';
+    import { syncDocumentLanguage } from '#lib/localization/document-language.js';
     import '../app.css';
     import { onMount, untrack, tick, setContext } from 'svelte';
-    import { page } from '$app/stores';
+    import { page } from '$app/state';
     import { goto } from '$app/navigation';
-    import { auth, isAuthenticated, currentUser, userHasAnyCapability } from '$lib/stores/auth.js';
-    import { notifications } from '$lib/stores/notifications.js';
-    import { events } from '$lib/stores/events.js';
-    import { player } from '$lib/stores/player.js';
-    import { viewingPreferences } from '$lib/stores/viewing-preferences.js';
-    import { navigationGuard } from '$lib/navigation/guard.js';
-    import { isAllowedDesktopRoute } from '$lib/navigation/routes.js';
-    import { authReturnDestination, playbackSignInPath } from '$lib/navigation/auth-return.js';
-    import { listProfiles, switchProfile, unlockParentProfile } from '$lib/api/profiles.js';
-    import { invalidateProfileScopedRequests, getServerOrigin } from '$lib/api/core.js';
-    import { listenSessionChanges } from '$lib/household/session-sync.js';
-    import { createCommandOwner } from '$lib/live-tv-management/commands.js';
-    import { createProfileScopeSync } from '$lib/profiles/scope.js';
-    import { startDesktopBridge, stopDesktopBridge } from '$lib/desktop/tauri.js';
-    import { createShellStartup } from '$lib/desktop/startup.js';
-    import DesktopServerSelector from '$lib/components/DesktopServerSelector.svelte';
-    import NotificationToast from '$lib/components/NotificationToast.svelte';
-    import NotificationBell from '$lib/components/NotificationBell.svelte';
-    import SearchBar from '$lib/components/SearchBar.svelte';
-    import ProfileDisclosure from '$lib/components/ProfileDisclosure.svelte';
-    import ProfilePicker from '$lib/components/ProfilePicker.svelte';
-    import PlaybackReleaseNotice from '$lib/components/PlaybackReleaseNotice.svelte';
+    import { auth, isAuthenticated, currentUser, userHasAnyCapability } from '#lib/stores/auth.js';
+    import { notifications } from '#lib/stores/notifications.js';
+    import { events } from '#lib/stores/events.js';
+    import { player } from '#lib/stores/player.js';
+    import { viewingPreferences } from '#lib/stores/viewing-preferences.js';
+    import { navigationGuard } from '#lib/navigation/guard.js';
+    import { isAllowedDesktopRoute } from '#lib/navigation/routes.js';
+    import { playbackSignInPath } from '#lib/navigation/auth-return.js';
+    import { followInternalLink } from '#lib/navigation/links.js';
+    import { listProfiles, switchProfile, unlockParentProfile } from '#lib/api/profiles.js';
+    import { invalidateProfileScopedRequests, getServerOrigin } from '#lib/api/core.js';
+    import { listenSessionChanges } from '#lib/household/session-sync.js';
+    import { createCommandOwner } from '#lib/live-tv-management/commands.js';
+    import { createProfileScopeSync } from '#lib/profiles/scope.js';
+    import { startDesktopBridge, stopDesktopBridge } from '#lib/desktop/tauri.js';
+    import { createShellStartup } from '#lib/desktop/startup.js';
+    import DesktopServerSelector from '#lib/components/DesktopServerSelector.svelte';
+    import NotificationToast from '#lib/components/NotificationToast.svelte';
+    import NotificationBell from '#lib/components/NotificationBell.svelte';
+    import SearchBar from '#lib/components/SearchBar.svelte';
+    import ProfileDisclosure from '#lib/components/ProfileDisclosure.svelte';
+    import ProfilePicker from '#lib/components/ProfilePicker.svelte';
+    import PlaybackReleaseNotice from '#lib/components/PlaybackReleaseNotice.svelte';
 
     let { children } = $props();
     const managementCommands = createCommandOwner(auth);
@@ -81,7 +82,7 @@
     let unlockingParent = $state(false);
     let activeProfile = $derived(profiles.find((profile) => profile.id === $currentUser?.active_profile_id));
     const { start: startProfileScopeSync, publish: publishProfileScopeChange } = createProfileScopeSync({ readContext: () => ({
-        serverOrigin: getServerOrigin() || $page.url.origin,
+        serverOrigin: getServerOrigin() || page.url.origin,
         userId: authChecked && $isAuthenticated ? $currentUser?.id : null,
     }) });
     setContext('active-profile', () => activeProfile);
@@ -93,19 +94,19 @@
 
     const AUTH_ROUTES = ['/auth/login', '/auth/setup', '/auth/link', '/settings/server'];
     const REDIRECT_WHEN_AUTHENTICATED = ['/auth/login', '/auth/setup'];
-    let routePathname = $derived(deLocalizeUrl($page.url).pathname);
+    let routePathname = $derived(deLocalizeUrl(page.url.href).pathname);
     let isPlaybackRoute = $derived(routePathname.startsWith('/play/'));
 
     let navLinks = $derived([
         { href: '/dashboard', label: m.routes_layout_home(), active: routePathname === '/dashboard' },
-        { href: localizedDestination('/media?type=movie'), label: m.tonight_movies(), locale: messageLocale('tonight_movies'), active: routePathname === '/media' && $page.url.searchParams.get('type') === 'movie' },
-        { href: localizedDestination('/media?type=series'), label: m.tonight_tv(), locale: messageLocale('tonight_tv'), active: routePathname === '/media' && $page.url.searchParams.get('type') === 'series' },
+        { href: localizedDestination('/media?type=movie'), label: m.tonight_movies(), locale: messageLocale('tonight_movies'), active: routePathname === '/media' && page.url.searchParams.get('type') === 'movie' },
+        { href: localizedDestination('/media?type=series'), label: m.tonight_tv(), locale: messageLocale('tonight_tv'), active: routePathname === '/media' && page.url.searchParams.get('type') === 'series' },
         { href: localizedDestination('/collections'), label: m.tonight_collections(), locale: messageLocale('tonight_collections'), active: routePathname.startsWith('/collections') },
         ...(activeProfile?.profile_type === 'standard' ? [{ href: localizedDestination('/live-tv'), label: m.live_tv_title(), locale: messageLocale('live_tv_title'), active: routePathname === '/live-tv' }] : []),
     ]);
 
     $effect(() => {
-        const locale = getLocaleForUrl($page.url);
+        const locale = getLocaleForUrl(page.url.href);
         syncDocumentLanguage(document, locale);
     });
 
@@ -125,7 +126,7 @@
     $effect(() => {
         const ready = authChecked && $isAuthenticated;
         const userId = ready ? $currentUser?.id : null;
-        const origin = desktopSession?.server?.origin || getServerOrigin() || $page.url.origin;
+        const origin = desktopSession?.server?.origin || getServerOrigin() || page.url.origin;
         untrack(() => player.setContext({ serverOrigin: origin, userId }));
     });
 
@@ -142,9 +143,9 @@
         const unregisterManagement = auth.registerManagementWork(() => managementCommands.pending);
         initializeShell();
         const stopProfileScopeSync = startProfileScopeSync(handleProfileScopeChange);
-        const stopSessionSync = listenSessionChanges(() => getServerOrigin() || $page.url.origin, () => {
+        const stopSessionSync = listenSessionChanges(() => getServerOrigin() || page.url.origin, () => {
             if (!$isAuthenticated || auth.credentialWork()) return;
-            auth.checkSession({ revalidate: true, expectedContext: { serverOrigin: getServerOrigin() || $page.url.origin, userId: $currentUser?.id } });
+            auth.checkSession({ revalidate: true, expectedContext: { serverOrigin: getServerOrigin() || page.url.origin, userId: $currentUser?.id } });
         });
 
         return () => {
@@ -159,7 +160,7 @@
 
     async function initializeShell() {
         const state = await startup.start();
-        if (mounted && state?.ready) startDesktopBridge(goto);
+        if (mounted && state?.ready) startDesktopBridge(followInternalLink);
     }
 
     async function beforeDesktopServerSelect() {
@@ -204,12 +205,15 @@
         } else if (!setupRequired && !$isAuthenticated && isSetupRoute) {
             goto('/auth/login');
         } else if (!$isAuthenticated && isDeviceLinkRoute) {
-            const returnTo = `${$page.url.pathname}${$page.url.search}`;
+            const returnTo = `${page.url.pathname}${page.url.search}`;
             goto(`/auth/login?return_to=${encodeURIComponent(returnTo)}`);
         } else if (!$isAuthenticated && !isAuthRoute) {
-            goto(path.startsWith('/play/') ? playbackSignInPath(new URL(globalThis.location?.href || $page.url.href)) : '/auth/login');
+            goto(path.startsWith('/play/') ? playbackSignInPath(new URL(globalThis.location?.href || page.url.href)) : '/auth/login');
         } else if ($isAuthenticated && redirectsWhenAuthenticated) {
-            goto(path.startsWith('/auth/login') ? authReturnDestination($page.url.searchParams.get('return_to')) : '/dashboard');
+            const destination = path.startsWith('/auth/login') ? page.url.searchParams.get('return_to') : null;
+            const controller = new AbortController();
+            followInternalLink(destination, { afterLogin: true, signal: controller.signal });
+            return () => controller.abort();
         }
     });
 
@@ -279,7 +283,7 @@
         } catch (error) {
             if (!current()) return;
             if (error?.status === 401) {
-                await auth.checkSession({ revalidate: true, expectedContext: { serverOrigin: origin || $page.url.origin, userId } });
+                await auth.checkSession({ revalidate: true, expectedContext: { serverOrigin: origin || page.url.origin, userId } });
             }
             if (!current()) return;
             profiles = [];
@@ -306,7 +310,7 @@
     }
 
     async function commitProfileSelection(profile) {
-        const canonical = deLocalizeUrl($page.url);
+        const canonical = deLocalizeUrl(page.url.href);
         const titleDestination = `${canonical.pathname}${canonical.search}`;
         const destination = canonical.pathname.startsWith('/media/')
             && isAllowedDesktopRoute(titleDestination) ? titleDestination : '/dashboard';
@@ -461,8 +465,8 @@
         if (!$currentUser || event.user_id !== $currentUser.id) return;
         const revision = ++scopeNavigationRevision;
         profileScopeNavigating = true;
-        const titleDestination = `${$page.url.pathname}${$page.url.search}`;
-        const destination = $page.url.pathname.startsWith('/media/') && isAllowedDesktopRoute(titleDestination)
+        const titleDestination = `${page.url.pathname}${page.url.search}`;
+        const destination = page.url.pathname.startsWith('/media/') && isAllowedDesktopRoute(titleDestination)
             ? titleDestination : '/dashboard';
         try {
             try { await player.stop(); } catch {}
@@ -499,7 +503,7 @@
     }
 
     function localizedDestination(destination) {
-        const localized = localizeUrl(new URL(destination, $page.url));
+        const localized = localizeUrl(new URL(destination, page.url.href));
         return `${localized.pathname}${localized.search}${localized.hash}`;
     }
 </script>
@@ -521,7 +525,7 @@
                 {#if $isAuthenticated && profileScopeReady}
                     <ul class="nav-links">
                         {#each navLinks as link}
-                            <li><a lang={link.locale} href={link.href} class="nav-link" class:active={link.active} aria-current={link.active ? 'page' : undefined}>{link.label}</a></li>
+                            <li><a lang={link.locale} href={link.href} class={['nav-link', { active: link.active }]} aria-current={link.active ? 'page' : undefined}>{link.label}</a></li>
                         {/each}
                     </ul>
                     <div class="nav-search"><SearchBar compact onsearch={handleSearch} navigate={false} /></div>

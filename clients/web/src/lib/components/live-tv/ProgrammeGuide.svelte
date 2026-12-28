@@ -4,8 +4,8 @@
   Licensed under AGPL-3.0. See LICENSE for details.
 -->
 <script>
-    import { m } from '$lib/paraglide/messages.js';
-    import { formatInstant, deviceTimeZone } from '$lib/live-tv/presentation.js';
+    import { m } from '#lib/paraglide/messages.js';
+    import { formatInstant, deviceTimeZone } from '#lib/live-tv/presentation.js';
     import CatalogPager from './CatalogPager.svelte';
     import ProgrammeEvidence from './ProgrammeEvidence.svelte';
     import GuideEvidence from './GuideEvidence.svelte';

@@ -6,7 +6,7 @@
   See LICENSE file for details.
 -->
 <script>
-    import { m } from '$lib/paraglide/messages.js';
+    import { m } from '#lib/paraglide/messages.js';
     import { onMount } from 'svelte';
     import {
         cancelMigration,
@@ -27,11 +27,11 @@
         testMigrationConnection,
         uploadPlexMigrationDatabase,
         resolveMigrationReviewItem,
-    } from '$lib/api/migrations.js';
-    import { listMediaItems } from '$lib/api/media.js';
-    import { hasCapability } from '$lib/stores/auth.js';
-    import { events } from '$lib/stores/events.js';
-    import { notifications } from '$lib/stores/notifications.js';
+    } from '#lib/api/migrations.js';
+    import { listMediaItems } from '#lib/api/media.js';
+    import { hasCapability } from '#lib/stores/auth.js';
+    import { events } from '#lib/stores/events.js';
+    import { notifications } from '#lib/stores/notifications.js';
 
     let loading = $state(true);
     let loadedOnce = $state(false);
@@ -799,9 +799,7 @@
             <div class="step-strip">
                 {#each steps as step, index}
                     <button
-                        class="step"
-                        class:active={stepState(index) === 'active'}
-                        class:done={stepState(index) === 'done'}
+                        class={['step', { active: stepState(index) === 'active', done: stepState(index) === 'done' }]}
                         onclick={() => (wizardStep = step.id)}
                     >
                         <span>{index + 1}</span>
@@ -815,8 +813,7 @@
                     <div class="source-grid">
                         {#each sources as source}
                             <button
-                                class="source-tile"
-                                class:selected={selectedSource === source.id && !selectedMigrationId}
+                                class={['source-tile', { selected: selectedSource === source.id && !selectedMigrationId }]}
                                 onclick={() => selectSource(source.id)}
                             >
                                 <span>{source.label}</span>
@@ -1121,7 +1118,7 @@
                     <div class="filter-strip">
                         {#each reviewFilters as filter}
                             <button
-                                class:active={reviewFilter === filter.id}
+                                class={{ active: reviewFilter === filter.id }}
                                 onclick={() => setReviewFilter(filter.id)}
                             >
                                 {filter.label}
@@ -1364,8 +1361,7 @@
                     </div>
                     {#each migrations as migration}
                         <button
-                            class="table-row source-row"
-                            class:selected={selectedMigrationId === migration.id}
+                            class={['table-row source-row', { selected: selectedMigrationId === migration.id }]}
                             onclick={() => selectMigration(migration.id)}
                         >
                             <span>{migration.name}</span>

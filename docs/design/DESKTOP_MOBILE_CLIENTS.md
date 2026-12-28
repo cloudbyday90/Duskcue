@@ -254,7 +254,7 @@ Flutter and Dart are not installed in the current Windows environment, so `flutt
 Implementation:
 
 - `clients/desktop/scripts/build-web-static.mjs` runs the shared web build with `DUSKCUE_WEB_ADAPTER=static`.
-- `clients/web/svelte.config.js` keeps adapter-node as the default web/Docker build and switches to adapter-static with `build/client` plus `index.html` fallback only for desktop.
+- [SvelteKit 3 configuration](../../clients/web/vite.config.js) defaults to adapter-node for web and Docker. The desktop build selects adapter-static and writes `build/client/index.html` as its fallback. Both targets share the client directory. Build the requested target immediately before consuming it and follow the [migration checks](../ci/SVELTEKIT_3_MIGRATION.md).
 - `clients/desktop/src-tauri` now enables Tauri's tray API and the dialog, notification, deep-link, and single-instance plugins.
 - `tauri.conf.json` registers `duskcue://` as the desktop deep-link scheme.
 - The tray menu exposes Open Duskcue, Server Status, Notifications, Play / Pause, and Quit. Left-click opens/focuses the main window.

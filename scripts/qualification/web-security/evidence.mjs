@@ -19,6 +19,7 @@ export function validateMatrix(rows, nonce, platform = process.platform) {
     const browser = row('cache-browser');
     assert.equal(browser.inlineControl, 1); assert.equal(browser.markerAbsent, true); assert.equal(browser.dialogs, 0); assert.equal(browser.cleanupConfirmed, true);
     const origin = row('client-origin');
+    assert.equal(origin.missingRouteRejected, true);
     assert.equal(origin.hydrated, true); assert.ok(origin.healthyRouteRequests >= 1); assert.ok(origin.hostileRouteRequests >= 1);
     assert.equal(origin.foreignRequests, 0); assert.equal(origin.markerAbsent, true); assert.equal(origin.cleanupConfirmed, true);
     const preview = row('preview-windows');

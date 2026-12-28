@@ -17,6 +17,9 @@
  */
 
 import { sveltekit } from '@sveltejs/kit/vite';
+import adapterNode from '@sveltejs/adapter-node';
+import adapterStatic from '@sveltejs/adapter-static';
+import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
 import { paraglideVitePlugin } from '@inlang/paraglide-js';
 import { defineConfig } from 'vite';
 
@@ -29,7 +32,18 @@ export default defineConfig({
             outdir: './src/lib/paraglide',
             strategy: ['url', 'cookie', 'preferredLanguage', 'baseLocale'],
         }),
-        sveltekit(),
+        sveltekit({
+            preprocess: vitePreprocess(),
+            adapter: process.env.DUSKCUE_WEB_ADAPTER === 'static'
+                ? adapterStatic({
+                    pages: 'build/client',
+                    assets: 'build/client',
+                    fallback: 'index.html',
+                    strict: false,
+                })
+                : adapterNode(),
+            version: { pollInterval: 0 },
+        }),
     ],
     server: {
         proxy: {

@@ -5,9 +5,9 @@
 -->
 
 <script>
-    import { m } from '$lib/paraglide/messages.js';
-    import { messageLocale } from '$lib/localization/message-locale.js';
-    import { libraryBrowseRoute } from '$lib/browsing/query.js';
+    import { m } from '#lib/paraglide/messages.js';
+    import { messageLocale } from '#lib/localization/message-locale.js';
+    import { libraryBrowseRoute } from '#lib/browsing/query.js';
 
     let { items, origin } = $props();
 </script>

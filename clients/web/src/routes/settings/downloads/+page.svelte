@@ -6,10 +6,10 @@
   See LICENSE file for details.
 -->
 <script>
-    import { getConfigGroup, listDownloadAdminInventory, updateConfigGroup } from '$lib/api/settings.js';
-    import { hasCapability } from '$lib/stores/auth.js';
-    import { notifications } from '$lib/stores/notifications.js';
-    import ConfigGroupForm from '$lib/components/ConfigGroupForm.svelte';
+    import { getConfigGroup, listDownloadAdminInventory, updateConfigGroup } from '#lib/api/settings.js';
+    import { hasCapability } from '#lib/stores/auth.js';
+    import { notifications } from '#lib/stores/notifications.js';
+    import ConfigGroupForm from '#lib/components/ConfigGroupForm.svelte';
     import {
         cloneConfig,
         getConfigPath,
@@ -17,7 +17,7 @@
         isConfigGroupDirty,
         serializeConfigGroup,
         updateConfigField,
-    } from '$lib/admin/configForms.js';
+    } from '#lib/admin/configForms.js';
 
     let canManage = $state(false);
     let loading = $state(true);

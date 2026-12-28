@@ -6,12 +6,12 @@
   See LICENSE file for details.
 -->
 <script>
-    import { m } from '$lib/paraglide/messages.js';
-    import { page } from '$app/stores';
-    import { getServerConfig, updateConfigGroup } from '$lib/api/settings.js';
-    import { hasCapability } from '$lib/stores/auth.js';
-    import { notifications } from '$lib/stores/notifications.js';
-    import ConfigGroupForm from '$lib/components/ConfigGroupForm.svelte';
+    import { m } from '#lib/paraglide/messages.js';
+    import { page } from '$app/state';
+    import { getServerConfig, updateConfigGroup } from '#lib/api/settings.js';
+    import { hasCapability } from '#lib/stores/auth.js';
+    import { notifications } from '#lib/stores/notifications.js';
+    import ConfigGroupForm from '#lib/components/ConfigGroupForm.svelte';
     import {
         cloneConfig,
         getConfigPath,
@@ -19,7 +19,7 @@
         isConfigGroupDirty,
         serializeConfigGroup,
         updateConfigField,
-    } from '$lib/admin/configForms.js';
+    } from '#lib/admin/configForms.js';
 
     let loading = $state(true);
     let canManage = $state(false);
@@ -384,7 +384,7 @@
     let activeDirty = $derived(isGroupDirty(activeGroup));
 
     $effect(() => {
-        const group = $page.url.searchParams.get('group');
+        const group = page.url.searchParams.get('group');
         if (groupSchemas.some((item) => item.key === group)) {
             activeGroup = group;
         }
@@ -512,11 +512,11 @@
                     <div class="group-nav-section">
                         <span class="group-nav-label">{section.label}</span>
                         {#each section.keys as key}
-                            {@const group = schemaFor(key)}
+                            {const group = $derived(schemaFor(key))}
                             {#if group}
                                 <a
                                     href={`/settings/system?group=${group.key}`}
-                                    class:active={activeGroup === group.key}
+                                    class={{ active: activeGroup === group.key }}
                                     aria-current={activeGroup === group.key ? 'page' : undefined}
                                 >
                                     <span>{group.title}</span>
@@ -534,7 +534,7 @@
                         <h2 class="card-title">{activeSchema.title}</h2>
                         <p class="card-desc">{activeSchema.desc}</p>
                     </div>
-                    <span class:dirty-badge={activeDirty} class="status-badge">
+                    <span class={['status-badge', { 'dirty-badge': activeDirty }]}>
                         {activeDirty ? 'Unsaved' : 'Saved'}
                     </span>
                 </div>

@@ -4,8 +4,8 @@
   Licensed under AGPL-3.0. See LICENSE for details.
 -->
 <script>
-    import { m } from '$lib/paraglide/messages.js';
-    import { textLanguage } from '$lib/live-tv/presentation.js';
+    import { m } from '#lib/paraglide/messages.js';
+    import { textLanguage } from '#lib/live-tv/presentation.js';
     import SuppliedValue from './SuppliedValue.svelte';
     let { label, variants } = $props();
 </script>

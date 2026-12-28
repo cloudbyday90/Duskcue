@@ -6,12 +6,16 @@
 
 import { isAllowedDesktopRoute } from './routes.js';
 
-export function authReturnDestination(candidate) {
+export function internalDestination(candidate) {
     if (typeof candidate !== 'string' || !candidate.startsWith('/') || candidate.startsWith('//')
-        || /[\\\u0000-\u0020\u007f]/u.test(candidate)) return '/dashboard';
+        || /[\\\u0000-\u0020\u007f]/u.test(candidate)) return null;
     const url = new URL(candidate, 'https://duskcue.invalid');
     return url.origin === 'https://duskcue.invalid' && url.pathname === candidate.split(/[?#]/u, 1)[0]
-        ? candidate : '/dashboard';
+        ? candidate : null;
+}
+
+export function authReturnDestination(candidate) {
+    return internalDestination(candidate) ?? '/dashboard';
 }
 
 export function playbackSignInPath(url) {

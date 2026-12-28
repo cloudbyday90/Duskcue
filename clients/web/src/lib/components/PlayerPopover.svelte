@@ -5,7 +5,7 @@
 -->
 
 <script>
-    import { getLocale } from '$lib/paraglide/runtime.js';
+    import { getLocale } from '#lib/paraglide/runtime.js';
     import { onMount, tick } from 'svelte';
 
     let { id, open = false, label, labelLocale = undefined, children } = $props();

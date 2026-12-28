@@ -6,11 +6,11 @@
   See LICENSE file for details.
 -->
 <script>
-    import { m } from '$lib/paraglide/messages.js';
-    import { getBackupStatus, checkWalGStatus, triggerPgDump, verifyBackups } from '$lib/api/backups.js';
-    import { listScheduledTasks, triggerScheduledTask, listScheduledTaskRuns } from '$lib/api/settings.js';
-    import { hasCapability } from '$lib/stores/auth.js';
-    import { notifications } from '$lib/stores/notifications.js';
+    import { m } from '#lib/paraglide/messages.js';
+    import { getBackupStatus, checkWalGStatus, triggerPgDump, verifyBackups } from '#lib/api/backups.js';
+    import { listScheduledTasks, triggerScheduledTask, listScheduledTaskRuns } from '#lib/api/settings.js';
+    import { hasCapability } from '#lib/stores/auth.js';
+    import { notifications } from '#lib/stores/notifications.js';
 
     let loading = $state(true);
     let canManage = $state(false);

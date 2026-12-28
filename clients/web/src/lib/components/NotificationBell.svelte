@@ -6,16 +6,17 @@
   See LICENSE file for details.
 -->
 <script>
-    import { m } from '$lib/paraglide/messages.js';
+    import { m } from '#lib/paraglide/messages.js';
     import { onMount, onDestroy } from 'svelte';
     import { fly, fade } from 'svelte/transition';
     import { flip } from 'svelte/animate';
     import { goto } from '$app/navigation';
+    import { followInternalLink } from '#lib/navigation/links.js';
     import {
         notificationCenter,
         unreadCount,
-    } from '$lib/stores/notificationCenter.js';
-    import { notifications as toastStore } from '$lib/stores/notifications.js';
+    } from '#lib/stores/notificationCenter.js';
+    import { notifications as toastStore } from '#lib/stores/notifications.js';
 
     const CATEGORY_META = {
         security: { label: m.lib_components_notificationbell_security(), color: 'var(--color-error)', icon: 'M12 2l8 4v6c0 5-3.5 9-8 10-4.5-1-8-5-8-10V6z' },
@@ -33,6 +34,7 @@
 
     let open = $state(false);
     let containerEl;
+    let trigger;
 
     onMount(() => {
         notificationCenter.init();
@@ -80,7 +82,8 @@
         }
         if (n.link) {
             close();
-            goto(n.link);
+            trigger?.focus();
+            await followInternalLink(n.link);
         }
     }
 
@@ -118,8 +121,8 @@
 
 <div class="bell-container" bind:this={containerEl}>
     <button
-        class="bell-button"
-        class:active={open}
+        bind:this={trigger}
+        class={['bell-button', { active: open }]}
         onclick={toggle}
         aria-label={m.lib_components_notificationbell_notifications()}
         aria-expanded={open}
@@ -173,38 +176,35 @@
                     <div class="notif-list">
                         {#each recent as n (n.id)}
                             <div
-                                class="notif-item"
-                                class:unread={!n.is_read}
-                                onclick={() => handleClickNotification(n)}
-                                role="button"
-                                tabindex="0"
-                                onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && handleClickNotification(n)}
+                                class={['notif-item', { unread: !n.is_read }]}
                                 animate:flip={{ duration: 180 }}
                                 in:fade={{ duration: 150 }}
                             >
-                                <span class="notif-dot" style="--cat-color: {(CATEGORY_META[n.category] || CATEGORY_META.system).color}"></span>
-                                <div class="notif-icon" style="--cat-color: {(CATEGORY_META[n.category] || CATEGORY_META.system).color}">
-                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                        <path d={(CATEGORY_META[n.category] || CATEGORY_META.system).icon} />
-                                    </svg>
-                                </div>
-                                <div class="notif-body">
-                                    {#if n.title}
-                                        <p class="notif-title">{n.title}</p>
-                                    {/if}
-                                    <p class="notif-text">{n.body}</p>
-                                    <div class="notif-meta">
-                                        <span class="notif-category">{(CATEGORY_META[n.category] || CATEGORY_META.user).label}</span>
-                                        <span class="meta-sep">·</span>
-                                        <span class="notif-time">{formatRelative(n.created_at)}</span>
-                                        {#if n.priority === 'high'}
-                                            <span class="meta-sep">·</span>
-                                            <span class="notif-priority" style="--prio-color: {(PRIORITY_META[n.priority] || PRIORITY_META.low).color}">
-                                                {(PRIORITY_META[n.priority] || PRIORITY_META.low).label}
-                                            </span>
+                                <button class="notif-open" type="button" onclick={() => handleClickNotification(n)}>
+                                    <span class="notif-dot" style="--cat-color: {(CATEGORY_META[n.category] || CATEGORY_META.system).color}"></span>
+                                    <span class="notif-icon" style="--cat-color: {(CATEGORY_META[n.category] || CATEGORY_META.system).color}">
+                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                            <path d={(CATEGORY_META[n.category] || CATEGORY_META.system).icon} />
+                                        </svg>
+                                    </span>
+                                    <span class="notif-body">
+                                        {#if n.title}
+                                            <span class="notif-title">{n.title}</span>
                                         {/if}
-                                    </div>
-                                </div>
+                                        <span class="notif-text">{n.body}</span>
+                                        <span class="notif-meta">
+                                            <span class="notif-category">{(CATEGORY_META[n.category] || CATEGORY_META.user).label}</span>
+                                            <span class="meta-sep">·</span>
+                                            <span class="notif-time">{formatRelative(n.created_at)}</span>
+                                            {#if n.priority === 'high'}
+                                                <span class="meta-sep">·</span>
+                                                <span class="notif-priority" style="--prio-color: {(PRIORITY_META[n.priority] || PRIORITY_META.low).color}">
+                                                    {(PRIORITY_META[n.priority] || PRIORITY_META.low).label}
+                                                </span>
+                                            {/if}
+                                        </span>
+                                    </span>
+                                </button>
                                 <button
                                     class="notif-delete"
                                     onclick={(e) => handleDelete(e, n)}
@@ -390,7 +390,16 @@
         background-color: var(--color-bg-hover);
     }
 
-    .notif-item:focus-visible {
+    .notif-open {
+        display: flex;
+        align-items: flex-start;
+        flex: 1;
+        min-width: 0;
+        gap: 0.625rem;
+        text-align: start;
+    }
+
+    .notif-open:focus-visible, .notif-delete:focus-visible {
         outline: 2px solid var(--color-accent);
         outline-offset: -2px;
     }
@@ -437,6 +446,7 @@
     }
 
     .notif-title {
+        display: block;
         font-size: 0.8125rem;
         font-weight: 600;
         color: var(--color-text-primary);
@@ -484,7 +494,7 @@
         transition: opacity var(--transition-fast), color var(--transition-fast), background-color var(--transition-fast);
     }
 
-    .notif-item:hover .notif-delete {
+    .notif-item:hover .notif-delete, .notif-item:focus-within .notif-delete {
         opacity: 1;
     }
 

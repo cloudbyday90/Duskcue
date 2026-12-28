@@ -5,10 +5,10 @@
 -->
 <script>
     import { getContext } from 'svelte';
-    import { auth } from '$lib/stores/auth.js';
-    import { createOperatorController } from '$lib/live-tv-management/control-controller.js';
-    import Frame from '$lib/components/LiveTvManagementFrame.svelte';
-    import { m } from '$lib/paraglide/messages.js';
+    import { auth } from '#lib/stores/auth.js';
+    import { createOperatorController } from '#lib/live-tv-management/control-controller.js';
+    import Frame from '#lib/components/LiveTvManagementFrame.svelte';
+    import { m } from '#lib/paraglide/messages.js';
     const profile = getContext('active-profile')?.(); const commands = getContext('live-tv-management-commands');
     const controller = createOperatorController({ auth, commands, profileId: profile?.id });
     let frame; let enabled = $state(false); let dirty = $state(false);

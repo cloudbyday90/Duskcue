@@ -5,10 +5,10 @@
 -->
 
 <script>
-    import { m } from '$lib/paraglide/messages.js';
-    import { messageLocale } from '$lib/localization/message-locale.js';
+    import { m } from '#lib/paraglide/messages.js';
+    import { messageLocale } from '#lib/localization/message-locale.js';
     import Artwork from './Artwork.svelte';
-    import { collectionBrowseRoute } from '$lib/browsing/query.js';
+    import { collectionBrowseRoute } from '#lib/browsing/query.js';
 
     let { items, origin } = $props();
 </script>

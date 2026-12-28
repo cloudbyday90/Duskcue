@@ -1,5 +1,9 @@
 # SvelteKit security boundary runner
 
+## December 28 migration
+
+The [Kit 3 migration](SVELTEKIT_3_MIGRATION.md) supersedes the November package pins below. The fixture now builds a real static asset, prerendered page and reroute using Kit's generated manifest. The private fetch and request-state imports are test-only and must be reviewed at the next Kit change. A missing route must reject the navigation, leave the page intact and send no foreign request. Check all 21 literal rules and the static adapter's terminal no-store 404 rule for missing immutable assets. The application smoke test checks Node module isolation and a loopback JSON session POST with independent cookie fields, including an expiry date containing a comma.
+
 ## Scope
 
 November 2026 continuation of the [compatible patch qualification](../security/SVELTEKIT_2_SECURITY_PATCH.md). Astra's renewed read-only review recommends real installed-package and production-adapter evidence with independent orchestration tests. Routine test implementation needs no new product/API decision. Clean installation is still the first package prerequisite; an old installed graph must refuse before package imports, fixture writes, listeners or compilation.

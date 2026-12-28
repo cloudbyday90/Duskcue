@@ -20,7 +20,7 @@ export async function directSources(workspace) {
         else throw new Error(`Direct client source exceeded its bound: ${path}. Regenerate production localization with the guarded desktop-build before qualification.`);
     }
     for (const path of ['clients/web/src', 'clients/web/static', 'clients/web/messages', 'clients/web/project.inlang/settings.json',
-        'clients/web/package.json', 'clients/web/package-lock.json', 'clients/web/svelte.config.js', 'clients/web/vite.config.js', 'clients/web/jsconfig.json',
+        'clients/web/package.json', 'clients/web/package-lock.json', 'clients/web/vite.config.js', 'clients/web/jsconfig.json',
         'clients/web/tests/fixtures/direct-live-entry.mjs', 'clients/web/tests/fixtures/direct-live-observer.mjs', 'clients/web/tests/native',
         'clients/desktop/src', 'clients/desktop/scripts', 'clients/desktop/package.json', 'clients/desktop/package-lock.json', 'clients/desktop/vite.config.js',
         'clients/desktop/src-tauri/tauri.conf.json', 'clients/desktop/src-tauri/capabilities', 'clients/desktop/src-tauri/icons']) await visit(path);

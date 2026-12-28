@@ -6,20 +6,15 @@
   See LICENSE file for details.
 -->
 <script>
-    import { m } from '$lib/paraglide/messages.js';
-    import { goto } from '$app/navigation';
-    import { page } from '$app/stores';
-    import { auth, authLoading, authError } from '$lib/stores/auth.js';
-    import { notifications } from '$lib/stores/notifications.js';
-    import { authReturnDestination } from '$lib/navigation/auth-return.js';
+    import { m } from '#lib/paraglide/messages.js';
+    import { auth, authLoading, authError } from '#lib/stores/auth.js';
+    import { notifications } from '#lib/stores/notifications.js';
 
     let mode = $state('invite');
     let inviteCode = $state('');
     let username = $state('');
     let password = $state('');
     let deviceName = $state('');
-
-    let postLoginDestination = $derived(authReturnDestination($page.url.searchParams.get('return_to')));
 
     function switchMode(newMode) {
         mode = newMode;
@@ -38,7 +33,6 @@
                 device_name: deviceName.trim() || 'Web Browser',
             });
             notifications.success(m.routes_auth_login_page_welcome_to_duskcue());
-            goto(postLoginDestination);
         } catch (err) {
             notifications.error(err.detail || err.message || m.routes_auth_login_page_login_failed());
         }
@@ -57,7 +51,6 @@
                 device_name: deviceName.trim() || 'Web Browser',
             });
             notifications.success(m.routes_auth_login_page_welcome_back());
-            goto(postLoginDestination);
         } catch (err) {
             notifications.error(err.detail || err.message || m.routes_auth_login_page_login_failed());
         }
@@ -72,7 +65,6 @@
                 return await navigator.credentials.get({ publicKey: options });
             });
             notifications.success(m.routes_auth_login_page_welcome_back());
-            goto(postLoginDestination);
         } catch (err) {
             if (err.name === 'NotAllowedError') return;
             notifications.error(err.detail || err.message || m.routes_auth_login_page_passkey_authentication_failed());
@@ -89,15 +81,13 @@
 
         <div class="mode-tabs">
             <button
-                class="mode-tab"
-                class:active={mode === 'invite'}
+                class={['mode-tab', { active: mode === 'invite' }]}
                 onclick={() => switchMode('invite')}
             >
                 Invite Code
             </button>
             <button
-                class="mode-tab"
-                class:active={mode === 'password'}
+                class={['mode-tab', { active: mode === 'password' }]}
                 onclick={() => switchMode('password')}
             >
                 Password

@@ -6,7 +6,7 @@
   See LICENSE file for details.
 -->
 <script>
-    import { m } from '$lib/paraglide/messages.js';
+    import { m } from '#lib/paraglide/messages.js';
     import { onMount } from 'svelte';
     import { flip } from 'svelte/animate';
     import { fade } from 'svelte/transition';
@@ -14,15 +14,15 @@
         notificationCenter,
         notificationItems,
         unreadCount,
-    } from '$lib/stores/notificationCenter.js';
+    } from '#lib/stores/notificationCenter.js';
     import {
         listNotificationTypes,
         listNotificationPreferences,
         updateNotificationPreference,
         listPushDevices,
         deletePushDevice,
-    } from '$lib/api/notifications.js';
-    import { notifications as toastStore } from '$lib/stores/notifications.js';
+    } from '#lib/api/notifications.js';
+    import { notifications as toastStore } from '#lib/stores/notifications.js';
 
     const CATEGORY_META = {
         security: { label: m.routes_settings_notifications_page_security(), color: 'var(--color-error)' },
@@ -257,8 +257,7 @@
 
     <div class="tabs" aria-label={m.routes_settings_page_notifications()}>
         <button
-            class="tab"
-            class:active={tab === 'feed'}
+            class={['tab', { active: tab === 'feed' }]}
             onclick={() => (tab = 'feed')}
             aria-pressed={tab === 'feed'}
         >
@@ -268,8 +267,7 @@
             {/if}
         </button>
         <button
-            class="tab"
-            class:active={tab === 'preferences'}
+            class={['tab', { active: tab === 'preferences' }]}
             onclick={() => (tab = 'preferences')}
             aria-pressed={tab === 'preferences'}
         >
@@ -277,8 +275,7 @@
             {#if anyPrefDirty}<span class="tab-dot"></span>{/if}
         </button>
         <button
-            class="tab"
-            class:active={tab === 'devices'}
+            class={['tab', { active: tab === 'devices' }]}
             onclick={() => (tab = 'devices')}
             aria-pressed={tab === 'devices'}
         >
@@ -291,10 +288,10 @@
         <section class="card">
             <div class="card-head">
                 <div class="filter-group">
-                    <button class="chip" class:active={feedFilter === 'all'} onclick={() => (feedFilter = 'all')}>
+                    <button class={['chip', { active: feedFilter === 'all' }]} onclick={() => (feedFilter = 'all')}>
                         All
                     </button>
-                    <button class="chip" class:active={feedFilter === 'unread'} onclick={() => (feedFilter = 'unread')}>
+                    <button class={['chip', { active: feedFilter === 'unread' }]} onclick={() => (feedFilter = 'unread')}>
                         Unread
                     </button>
                 </div>
@@ -333,8 +330,7 @@
                     <div class="feed-list">
                         {#each filteredFeed as n (n.id)}
                             <div
-                                class="feed-item"
-                                class:unread={!n.is_read}
+                                class={['feed-item', { unread: !n.is_read }]}
                                 onclick={() => handleMarkRead(n)}
                                 role="button"
                                 tabindex="0"

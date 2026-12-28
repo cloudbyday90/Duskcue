@@ -7,16 +7,16 @@
 <script>
     import { onMount, tick } from 'svelte';
     import { beforeNavigate, goto } from '$app/navigation';
-    import { page } from '$app/stores';
-    import { m } from '$lib/paraglide/messages.js';
-    import { messageLocale } from '$lib/localization/message-locale.js';
-    import { getLocale } from '$lib/paraglide/runtime.js';
-    import { getServerOrigin } from '$lib/api/core.js';
-    import { currentUser } from '$lib/stores/auth.js';
-    import { viewingPreferences } from '$lib/stores/viewing-preferences.js';
-    import { navigationGuard } from '$lib/navigation/guard.js';
-    import { PREFERENCE_LANGUAGE_CODES, preferencesEqual } from '$lib/preferences/model.js';
-    import { devicePreferencesEqual } from '$lib/preferences/device.js';
+    import { page } from '$app/state';
+    import { m } from '#lib/paraglide/messages.js';
+    import { messageLocale } from '#lib/localization/message-locale.js';
+    import { getLocale } from '#lib/paraglide/runtime.js';
+    import { getServerOrigin } from '#lib/api/core.js';
+    import { currentUser } from '#lib/stores/auth.js';
+    import { viewingPreferences } from '#lib/stores/viewing-preferences.js';
+    import { navigationGuard } from '#lib/navigation/guard.js';
+    import { PREFERENCE_LANGUAGE_CODES, preferencesEqual } from '#lib/preferences/model.js';
+    import { devicePreferencesEqual } from '#lib/preferences/device.js';
 
     let documentTitle = $derived(messageLocale('tonight_preferences_title') === getLocale() ? m.tonight_preferences_title() : m.routes_settings_page_settings());
 
@@ -77,7 +77,7 @@
         if (!mounted) return;
         const user = $currentUser;
         if (!user?.id || !user.active_profile_id || user.profile_selection_required) return;
-        const serverOrigin = getServerOrigin() || $page.url.origin;
+        const serverOrigin = getServerOrigin() || page.url.origin;
         const key = JSON.stringify([serverOrigin, user.id, user.active_profile_id]);
         if (requestedScopeKey === key) return;
         requestedScopeKey = key;
@@ -128,7 +128,7 @@
         }
         const destination = navigation.to?.url;
         if (!destination) return;
-        if (destination.pathname === $page.url.pathname && destination.search === $page.url.search) return;
+        if (destination.pathname === page.url.pathname && destination.search === page.url.search) return;
         navigation.cancel();
         const delta = navigation.type === 'popstate' ? navigation.delta : null;
         navigationGuard.requestNavigationTransition().then(async (allowed) => {
@@ -148,7 +148,7 @@
         if (!user?.active_profile_id || !user.id) return;
         try {
             await viewingPreferences.load(user.active_profile_id, {
-                serverOrigin: getServerOrigin() || $page.url.origin,
+                serverOrigin: getServerOrigin() || page.url.origin,
                 userId: user.id,
             }, { force: true });
         } catch (error) {

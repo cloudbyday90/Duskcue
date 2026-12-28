@@ -6,8 +6,8 @@
 
 <script>
     import { onDestroy, tick } from 'svelte';
-    import { m } from '$lib/paraglide/messages.js';
-    import { messageLocale } from '$lib/localization/message-locale.js';
+    import { m } from '#lib/paraglide/messages.js';
+    import { messageLocale } from '#lib/localization/message-locale.js';
     import { updateProfile } from '../api/profiles.js';
 
     let { profile, disabled = false, onupdated = (_profile) => {} } = $props();

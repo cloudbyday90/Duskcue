@@ -1,5 +1,7 @@
 # SvelteKit 3 dependency PR review
 
+See the [coordinated migration and application results](SVELTEKIT_3_MIGRATION.md) for the December 28 implementation. The closed dependency-only change remains unmerged.
+
 ## December 28 alert review
 
 GitHub returned no open pull requests and no remote Dependabot branches. Five alerts remained open. Four affected `@sveltejs/kit` and one affected the Rust dependency graph. Alerts 40 and 38 list 3.1.1 as the first patched Kit version. Alerts 33 and 32 list 3.0.0. The [high-severity advisory](https://github.com/advisories/GHSA-3r8g-jcqq-3p5j) concerns form parsing for remote functions. Dependency presence alone does not establish application exposure.

@@ -6,7 +6,7 @@
   See LICENSE file for details.
 -->
 <script>
-    import { m } from '$lib/paraglide/messages.js';
+    import { m } from '#lib/paraglide/messages.js';
     import { fly, fade } from 'svelte/transition';
     import { flip } from 'svelte/animate';
     import { notifications } from '../stores/notifications.js';

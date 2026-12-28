@@ -5,14 +5,14 @@
 -->
 <script>
     import { getContext } from 'svelte';
-    import { auth } from '$lib/stores/auth.js';
-    import { createAdministratorController } from '$lib/live-tv-management/admin-controller.js';
-    import Frame from '$lib/components/LiveTvManagementFrame.svelte';
-    import Source from '$lib/components/LiveTvSourceForm.svelte';
-    import Policy from '$lib/components/LiveTvAdministratorPolicy.svelte';
-    import Destination from '$lib/components/LiveTvDestinationForm.svelte';
-    import Refresh from '$lib/components/LiveTvRefreshPanel.svelte';
-    import { m } from '$lib/paraglide/messages.js';
+    import { auth } from '#lib/stores/auth.js';
+    import { createAdministratorController } from '#lib/live-tv-management/admin-controller.js';
+    import Frame from '#lib/components/LiveTvManagementFrame.svelte';
+    import Source from '#lib/components/LiveTvSourceForm.svelte';
+    import Policy from '#lib/components/LiveTvAdministratorPolicy.svelte';
+    import Destination from '#lib/components/LiveTvDestinationForm.svelte';
+    import Refresh from '#lib/components/LiveTvRefreshPanel.svelte';
+    import { m } from '#lib/paraglide/messages.js';
     const profile = getContext('active-profile')?.(); const commands = getContext('live-tv-management-commands');
     const controller = createAdministratorController({ auth, commands, profileId: profile?.id });
     let frame; let marks = $state({ source: false, policy: false, destination: false });

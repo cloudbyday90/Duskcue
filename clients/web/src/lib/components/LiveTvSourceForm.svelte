@@ -5,8 +5,8 @@
 -->
 <script>
     import { onDestroy } from 'svelte';
-    import { sourcePair } from '$lib/live-tv-management/forms.js';
-    import { m } from '$lib/paraglide/messages.js';
+    import { sourcePair } from '#lib/live-tv-management/forms.js';
+    import { m } from '#lib/paraglide/messages.js';
     let { saved, writable, secretEpoch, submit, review, before = async () => true, ondirty = () => {} } = $props();
     let playlist = $state(''); let guide = $state(''); let show = $state(false); let mode = $state('rotate_credentials'); let error = $state(false);
     $effect(() => { const epoch = secretEpoch; playlist = ''; guide = ''; show = false; ondirty(false); });

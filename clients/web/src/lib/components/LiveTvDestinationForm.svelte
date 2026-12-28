@@ -5,8 +5,8 @@
 -->
 <script>
     import { onDestroy } from 'svelte';
-    import { destination } from '$lib/live-tv-management/forms.js';
-    import { m } from '$lib/paraglide/messages.js';
+    import { destination } from '#lib/live-tv-management/forms.js';
+    import { m } from '#lib/paraglide/messages.js';
     let { value, writable, secretEpoch, submit, review, before = async () => true, ondirty = () => {} } = $props();
     let feed = $state('playlist'); let origin = $state(''); let addresses = $state(''); let error = $state(false);
     function erase() { origin = ''; addresses = ''; ondirty(false); }

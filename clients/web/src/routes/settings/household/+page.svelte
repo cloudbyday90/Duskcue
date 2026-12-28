@@ -5,15 +5,15 @@
 -->
 <script>
     import { getContext, onMount, onDestroy, tick } from 'svelte';
-    import { auth, currentUser } from '$lib/stores/auth.js';
-    import { getDesktopSessionScope } from '$lib/desktop/session.js';
-    import { getServerOrigin } from '$lib/api/core.js';
-    import { listenSessionChanges } from '$lib/household/session-sync.js';
-    import { createHouseholdController } from '$lib/household/controller.js';
-    import { formatInstant, deviceTimeZone } from '$lib/time/presentation.js';
-    import { getLocale } from '$lib/paraglide/runtime.js';
-    import { messageLocale } from '$lib/localization/message-locale.js';
-    import { m } from '$lib/paraglide/messages.js';
+    import { auth, currentUser } from '#lib/stores/auth.js';
+    import { getDesktopSessionScope } from '#lib/desktop/session.js';
+    import { getServerOrigin } from '#lib/api/core.js';
+    import { listenSessionChanges } from '#lib/household/session-sync.js';
+    import { createHouseholdController } from '#lib/household/controller.js';
+    import { formatInstant, deviceTimeZone } from '#lib/time/presentation.js';
+    import { getLocale } from '#lib/paraglide/runtime.js';
+    import { messageLocale } from '#lib/localization/message-locale.js';
+    import { m } from '#lib/paraglide/messages.js';
 
     const profile = getContext('active-profile')?.();
     const standard = profile?.profile_type === 'standard';

@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { lstat } from 'node:fs/promises';
 import { BrowserOwner } from './browser-owner.mjs';
 import { CACHE_VALUE } from './fixture.mjs';
+import { observe } from './lifecycle.mjs';
 
 export async function runBrowserCases(inputs, origin, holder, owners, signal, fail) {
     const { chromium } = await import(pathToFileURL(join(inputs.web, 'node_modules/@playwright/test/index.mjs')).href);
@@ -52,17 +53,25 @@ export async function runBrowserCases(inputs, origin, holder, owners, signal, fa
         await page.evaluate(() => globalThis.__duskcueGoto('/nav/two'));
         assert.equal(await page.locator('h1').textContent(), 'Navigation two');
         assert.ok(healthyRouteRequests >= 1, 'The positive control did not exercise server route resolution.');
-        await Promise.all([
-            page.waitForURL((url) => url.origin === origin && url.pathname === '//foreign.invalid/x', { waitUntil: 'domcontentloaded' }),
-            page.evaluate(() => { setTimeout(() => { globalThis.__duskcueGoto('/nav/..//foreign.invalid/x').catch(() => {}); }, 0); }),
-        ]);
+        const rejection = await observe(page.evaluate(async () => {
+            try {
+                await globalThis.__duskcueGoto('/nav/..//foreign.invalid/x');
+                return null;
+            } catch (error) {
+                return error.message;
+            }
+        }), 10000, 'Missing-route navigation did not settle.');
+        assert.match(rejection, /\/kit\/navigation_route_missing$/);
+        assert.equal(page.url(), `${origin}/nav/two`);
+        assert.equal(await page.locator('h1').textContent(), 'Navigation two');
         assert.ok(hostileRouteRequests >= 1, 'The hostile path did not exercise the same-origin resolution request.');
         assert.equal(new URL(page.url()).origin, origin);
         assert.equal(await page.evaluate(() => globalThis.__duskcueOriginExecuted === undefined), true);
         assert.equal(foreignRequests, 0);
         owner.check();
         rows = [{ id: 'cache-browser', status: 'passed', inlineControl: 1, markerAbsent: true, dialogs },
-            { id: 'client-origin', status: 'passed', hydrated: true, healthyRouteRequests, hostileRouteRequests, foreignRequests, markerAbsent: true }];
+            { id: 'client-origin', status: 'passed', hydrated: true, healthyRouteRequests, hostileRouteRequests, foreignRequests,
+                missingRouteRejected: true, markerAbsent: true }];
     } finally { await owner.close(); }
     return rows.map((row) => ({ ...row, cleanupConfirmed: owner.cleanupConfirmed }));
 }

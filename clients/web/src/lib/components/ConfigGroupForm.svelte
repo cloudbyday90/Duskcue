@@ -25,8 +25,7 @@
             </label>
         {:else}
             <label
-                class="field"
-                class:field-wide={field.type === 'list' || field.type === 'password' || field.type === 'json'}
+                class={['field', { 'field-wide': field.type === 'list' || field.type === 'password' || field.type === 'json' }]}
             >
                 <span class="field-label">
                     {field.label}

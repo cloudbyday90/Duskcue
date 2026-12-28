@@ -4,10 +4,10 @@
   Licensed under AGPL-3.0. See LICENSE for details.
 -->
 <script>
-    import { m } from '$lib/paraglide/messages.js';
-    import { observationText } from '$lib/live-tv-management/presentation.js';
-    import { formatInstant } from '$lib/time/presentation.js';
-    import { getLocale } from '$lib/paraglide/runtime.js';
+    import { m } from '#lib/paraglide/messages.js';
+    import { observationText } from '#lib/live-tv-management/presentation.js';
+    import { formatInstant } from '#lib/time/presentation.js';
+    import { getLocale } from '#lib/paraglide/runtime.js';
     let { resource, observation, writable, busy, controller, before = async () => true } = $props();
     let playlist = $state(''); let guide = $state(''); let error = $state(false);
     let statusText = $derived(observationText(observation));

@@ -347,8 +347,8 @@ project/
 ├── clients/                      # Client applications
 │   ├── web/                      # SvelteKit web client
 │   │   ├── package.json          # "type": "module" for ESM
-│   │   ├── svelte.config.js
-│   │   ├── vite.config.js
+│   │   ├── vite.config.js        # SvelteKit 3, Node/static adapters, Paraglide and development proxies
+│   │   ├── jsconfig.json         # Extends the framework-generated $app/tsconfig
 │   │   ├── src/
 │   │   │   ├── routes/           # SvelteKit file-based routing
 │   │   │   │   ├── +layout.svelte

@@ -6,10 +6,10 @@
 
 <script>
     import { onMount } from 'svelte';
-    import { m } from '$lib/paraglide/messages.js';
-    import { messageLocale } from '$lib/localization/message-locale.js';
-    import { page } from '$app/stores';
-    import { localizeUrl } from '$lib/paraglide/runtime.js';
+    import { m } from '#lib/paraglide/messages.js';
+    import { messageLocale } from '#lib/localization/message-locale.js';
+    import { page } from '$app/state';
+    import { localizeUrl } from '#lib/paraglide/runtime.js';
 
     let {
         open = $bindable(false), profiles = [], activeProfile = null,
@@ -22,7 +22,7 @@
     let trigger;
     let isKids = $derived(activeProfile?.profile_type === 'kids');
     let viewingPreferencesDestination = $derived.by(() => {
-        const localized = localizeUrl(new URL('/settings/preferences', $page.url));
+        const localized = localizeUrl(new URL('/settings/preferences', page.url.href));
         return `${localized.pathname}${localized.search}${localized.hash}`;
     });
 

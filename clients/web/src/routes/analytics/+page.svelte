@@ -6,7 +6,7 @@
   See LICENSE file for details.
 -->
 <script>
-    import { m } from '$lib/paraglide/messages.js';
+    import { m } from '#lib/paraglide/messages.js';
 </script>
 
 <div class="coming-soon">

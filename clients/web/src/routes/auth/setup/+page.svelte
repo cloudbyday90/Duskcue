@@ -6,10 +6,9 @@
   See LICENSE file for details.
 -->
 <script>
-    import { m } from '$lib/paraglide/messages.js';
-    import { goto } from '$app/navigation';
-    import { auth, authLoading, authError } from '$lib/stores/auth.js';
-    import { notifications } from '$lib/stores/notifications.js';
+    import { m } from '#lib/paraglide/messages.js';
+    import { auth, authLoading, authError } from '#lib/stores/auth.js';
+    import { notifications } from '#lib/stores/notifications.js';
 
     let username = $state('');
     let password = $state('');
@@ -30,7 +29,6 @@
                 server_name: serverName.trim() || null,
             });
             notifications.success(m.routes_auth_setup_page_server_configured_successfully());
-            goto('/dashboard');
         } catch (err) {
             notifications.error(err.detail || err.message || m.routes_auth_setup_page_setup_failed());
         }

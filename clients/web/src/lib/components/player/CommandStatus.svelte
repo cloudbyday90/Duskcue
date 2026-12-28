@@ -3,8 +3,8 @@ Copyright (C) 2026-2026 Duskcue Contributors
 Licensed under AGPL-3.0. See LICENSE for details. -->
 
 <script>
-    import { m } from '$lib/paraglide/messages.js';
-    import { messageLocale } from '$lib/localization/message-locale.js';
+    import { m } from '#lib/paraglide/messages.js';
+    import { messageLocale } from '#lib/localization/message-locale.js';
     let { phase = '', progressUncertain = false, retryAfter = 0 } = $props();
     const messages = {
         preparing: ['tonight_player_command_preparing', () => m.tonight_player_command_preparing()],

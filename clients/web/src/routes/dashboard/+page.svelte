@@ -6,14 +6,14 @@
   See LICENSE file for details.
 -->
 <script>
-    import { m } from '$lib/paraglide/messages.js';
-    import { messageLocale } from '$lib/localization/message-locale.js';
+    import { m } from '#lib/paraglide/messages.js';
+    import { messageLocale } from '#lib/localization/message-locale.js';
     import { onMount } from 'svelte';
-    import { listMediaItems, listContinueWatching } from '$lib/api/media.js';
-    import { titleRoute } from '$lib/navigation/routes.js';
-    import MediaCard from '$lib/components/MediaCard.svelte';
-    import ContinueCard from '$lib/components/ContinueCard.svelte';
-    import Artwork from '$lib/components/Artwork.svelte';
+    import { listMediaItems, listContinueWatching } from '#lib/api/media.js';
+    import { titleRoute } from '#lib/navigation/routes.js';
+    import MediaCard from '#lib/components/MediaCard.svelte';
+    import ContinueCard from '#lib/components/ContinueCard.svelte';
+    import Artwork from '#lib/components/Artwork.svelte';
 
     let recentlyAdded = $state([]);
     let continueWatching = $state([]);

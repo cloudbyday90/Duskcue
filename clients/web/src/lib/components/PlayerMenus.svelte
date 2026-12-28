@@ -6,9 +6,9 @@
 
 <script>
     import { onMount, onDestroy, tick } from 'svelte';
-    import { m } from '$lib/paraglide/messages.js';
-    import { messageLocale } from '$lib/localization/message-locale.js';
-    import { getLocale } from '$lib/paraglide/runtime.js';
+    import { m } from '#lib/paraglide/messages.js';
+    import { messageLocale } from '#lib/localization/message-locale.js';
+    import { getLocale } from '#lib/paraglide/runtime.js';
     import PlayerPopover from './PlayerPopover.svelte';
 
     let {

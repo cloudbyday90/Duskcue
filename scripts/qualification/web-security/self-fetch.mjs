@@ -7,8 +7,8 @@ import http from 'node:http';
 
 export const FETCH_CASES = Object.freeze([
     { id: 'fetch-asset', path: '/asset.txt', requested: '/asset.txt' },
-    { id: 'fetch-prerendered', path: '/cached', requested: '/cached' },
-    { id: 'fetch-rerouted', path: '/mapped', requested: '/cached' },
+    { id: 'fetch-prerendered', path: '/cache', requested: '/cache' },
+    { id: 'fetch-rerouted', path: '/mapped', requested: '/cache' },
     { id: 'fetch-unresolved', path: '/missing', requested: '/missing' },
     { id: 'fetch-error', path: '/missing', requested: '/missing', error: true },
     { id: 'fetch-external', path: '/external', requested: '/external', external: true },
@@ -58,20 +58,16 @@ export function validateFetchRows(rows, nonce) {
     }
 }
 
-export async function exerciseSelfFetch(createFetch, nonce, signal) {
+export async function exerciseSelfFetch(createFetch, createState, nonce, signal) {
     const rows = await withRedirectSink(nonce, signal, async ({ origin, requests }) => {
         const completed = [];
         for (const item of FETCH_CASES) {
             signal.throwIfAborted();
             requests.length = 0;
             const url = new URL(item.external ? 'http://fixture-context.invalid/' : origin);
-            const options = { hooks: { handle: ({ event, resolve }) => resolve(event), handleFetch: ({ request, fetch }) => fetch(request),
-                handleError: () => {}, reroute: ({ url }) => url.pathname === '/mapped' ? '/cached' : undefined, transport: {} },
-                csrf_check_origin: true, csrf_trusted_origins: [], hash_routing: false };
-            const manifest = { assets: new Set(['asset.txt']), mimeTypes: {}, _: { server_assets: {}, prerendered_routes: new Set(['/cached']),
-                routes: [], matchers: async () => ({}), nodes: [] } };
-            const runFetch = createFetch({ event: { url, request: new Request(url) }, options, manifest,
-                state: { depth: 0, error: item.error === true }, get_cookie_header: () => '', set_internal: () => {} });
+            const state = createState({ getClientAddress: () => '127.0.0.1' });
+            state.error = item.error === true;
+            const runFetch = createFetch({ event: { url, request: new Request(url) }, state, get_cookie_header: () => '', set_internal: () => {} });
             const response = await runFetch(`${origin}${item.path}`, { signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]) });
             const body = await response.text();
             assert.ok(body.length <= 1024, 'Unexpected self-fetch response bound.');

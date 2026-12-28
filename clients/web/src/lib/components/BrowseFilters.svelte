@@ -5,8 +5,8 @@
 -->
 
 <script>
-    import { m } from '$lib/paraglide/messages.js';
-    import { messageLocale } from '$lib/localization/message-locale.js';
+    import { m } from '#lib/paraglide/messages.js';
+    import { messageLocale } from '#lib/localization/message-locale.js';
 
     let { query, onchange, mode = 'catalog', legend = null, legendLocale = undefined, children = null, typeFacets = [] } = $props();
     let sortValue = $derived(`${query.sort || 'position'}:${query.order}`);

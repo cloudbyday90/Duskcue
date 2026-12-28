@@ -15,7 +15,7 @@ export async function prepareDirectPlayerBrowser(workspace, directory) {
     const output = join(directory, 'browser');
     await mkdir(output);
     await build({ configFile: false, root: web, logLevel: 'warn',
-        plugins: [svelte({ configFile: false })], resolve: { alias: { $lib: join(web, 'src/lib') } },
+        plugins: [svelte({ configFile: false })],
         build: { outDir: output, emptyOutDir: false, minify: false, sourcemap: false, reportCompressedSize: false,
             target: 'es2022', assetsDir: '.', cssCodeSplit: false,
             rollupOptions: { input: join(web, 'tests/fixtures/direct-live-entry.mjs'),

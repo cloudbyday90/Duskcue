@@ -18,7 +18,12 @@ export function assertLiteralPatterns(config) {
     const expected = [];
     for (const path of PATHS) expected.push(path);
     for (const path of PATHS) expected.push(`${path}/`, path);
-    assert.equal(config.routes.length, expected.length + 2);
+    const immutable = '/_app/immutable/.+';
+    assert.deepEqual(config.routes.slice(expected.length), [
+        { src: immutable, headers: { 'cache-control': 'public, immutable, max-age=31536000' } },
+        { handle: 'filesystem' },
+        { src: immutable, status: 404, headers: { 'cache-control': 'no-store' }, continue: false },
+    ]);
     for (const [index, path] of expected.entries()) {
         const source = config.routes[index].src;
         assert.ok(routeMatches(source, path), `Generated route does not match its literal path: ${index}.`);

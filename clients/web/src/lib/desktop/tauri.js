@@ -16,8 +16,8 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { events } from '$lib/stores/events.js';
-import { isAllowedDesktopRoute } from '$lib/navigation/routes.js';
+import { events } from '#lib/stores/events.js';
+import { isAllowedDesktopRoute } from '#lib/navigation/routes.js';
 
 let bridgeStarted = false;
 let eventUnsubscribers = [];

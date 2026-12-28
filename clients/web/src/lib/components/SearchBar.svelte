@@ -6,7 +6,7 @@
   See LICENSE file for details.
 -->
 <script>
-    import { m } from '$lib/paraglide/messages.js';
+    import { m } from '#lib/paraglide/messages.js';
     import { goto } from '$app/navigation';
     import { onDestroy } from 'svelte';
     import { SEARCH_DEBOUNCE_MS } from '../utils/constants.js';
@@ -63,7 +63,7 @@
     }
 </script>
 
-<form class="search-bar" class:compact onsubmit={handleSubmit} role="search">
+<form class={['search-bar', { compact }]} onsubmit={handleSubmit} role="search">
     <div class="search-input-wrapper">
         <button type="submit" class="search-submit" aria-label={m.lib_components_searchbar_search()}><svg
             class="search-icon"

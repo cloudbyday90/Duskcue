@@ -6,9 +6,9 @@
 
 <script>
     import { tick } from 'svelte';
-    import { m } from '$lib/paraglide/messages.js';
-    import { messageLocale } from '$lib/localization/message-locale.js';
-    import { player } from '$lib/stores/player.js';
+    import { m } from '#lib/paraglide/messages.js';
+    import { messageLocale } from '#lib/localization/message-locale.js';
+    import { player } from '#lib/stores/player.js';
 
     let release = $derived($player.release);
     let phase = $derived(release?.phase || 'idle');
@@ -22,7 +22,7 @@
     }
 </script>
 
-<div class="release-notice" class:visible={phase !== 'idle'}>
+<div class={['release-notice', { visible: phase !== 'idle' }]}>
     <p lang={phase === 'failed' ? messageLocale('tonight_playback_release_failed') : phase === 'releasing' ? messageLocale('tonight_playback_release_pending') : undefined} role="status" aria-live="polite" aria-atomic="true">{phase === 'failed' ? m.tonight_playback_release_failed() : phase === 'releasing' ? m.tonight_playback_release_pending() : ''}</p>
     {#if phase === 'failed'}
         <button lang={messageLocale('tonight_playback_release_retry')} type="button" class="secondary-action" bind:this={retryButton} onclick={retry}>{m.tonight_playback_release_retry()}</button>

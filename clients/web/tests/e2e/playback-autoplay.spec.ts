@@ -30,6 +30,8 @@ test.describe('real ended and controlled countdown scheduling', () => {
         await page.clock.fastForward(6500);
         await expect.poll(() => playback.starts.length).toBe(2);
         await expectDecodedPlayback(page);
+        await expect.poll(() => new URL(page.url()).pathname).toBe(`/play/${mediaIds.episodeTwo}`);
+        expect(new URL(page.url()).searchParams.get('return_to')).toBe(episodeUrl(mediaIds.episodeTwo));
         await region.getByRole('button', { name: 'Close player', exact: true }).click();
         await expectTitleContext(page, episodeUrl(mediaIds.episodeTwo));
     });

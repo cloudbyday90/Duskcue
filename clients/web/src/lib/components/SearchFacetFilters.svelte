@@ -5,10 +5,10 @@
 -->
 
 <script>
-    import { messageLocale } from '$lib/localization/message-locale.js';
-    import { m } from '$lib/paraglide/messages.js';
-    import { getLocale } from '$lib/paraglide/runtime.js';
-    import { facetOptions } from '$lib/browsing/facets.js';
+    import { messageLocale } from '#lib/localization/message-locale.js';
+    import { m } from '#lib/paraglide/messages.js';
+    import { getLocale } from '#lib/paraglide/runtime.js';
+    import { facetOptions } from '#lib/browsing/facets.js';
 
     let { query, facets = null, onchange } = $props();
     let genres = $derived(facetOptions(facets?.genres, query.genre));

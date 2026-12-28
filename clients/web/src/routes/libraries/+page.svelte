@@ -6,26 +6,26 @@
 
 <script>
     import { untrack, onDestroy, getContext } from 'svelte';
-    import { page } from '$app/stores';
+    import { page } from '$app/state';
     import { goto } from '$app/navigation';
-    import { m } from '$lib/paraglide/messages.js';
-    import { messageLocale } from '$lib/localization/message-locale.js';
-    import { listBrowseLibraries } from '$lib/api/browsing.js';
-    import { hasCapability } from '$lib/stores/auth.js';
-    import { createCursorPager } from '$lib/browsing/cursor-pager.js';
-    import { paginationDepth, browsingUrl, currentOrigin } from '$lib/browsing/query.js';
-    import BrowseLibraryCards from '$lib/components/BrowseLibraryCards.svelte';
-    import GalleryResults from '$lib/components/GalleryResults.svelte';
+    import { m } from '#lib/paraglide/messages.js';
+    import { messageLocale } from '#lib/localization/message-locale.js';
+    import { listBrowseLibraries } from '#lib/api/browsing.js';
+    import { hasCapability } from '#lib/stores/auth.js';
+    import { createCursorPager } from '#lib/browsing/cursor-pager.js';
+    import { paginationDepth, browsingUrl, currentOrigin } from '#lib/browsing/query.js';
+    import BrowseLibraryCards from '#lib/components/BrowseLibraryCards.svelte';
+    import GalleryResults from '#lib/components/GalleryResults.svelte';
 
     const activeProfile = getContext('active-profile');
     const manageLibraries = hasCapability('can_manage_libraries');
     const pager = createCursorPager(listBrowseLibraries);
-    let origin = $derived(currentOrigin($page.url));
+    let origin = $derived(currentOrigin(page.url));
     let canManage = $derived($manageLibraries && activeProfile?.()?.profile_type === 'standard');
     let statusText = $derived($pager.loading || $pager.loadingMore ? m.routes_libraries_page_loading_libraries() : m.tonight_browse_libraries_loaded({ count: $pager.items.length }));
 
     $effect(() => {
-        const depth = paginationDepth($page.url.searchParams.get('pages'));
+        const depth = paginationDepth(page.url.searchParams.get('pages'));
         untrack(() => pager.load({}, depth));
     });
 
@@ -35,7 +35,7 @@
         const before = origin;
         await (retry ? pager.retry() : pager.next());
         if (origin !== before || pager.getState().error || pager.getState().moreError) return;
-        goto(browsingUrl($page.url, { pages: pager.getState().loadedPages }, false), { keepFocus: true, noScroll: true, replaceState: true });
+        goto(browsingUrl(page.url, { pages: pager.getState().loadedPages }, false), { reset: false, replace: true });
     }
 </script>
 

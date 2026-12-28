@@ -6,7 +6,7 @@
   See LICENSE file for details.
 -->
 <script>
-    import { m } from '$lib/paraglide/messages.js';
+    import { m } from '#lib/paraglide/messages.js';
     import { onMount } from 'svelte';
     import {
         listCollections,
@@ -17,10 +17,10 @@
         syncCollection,
         listTemplates,
         importTemplate,
-    } from '$lib/api/collections.js';
-    import { hasCapability } from '$lib/stores/auth.js';
-    import { notifications } from '$lib/stores/notifications.js';
-    import ConditionBuilder from '$lib/components/ConditionBuilder.svelte';
+    } from '#lib/api/collections.js';
+    import { hasCapability } from '#lib/stores/auth.js';
+    import { notifications } from '#lib/stores/notifications.js';
+    import ConditionBuilder from '#lib/components/ConditionBuilder.svelte';
 
     let loading = $state(true);
     let canManage = $state(false);
@@ -585,18 +585,18 @@
             </div>
         {:else}
             {#each COLLECTION_TYPES as type}
-                {@const group = filteredCollections.filter((c) => c.collection_type === type)}
+                {const group = $derived(filteredCollections.filter((c) => c.collection_type === type))}
                 {#if group.length > 0}
                     <section class="card">
                         <h3 class="form-section">{TYPE_LABELS[type]} <span class="count-pill">{group.length}</span></h3>
                         <div class="collection-list">
                             {#each group as c (c.id)}
-                                <div class="collection-row" class:disabled={!c.is_enabled}>
+                                <div class={['collection-row', { disabled: !c.is_enabled }]}>
                                     <div class="collection-info">
                                         <span class="collection-name">{c.name}</span>
                                         <div class="collection-meta">
                                             {#if c.is_dynamic}
-                                                {@const cfg = c.dynamic_config || {}}
+                                                {const cfg = $derived(c.dynamic_config || {})}
                                                 <span class="type-badge">{cfg.builder_type || 'dynamic'}</span>
                                                 <span class="meta-tag">{c.item_count} items</span>
                                                 <span class="meta-tag">last sync: {formatSyncResult(c)}</span>

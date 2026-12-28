@@ -16,8 +16,8 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { paraglideMiddleware } from '$lib/paraglide/server.js';
-import { getTextDirection } from '$lib/paraglide/runtime.js';
+import { paraglideMiddleware } from '#lib/paraglide/server.js';
+import { getTextDirection } from '#lib/paraglide/runtime.js';
 
 const API_URL = process.env.DUSKCUE_INTERNAL_API_URL || 'http://127.0.0.1:48028';
 const PROXY_PREFIXES = ['/api/', '/health', '/metrics'];
@@ -86,9 +86,7 @@ export const handle = async ({ event, resolve }) => {
     }
 
     return paraglideMiddleware(event.request, ({ request, locale }) => {
-        event.request = request;
-
-        return resolve(event, {
+        return resolve({ ...event, request }, {
             transformPageChunk: ({ html }) =>
                 html.replace('%lang%', locale).replace('%dir%', getTextDirection(locale)),
         });

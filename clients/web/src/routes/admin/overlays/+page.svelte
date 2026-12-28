@@ -6,7 +6,7 @@
   See LICENSE file for details.
 -->
 <script>
-    import { m } from '$lib/paraglide/messages.js';
+    import { m } from '#lib/paraglide/messages.js';
     import { onMount } from 'svelte';
     import {
         listOverlays,
@@ -17,10 +17,10 @@
         previewOverlay,
         listTemplates,
         importTemplate,
-    } from '$lib/api/overlays.js';
-    import { hasCapability } from '$lib/stores/auth.js';
-    import { notifications } from '$lib/stores/notifications.js';
-    import ConditionBuilder from '$lib/components/ConditionBuilder.svelte';
+    } from '#lib/api/overlays.js';
+    import { hasCapability } from '#lib/stores/auth.js';
+    import { notifications } from '#lib/stores/notifications.js';
+    import ConditionBuilder from '#lib/components/ConditionBuilder.svelte';
 
     let loading = $state(true);
     let canManage = $state(false);
@@ -699,13 +699,13 @@
             </div>
         {:else}
             {#each APPLIES_TO as type}
-                {@const group = filteredOverlays.filter((o) => o.applies_to === type)}
+                {const group = $derived(filteredOverlays.filter((o) => o.applies_to === type))}
                 {#if group.length > 0}
                     <section class="card">
                         <h3 class="form-section">{APPLIES_LABELS[type]} <span class="count-pill">{group.length}</span></h3>
                         <div class="overlay-list">
                             {#each group as o (o.id)}
-                                <div class="overlay-row" class:disabled={!o.is_enabled}>
+                                <div class={['overlay-row', { disabled: !o.is_enabled }]}>
                                     <div class="overlay-info">
                                         <span class="overlay-name">{o.name}</span>
                                         <div class="overlay-meta">

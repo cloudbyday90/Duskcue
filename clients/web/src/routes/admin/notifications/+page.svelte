@@ -6,10 +6,10 @@
   See LICENSE file for details.
 -->
 <script>
-    import { m } from '$lib/paraglide/messages.js';
-    import { sendTestNotification } from '$lib/api/notifications.js';
-    import { hasCapability } from '$lib/stores/auth.js';
-    import { notifications } from '$lib/stores/notifications.js';
+    import { m } from '#lib/paraglide/messages.js';
+    import { sendTestNotification } from '#lib/api/notifications.js';
+    import { hasCapability } from '#lib/stores/auth.js';
+    import { notifications } from '#lib/stores/notifications.js';
 
     let canManage = $state(false);
     let sending = $state(false);

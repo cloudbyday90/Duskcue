@@ -16,6 +16,6 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { deLocalizeUrl } from '$lib/paraglide/runtime.js';
+import { deLocalizeUrl } from '#lib/paraglide/runtime.js';
 
 export const reroute = ({ url }) => deLocalizeUrl(url).pathname;

@@ -284,6 +284,8 @@ pub struct BootstrapConfig {
 
 In Docker, the public SvelteKit listener uses `HOST`/`PORT` derived from `DUSKCUE_BIND_ADDRESS` and `DUSKCUE_PORT`. The Rust API process is intentionally separate and internal, using `DUSKCUE_INTERNAL_BIND_ADDRESS` and `DUSKCUE_INTERNAL_API_PORT` (`127.0.0.1:48028` by default). SvelteKit proxies `/api`, `/health`, `/health/*`, and `/metrics` to `DUSKCUE_INTERNAL_API_URL`.
 
+Set `DUSKCUE_PUBLIC_URL` to the actual browser-facing origin including scheme and any non-default port. The entrypoint passes this to [adapter-node as ORIGIN](https://svelte.dev/docs/kit/adapter-node). Without it the qualified Node adapter derives the host from the request and defaults to HTTPS, including on an HTTP listener. Restrict acceptable Host values at ingress. Keep forwarded header trust disabled unless the only ingress is a trusted proxy that removes client-supplied values and sets its own. The [web application checks](../ci/SVELTEKIT_3_MIGRATION.md) verify both origin modes with synthetic requests.
+
 `geoip_license_key` is `Option<String>` — when `None` or empty, GeoIP enrichment runs in degraded mode (no geolocation lookups) and the weekly `geoip_database_update` scheduled task is a no-op. To enable, obtain a free MaxMind license key and set it via `DUSKCUE_GEOIP_LICENSE_KEY` env var or `geoip_license_key` in `config.toml`. See [ANALYTICS_SECURITY.md](../security/ANALYTICS_SECURITY.md) for the full GeoIP pipeline design.
 
 ## Runtime Config

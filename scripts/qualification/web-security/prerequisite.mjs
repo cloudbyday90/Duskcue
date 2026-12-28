@@ -7,8 +7,11 @@ import { readFile, lstat, realpath } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 
-export const EXPECTED = Object.freeze({ '@sveltejs/kit': '2.70.4', '@sveltejs/adapter-static': '3.0.11', '@sveltejs/adapter-node': '5.5.8' });
-export const SUPPORT = Object.freeze(['vite', 'svelte', '@sveltejs/vite-plugin-svelte', '@playwright/test', 'playwright', 'playwright-core']);
+export const EXPECTED = Object.freeze({
+    '@sveltejs/kit': '3.7.0', '@sveltejs/adapter-static': '4.0.2', '@sveltejs/adapter-node': '6.0.8',
+    svelte: '5.63.0', cookie: '2.0.2',
+});
+export const SUPPORT = Object.freeze(['vite', '@sveltejs/vite-plugin-svelte', '@playwright/test', 'playwright', 'playwright-core']);
 
 export async function readJson(path, limit = 65536, signal) {
     const info = await lstat(path);
@@ -20,6 +23,11 @@ export async function readJson(path, limit = 65536, signal) {
 
 export function validateInstallation(manifest, lock, installed) {
     assert.equal(lock.lockfileVersion, 3);
+    assert.equal(manifest.overrides?.cookie, undefined, 'Use the framework cookie dependency.');
+    for (const name of ['@sveltejs/kit', 'cookie']) {
+        const key = `node_modules/${name}`;
+        assert.ok(!Object.keys(lock.packages).some((path) => path.endsWith('/' + key)), `Unexpected nested ${name}.`);
+    }
     for (const group of ['dependencies', 'devDependencies']) assert.deepEqual(lock.packages[''][group], manifest[group]);
     for (const [name, version] of Object.entries(EXPECTED)) assert.equal(lock.packages[`node_modules/${name}`]?.version, version, `Unexpected locked ${name}.`);
     for (const name of [...Object.keys(EXPECTED), ...SUPPORT]) {

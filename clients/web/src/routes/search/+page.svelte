@@ -6,24 +6,24 @@
 
 <script>
     import { untrack, onDestroy, getContext } from 'svelte';
-    import { page } from '$app/stores';
+    import { page } from '$app/state';
     import { goto } from '$app/navigation';
-    import { m } from '$lib/paraglide/messages.js';
-    import { messageLocale } from '$lib/localization/message-locale.js';
-    import { search } from '$lib/api/search.js';
-    import { createCursorPager } from '$lib/browsing/cursor-pager.js';
-    import { searchQuery, paginationDepth, browsingUrl, currentOrigin } from '$lib/browsing/query.js';
-    import BrowseFilters from '$lib/components/BrowseFilters.svelte';
-    import SearchFacetFilters from '$lib/components/SearchFacetFilters.svelte';
-    import GalleryResults from '$lib/components/GalleryResults.svelte';
+    import { m } from '#lib/paraglide/messages.js';
+    import { messageLocale } from '#lib/localization/message-locale.js';
+    import { search } from '#lib/api/search.js';
+    import { createCursorPager } from '#lib/browsing/cursor-pager.js';
+    import { searchQuery, paginationDepth, browsingUrl, currentOrigin } from '#lib/browsing/query.js';
+    import BrowseFilters from '#lib/components/BrowseFilters.svelte';
+    import SearchFacetFilters from '#lib/components/SearchFacetFilters.svelte';
+    import GalleryResults from '#lib/components/GalleryResults.svelte';
 
     const activeProfile = getContext('active-profile');
     const pager = createCursorPager((params, options) => {
         const { q, ...filters } = params;
         return search(q, filters, options);
     });
-    let query = $derived(searchQuery($page.url.searchParams));
-    let origin = $derived(currentOrigin($page.url));
+    let query = $derived(searchQuery(page.url.searchParams));
+    let origin = $derived(currentOrigin(page.url));
     let searchAllowed = $derived(activeProfile?.()?.allow_search !== false);
     let draft = $state('');
     let appliedQuery = null;
@@ -42,7 +42,7 @@
     $effect(() => {
         const params = query;
         const allowed = searchAllowed;
-        const depth = paginationDepth($page.url.searchParams.get('pages'));
+        const depth = paginationDepth(page.url.searchParams.get('pages'));
         untrack(() => {
             if (params.q && allowed) pager.load(params, depth);
             else pager.dispose();
@@ -53,11 +53,11 @@
 
     function submit(event) {
         event.preventDefault();
-        goto(browsingUrl($page.url, { q: draft.trim() }), { keepFocus: true, noScroll: true });
+        goto(browsingUrl(page.url, { q: draft.trim() }), { reset: false });
     }
 
     function updateFilters(changes) {
-        goto(browsingUrl($page.url, changes), { keepFocus: true, noScroll: true });
+        goto(browsingUrl(page.url, changes), { reset: false });
     }
 
     function clearFilters() {
@@ -68,7 +68,7 @@
         const before = origin;
         await (retry ? pager.retry() : pager.next());
         if (origin !== before || pager.getState().error || pager.getState().moreError) return;
-        goto(browsingUrl($page.url, { pages: pager.getState().loadedPages }, false), { keepFocus: true, noScroll: true, replaceState: true });
+        goto(browsingUrl(page.url, { pages: pager.getState().loadedPages }, false), { reset: false, replace: true });
     }
 </script>
 

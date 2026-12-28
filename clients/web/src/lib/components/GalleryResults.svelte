@@ -5,8 +5,8 @@
 -->
 
 <script>
-    import { m } from '$lib/paraglide/messages.js';
-    import { messageLocale } from '$lib/localization/message-locale.js';
+    import { m } from '#lib/paraglide/messages.js';
+    import { messageLocale } from '#lib/localization/message-locale.js';
     import PosterGallery from './PosterGallery.svelte';
 
     let { state, origin, onmore, onretry, emptyTitle = null, emptyHelp = null, children = null, collections = false, statusText = null, errorTitle = null, moreErrorTitle = null, statusLocale = undefined, errorLocale = undefined, moreErrorLocale = undefined, emptyTitleLocale = undefined, emptyHelpLocale = undefined } = $props();

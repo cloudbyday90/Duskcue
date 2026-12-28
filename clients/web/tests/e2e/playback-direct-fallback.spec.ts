@@ -79,6 +79,7 @@ test('Pause during a held mocked capability query remains paused after mock-API 
     await expect.poll(() => page.evaluate(() => typeof Reflect.get(window, 'fixtureReleaseCapability'))).toBe('function');
     await region.getByRole('button', { name: 'Pause', exact: true }).click();
     await expect(region.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
+    await expect(region.getByRole('alert')).toHaveCount(0);
     await page.evaluate(() => Reflect.get(window, 'fixtureReleaseCapability')());
     await expect.poll(() => playback.heartbeats.some((body) => body.direct_fallback_supported && body.is_paused === true)).toBe(true);
     await expect.poll(() => video.evaluate((element: HTMLVideoElement) => ({ ready: element.readyState >= 2, width: element.videoWidth, paused: element.paused }))).toEqual({ ready: true, width: 320, paused: true });

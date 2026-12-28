@@ -4,8 +4,8 @@
   Licensed under AGPL-3.0. See LICENSE for details.
 -->
 <script>
-    import { m } from '$lib/paraglide/messages.js';
-    import { preferredText, textLanguage, formatInstant } from '$lib/live-tv/presentation.js';
+    import { m } from '#lib/paraglide/messages.js';
+    import { preferredText, textLanguage, formatInstant } from '#lib/live-tv/presentation.js';
     import TextEvidence from './TextEvidence.svelte';
     import SuppliedValue from './SuppliedValue.svelte';
     let { programme, locale } = $props();

@@ -72,6 +72,8 @@ jobs:
         env:
           NODE_OPTIONS: --max-old-space-size=3072
         run: npm --prefix clients/web run build
+      - name: Check standalone Node imports and session proxy
+        run: node --max-old-space-size=3072 scripts/qualification/web-security/app-smoke.mjs
 
   linux-ffmpeg:
     name: Managed Linux Playback
@@ -164,6 +166,10 @@ jobs:
       - name: Verify actual caption execution and retry classification
         if: always()
         run: node --max-old-space-size=64 scripts/qualification/web-captions.mjs results "$PLAYWRIGHT_JSON_OUTPUT_FILE"
+      - name: Check compiled desktop fallback in Chromium
+        run: |
+          npm --prefix clients/desktop run build
+          xvfb-run -a npm --prefix clients/web run test:e2e -- --workers=1 --config=playwright.static.config.js
       - name: Retain browser rendering and diagnostics
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

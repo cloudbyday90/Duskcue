@@ -6,10 +6,10 @@
   See LICENSE file for details.
 -->
 <script>
-    import { m } from '$lib/paraglide/messages.js';
-    import { messageLocale } from '$lib/localization/message-locale.js';
+    import { m } from '#lib/paraglide/messages.js';
+    import { messageLocale } from '#lib/localization/message-locale.js';
     import { onMount, onDestroy, tick } from 'svelte';
-    import { getLocale } from '$lib/paraglide/runtime.js';
+    import { getLocale } from '#lib/paraglide/runtime.js';
     import { createPlaybackRuntime } from '../playback/runtime.js';
     import { createAutoplayController } from '../playback/autoplay.js';
     import { createPlaybackBackground } from '../playback/background.js';
@@ -95,7 +95,7 @@
     let retryButton = $state();
     let trackStatus = $derived(playbackState?.fallback?.audio || playbackState?.fallback?.subtitle ? m.tonight_player_track_fallback() : '');
     let recoveryPending = $derived($player.recovery?.status === 'pending');
-    let controlPlaying = $derived(recoveryPending || $player.commandProtocol ? player.getPlayIntent() : $isPlaying);
+    let controlPlaying = $derived($player.commandProtocol || recoveryPending ? player.getPlayIntent() : $isPlaying);
     let recoveryExhausted = $derived($player.recovery?.status === 'exhausted');
     let recoveryMessage = $derived(playbackRecoveryMessage($player.recovery));
     let failureMessage = $derived(playbackFailureMessage({ recoveryExhausted, sourceError, preferencesReady: playbackState?.preferencesReady, error: $playerError || playbackState?.error }));
@@ -642,8 +642,7 @@
 
 <div
     bind:this={containerEl}
-    class="player-container"
-    class:controls-hidden={!controlsVisible}
+    class={['player-container', { 'controls-hidden': !controlsVisible }]}
     role="region"
     tabindex="-1"
     aria-label={m.lib_components_player_media_player()}
@@ -654,7 +653,7 @@
     onfocusout={(event) => { controlsFocused = event.relatedTarget instanceof Node && containerEl.contains(event.relatedTarget) && event.relatedTarget !== containerEl; }}
 >
 
-    <div class="player-heading" class:visible={controlsVisible}>
+    <div class={['player-heading', { visible: controlsVisible }]}>
         <span>{displayTitle}</span>
                 <button class="control-btn close-btn" disabled={closing} onclick={handleClose} aria-label={m.lib_components_player_close_player()}>
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
@@ -666,7 +665,7 @@
         <p lang={messageLocale('tonight_player_fullscreen_failed')} class="fullscreen-error" role="status">{m.tonight_player_fullscreen_failed()}</p>
     {/if}
     {#if $player.commandProtocol}<CommandStatus phase={$player.commandPhase} progressUncertain={$player.progressUncertain} retryAfter={$player.commandRetryAfter} />{/if}
-    <p lang={messageLocale('tonight_player_track_fallback')} class="track-fallback" class:visible={controlsVisible} role="status" aria-live="polite">{trackStatus}</p>
+    <p lang={messageLocale('tonight_player_track_fallback')} class={['track-fallback', { visible: controlsVisible }]} role="status" aria-live="polite">{trackStatus}</p>
     {#if recoveryNotice}<p lang={messageLocale(recoveryMessage)} class="recovery-status" role="status" aria-live="polite">{recoveryNotice}</p>{/if}
 
     <div class="player-stage" bind:this={videoStage}>
@@ -729,7 +728,7 @@
     {/if}
 
     <div class="autoplay-position"><AutoplayCard state={autoplayState} onplaynext={() => autoplay.playNext()} oncancel={() => autoplay.cancel()} onretry={() => autoplay.retry()} onfocuschange={(focused) => { autoplayFocused = focused; }} /></div>
-    <div class="player-controls" role="group" aria-label={m.lib_components_player_media_player()} class:visible={controlsVisible} onmouseenter={() => { controlsHovered = true; }} onmouseleave={() => { controlsHovered = false; }}>
+    <div class={['player-controls', { visible: controlsVisible }]} role="group" aria-label={m.lib_components_player_media_player()} onmouseenter={() => { controlsHovered = true; }} onmouseleave={() => { controlsHovered = false; }}>
         <div
             class="seek-bar-wrapper"
             role="presentation"
