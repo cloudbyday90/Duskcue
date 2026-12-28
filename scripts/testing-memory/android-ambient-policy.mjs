@@ -5,8 +5,9 @@
 import { ambientStartLossStage } from './android-ambient-start-loss.mjs';
 import { ambientSeekLossStage } from './android-ambient-seek-loss.mjs';
 import { ambientStopLossStage } from './android-ambient-stop-loss.mjs';
+import { ambientRenewalLossStage } from './android-ambient-renewal-loss.mjs';
 
-export const ambientStages = Object.freeze(['ambient-background', 'ambient-controls', 'ambient-advance',
+export const ambientStages = Object.freeze([ambientRenewalLossStage, 'ambient-background', 'ambient-controls', 'ambient-advance',
     'ambient-cold-retain', 'ambient-cold-restore', 'ambient-scope', 'ambient-concurrency',
     ambientStartLossStage, ambientSeekLossStage, ambientStopLossStage]);
 const flags = Object.freeze({
@@ -20,6 +21,7 @@ const flags = Object.freeze({
     [ambientStartLossStage]: ['lost_start_retained', 'checked_without_playback', 'explicit_play_decoded'],
     [ambientSeekLossStage]: ['lost_seek_retained', 'failed_viewer_read_retained', 'checked_without_playback', 'explicit_play_decoded'],
     [ambientStopLossStage]: ['lost_stop_retained', 'replacement_refused', 'read_only_settlement', 'host_released'],
+    [ambientRenewalLossStage]: ['lost_renewal_retained', 'checked_without_renewal', 'explicit_play_decoded', 'expired_viewer_refused'],
 });
 export function ambientFlags(scenario) {
     if (!ambientStages.includes(scenario)) throw new Error('Unknown ambient stage.');

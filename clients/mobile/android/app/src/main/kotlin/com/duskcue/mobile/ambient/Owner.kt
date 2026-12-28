@@ -43,7 +43,10 @@ internal class AmbientRuntime(val token: Long, val identity: AmbientIdentity, va
     var advancing = false
     var advanceIntent: Boolean? = null
     var sampleTimer: AutoCloseable? = null
-    var lease: AmbientLease? = null
+    @Volatile var lease: AmbientLease? = null
+    @Volatile var leaseLost = false
+    @Volatile var leaseVersion = 0L
+    @Volatile var commandVersion = 0L
 }
 
 internal class AmbientOwner(context: Context) {
@@ -81,7 +84,7 @@ internal class AmbientOwner(context: Context) {
         else runtime === rt && rt.token == epochs.get() && !rt.cleanupOnly && rt.identity.same(identity)
 
     fun outputCurrent(rt: AmbientRuntime, output: String): Boolean = try {
-        current(rt) && !rt.requiresPlay && rt.record?.output == output && rt.ready?.output == output &&
+        current(rt) && !rt.leaseLost && !rt.requiresPlay && rt.record?.output == output && rt.ready?.output == output &&
             rt.deadline != null && clock.remaining(rt.deadline!!) > 0
     } catch (_: Exception) { false }
 
@@ -91,7 +94,7 @@ internal class AmbientOwner(context: Context) {
         if (http.failed) quarantined = true
         if (runtime !== rt || !rt.identity.same(identity) || rt.token != epochs.get() && rt.cleanupToken != epochs.get()) return
         val failure = ambientFailure(error)
-        rt.error = failure?.code ?: "playback_uncertain"
+        rt.error = if (rt.leaseVersion != rt.commandVersion && !rt.cleanupOnly) "lease_uncertain" else failure?.code ?: "playback_uncertain"
         rt.retryAt = maxOf(rt.retryAt, clock.now() + (failure?.retryMs ?: 0))
         rt.phase = if (rt.cleanupOnly) "cleanup" else "uncertain"
         rt.requiresPlay = true
@@ -153,7 +156,7 @@ internal class AmbientOwner(context: Context) {
     fun action(action: String, position: Long? = null): CompletableFuture<Unit> {
         val rt = runtime ?: return CompletableFuture.completedFuture(Unit)
         if (action == "pause") {
-            demand(!rt.cleanupOnly, "ambient_cleanup_pending")
+            demand(!rt.cleanupOnly && !rt.leaseLost, "ambient_cleanup_pending")
             rt.playIntent = false
             if (rt.advancing) rt.advanceIntent = false
             return (rt.output?.setPlaying(false) ?: CompletableFuture.completedFuture(Unit)).whenComplete { _, _ -> emit() }
@@ -162,36 +165,37 @@ internal class AmbientOwner(context: Context) {
         synchronized(lock) {
             demand(action in setOf("play", "check", "seek") && current(rt, action == "check" && rt.cleanupOnly) &&
                 scopeFence?.isDone != false && !quarantined && !rt.busy && clock.now() >= rt.retryAt, "control_unavailable")
-            if (action == "play") demand(rt.phase == "ready" && rt.ready != null, "check_status_required")
+            if (action == "play") demand(rt.phase == "ready" && rt.ready != null && (!rt.leaseLost || rt.leaseValid(clock)), "check_status_required")
             if (action == "seek") demand(rt.phase == "ready" && rt.output != null &&
                 rt.output?.ready?.output == rt.ready?.output && !rt.requiresPlay, "seek_unavailable")
+            rt.commandVersion = rt.leaseVersion
             rt.busy = true
         }
         val work = try { commands.run(timeoutMs = 60000, cancel = http::cancelCommands, publish = { outcome ->
-            rt.busy = false
             outcome.exceptionOrNull()?.let { fail(rt, it) }
+            rt.busy = false
             emit()
         }) {
+            if (rt.leaseLost && !rt.cleanupOnly) awaitLeaseRetirement(rt)
             when (action) {
                 "seek" -> seek(rt, position ?: throw AmbientFailure("invalid_position"))
                 "play" -> {
                     rt.protocol.context()
                     monitor(rt, once = true)
-                    demand(rt.ready != null && rt.phase == "ready", "viewer_unavailable")
-                    rt.requiresPlay = false
-                    rt.playIntent = true
+                    authorizePlay(rt)
                     attach(rt)
                     demand(outputCurrent(rt, rt.ready!!.output) && !quarantined && !http.failed, "viewer_unavailable")
-                    rt.error = null
+                    synchronized(lock) { if (commandCurrent(rt)) rt.error = null }
                 }
                 "check" -> if (rt.cleanupOnly) settle(rt, send = false) else {
                     val priorError = rt.error
                     rt.protocol.context()
                     monitor(rt, once = false)
-                    if (current(rt) && rt.phase == "ready" && rt.ready != null && rt.requiresPlay &&
-                        rt.error == priorError && !quarantined && !http.failed &&
-                        rt.deadline?.let(clock::remaining)?.let { it > 0 } == true) {
-                        rt.error = null
+                    synchronized(lock) {
+                        if (commandCurrent(rt) && rt.phase == "ready" && rt.ready != null && rt.requiresPlay &&
+                            rt.error == priorError && !quarantined && !http.failed && rt.leaseValid(clock)) {
+                            rt.error = null
+                        }
                     }
                 }
             }
@@ -322,14 +326,15 @@ internal class AmbientOwner(context: Context) {
     fun status(): Map<String, Any?> {
         val rt = runtime
         val visible = rt?.identity?.same(identity) == true
-        val sample = if (visible) rt?.sample else null
+        val sample = if (visible && rt?.leaseLost == false) rt.sample else null
+        val expired = rt?.leaseLost == true && rt.phase == "ready" && !rt.leaseValid(clock)
         return mapOf("protocol" to if (legacyMode) "legacy" else PROTOCOL,
-            "is_active" to (rt != null), "state" to (rt?.phase ?: "idle"), "busy" to (rt?.busy == true),
+            "is_active" to (rt != null), "state" to (if (expired) "uncertain" else rt?.phase ?: "idle"), "busy" to (rt?.busy == true),
             "channel_id" to if (visible) rt?.channel else null, "channel_name" to if (visible) rt?.name else null, "media_item_id" to if (visible) rt?.ready?.item else null,
             "position_ms" to (sample?.position ?: 0), "is_playing" to (sample?.playing == true && rt?.phase == "ready" && rt.playIntent && !rt.requiresPlay && !rt.cleanupOnly),
             "is_buffering" to (sample?.buffering == true && rt?.playIntent == true && rt.phase == "ready" && !rt.requiresPlay && !rt.cleanupOnly),
             "duration_ms" to if (sample != null && sample.duration > 0) ((rt?.ready?.offset ?: 0) + sample.duration).coerceAtMost(2147483647) else 0,
-            "error" to (rt?.error ?: lastError), "cleanup_pending" to (quarantined || http.failed || cleanup.count() > 0 || scopeFence?.isDone == false || journal.pending() || journal.failed || journalPresent && rt == null || rt?.cleanupOnly == true),
+            "error" to (if (expired) "lease_uncertain" else rt?.error ?: lastError), "cleanup_pending" to (quarantined || http.failed || cleanup.count() > 0 || scopeFence?.isDone == false || journal.pending() || journal.failed || journalPresent && rt == null || rt?.cleanupOnly == true),
             "requires_play" to (rt?.requiresPlay == true), "request_id" to rt?.record?.start,
             "withdrawal_pending" to (rt?.record?.phase == "cleanup"),
             "output_revision" to rt?.record?.output, "video_frames" to (sample?.frames ?: 0).coerceAtMost(2147483647), "progress_uncertain" to (rt?.progressUncertain == true))

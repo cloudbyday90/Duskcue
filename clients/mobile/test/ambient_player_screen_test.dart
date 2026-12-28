@@ -18,6 +18,7 @@ class FakeAmbient extends AmbientPlaybackService {
   FakeAmbient() : super(apiClient: DuskcueApiClient(), nativeAndroid: false);
   bool refuseStop = true, refuseRead = false;
   bool uncertain = false, requiresPlay = false;
+  String? leaseError;
   bool withdrawalPending = false, settled = false;
   int reads = 0, stops = 0, checks = 0, seeks = 0;
   Completer<void>? stopGate, checkGate;
@@ -38,7 +39,13 @@ class FakeAmbient extends AmbientPlaybackService {
     return NativeAmbientPlaybackStatus(
       isActive: true,
       protocol: 'duskcue-vod-command/2',
-      state: uncertain ? 'uncertain' : 'ready',
+      state: leaseError == 'lease_expired'
+          ? 'cleanup'
+          : uncertain
+          ? 'uncertain'
+          : 'ready',
+      cleanupPending: leaseError == 'lease_expired',
+      error: leaseError,
       requiresPlay: requiresPlay,
       channelName: 'Channel',
       positionMs: 1000,
@@ -133,6 +140,48 @@ void main() {
     await tester.pumpAndSettle();
     expect(router.routeInformationProvider.value.uri.path, '/ambient');
     expect(service.stops, 2);
+    await tester.pumpWidget(const SizedBox());
+    router.dispose();
+    service.dispose();
+  });
+
+  testWidgets('lease loss keeps Check focused and requires explicit Play', (
+    tester,
+  ) async {
+    final service = FakeAmbient()
+      ..uncertain = true
+      ..requiresPlay = true
+      ..leaseError = 'lease_uncertain';
+    final router = await show(tester, service);
+    expect(find.text('Playback authorization is uncertain'), findsOneWidget);
+    expect(find.byType(Slider), findsNothing);
+    ButtonStyleButton button(String text) => tester.widget<ButtonStyleButton>(
+      find.ancestor(
+        of: find.text(text),
+        matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
+      ),
+    );
+    expect(button('Play').onPressed, isNull);
+    expect(button('Pause').onPressed, isNull);
+    final check = find.text('Check status');
+    await tester.ensureVisible(check);
+    final focus = Focus.of(tester.element(check));
+    focus.requestFocus();
+    await tester.pump();
+    service.leaseError = null;
+    await tester.tap(check);
+    await tester.pumpAndSettle();
+    expect(focus.hasFocus, isTrue);
+    expect(find.text('Ready. Select Play to continue.'), findsOneWidget);
+    expect(button('Play').onPressed, isNotNull);
+    expect(button('Pause').onPressed, isNull);
+    service.leaseError = 'lease_expired';
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    expect(find.text('Playback authorization ended'), findsOneWidget);
+    expect(button('Play').onPressed, isNull);
+    expect(button('Stop channel').onPressed, isNotNull);
+    expect(service.checks, 1);
     await tester.pumpWidget(const SizedBox());
     router.dispose();
     service.dispose();

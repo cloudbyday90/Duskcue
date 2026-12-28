@@ -117,14 +117,10 @@ pub(super) struct Row {
     pub channel_key: Option<Vec<u8>>,
     pub state: String,
     pub deadline: DateTime<Utc>,
+    pub observed_at: DateTime<Utc>,
 }
 impl Row {
-    pub fn receipt(
-        &self,
-        now: DateTime<Utc>,
-        fresh: bool,
-        owner: Uuid,
-    ) -> Result<Receipt, AdmissionError> {
+    pub fn receipt(&self, fresh: bool, owner: Uuid) -> Result<Receipt, AdmissionError> {
         let original = Request::decode(self.id, &self.fingerprint)?;
         let expected = match original.subject {
             Subject::Vod { .. } => "vod",
@@ -143,7 +139,7 @@ impl Row {
                 _ => return Err(AdmissionError::Storage),
             },
             deadline: self.deadline,
-            observed_at: now,
+            observed_at: self.observed_at,
             fresh,
             owned_here: self.instance_id == owner,
         })

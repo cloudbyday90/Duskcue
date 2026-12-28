@@ -78,6 +78,6 @@ pub(super) async fn household(conn: &mut PgConnection, id: Uuid) -> Result<(), A
 }
 
 pub(super) async fn row(conn: &mut PgConnection, id: Uuid) -> Result<Option<Row>, AdmissionError> {
-    Ok(sqlx::query_as("SELECT id,instance_id,household_id,fingerprint,kind,assignment_id,source_generation,channel_key,state,deadline FROM playback_reservations WHERE id=$1 FOR UPDATE")
+    Ok(sqlx::query_as("SELECT id,instance_id,household_id,fingerprint,kind,assignment_id,source_generation,channel_key,state,deadline,clock_timestamp() AS observed_at FROM playback_reservations WHERE id=$1 FOR UPDATE")
         .bind(id).fetch_optional(conn).await?)
 }

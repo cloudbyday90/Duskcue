@@ -11,6 +11,7 @@ import { boundedBody, faultRoute, fixedOrigin, requestHeaders, responseHeaders }
 import { createAmbientStartLoss } from './android-ambient-start-loss.mjs';
 import { createAmbientSeekLoss } from './android-ambient-seek-loss.mjs';
 import { createAmbientStopLoss } from './android-ambient-stop-loss.mjs';
+import { createAmbientRenewalLoss } from './android-ambient-renewal-loss.mjs';
 
 export async function createFaultGateway(fixture, { scopeTokens, relayWitness, ambientChannels, tls } = {}) {
     const origin = fixedOrigin(fixture.origin);
@@ -22,11 +23,15 @@ export async function createFaultGateway(fixture, { scopeTokens, relayWitness, a
     const ambientLoss = ambientChannels ? createAmbientStartLoss(trace, ambientChannels) : undefined;
     const ambientSeek = ambientChannels ? createAmbientSeekLoss(trace) : undefined;
     const ambientStop = ambientChannels ? createAmbientStopLoss(trace, ambientChannels[0]) : undefined;
+    const ambientRenewal = ambientChannels ? createAmbientRenewalLoss(trace, ambientChannels[0]) : undefined;
+    const witnesses = { start: ambientLoss, seek: ambientSeek, stop: ambientStop, renewal: ambientRenewal };
     let closing = false, failure, completion, renewArmedAt = 0;
     let armed = false, held = false, cancelled = false, release;
     const routeFor = (method, path) => {
-        const ambientRoute = ambientStop?.route(method, path) ?? ambientSeek?.route(method, path) ?? ambientLoss?.route(method, path);
-        if (ambientRoute) return ambientRoute;
+        for (const witness of Object.values(witnesses)) {
+            const route = witness?.route(method, path);
+            if (route) return route;
+        }
         if (ambientChannels?.some((channel) => method === 'POST' && path === `/api/v1/ambient-channels/${channel}/next`)) return { media: false };
         if (relayWitness && method === 'POST' && path === '/api/v1/qualification/relay-output') return { media: false };
         if (scopeTokens && (method === 'POST' && (/^\/api\/v1\/profiles\/[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\/switch$/.test(path) || path === '/api/v1/auth/logout') || path === '/qualification/scope' && ['GET', 'POST'].includes(method))) return { media: false };
@@ -44,13 +49,11 @@ export async function createFaultGateway(fixture, { scopeTokens, relayWitness, a
         const deadline = setTimeout(abort, 30000);
         let upstream, ended;
         try {
-            ambientLoss?.admit(entry);
-            ambientSeek?.admit(entry);
-            ambientStop?.admit(entry);
+            for (const witness of Object.values(witnesses)) witness?.admit(entry);
             if (route.refuseLegacy) { refuse(response, 404); return; }
             if (route.ambientWitness) {
                 if (request.headers.authorization !== `Bearer ${fixture.token}`) { refuse(response, 401); return; }
-                const witness = { seek: ambientSeek, stop: ambientStop, start: ambientLoss }[route.ambientWitness];
+                const witness = witnesses[route.ambientWitness];
                 witness.witness(await boundedBody(request, 128));
                 response.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
                 response.end('{}');
@@ -112,7 +115,8 @@ export async function createFaultGateway(fixture, { scopeTokens, relayWitness, a
                     held = false; release = undefined;
                     if (cancelled) return;
                 }
-                const outcome = ambientStop?.inspect(entry, body, bytes, incoming.headers) ??
+                const outcome = ambientRenewal?.inspect(entry, body, bytes, incoming.headers) ??
+                    ambientStop?.inspect(entry, body, bytes, incoming.headers) ??
                     ambientSeek?.inspect(entry, body, bytes, incoming.headers, request.headers['if-match']);
                 if (outcome === 'unavailable') {
                     entry.clientStatus = 503;
@@ -178,7 +182,7 @@ export async function createFaultGateway(fixture, { scopeTokens, relayWitness, a
     await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve); });
     return {
         origin: `${tls ? 'https://localhost' : 'http://127.0.0.1'}:${server.address().port}`, trace,
-        ambientLoss, ambientSeek, ambientStop,
+        ambientLoss, ambientSeek, ambientStop, ambientRenewal,
         verifyScope(starts, requireCancellation) {
             if (!scopeTokens || failure || active.size || armed || held) throw new Error('Scope witness did not settle.');
             const entries = trace.filter((entry) => entry.method === 'POST' && entry.path === '/api/v1/playback-commands');

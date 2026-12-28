@@ -14,6 +14,7 @@ import 'ambient_support.dart';
 import 'ambient_start_loss.dart';
 import 'ambient_seek_loss.dart';
 import 'ambient_stop_loss.dart';
+import 'ambient_renewal_loss.dart';
 import 'ambient_concurrency.dart';
 import 'scope_support.dart';
 
@@ -26,6 +27,7 @@ Future<void> runAmbientJourney(
   final f = await AmbientHarness.create(tester, channel, fixture);
   final scenario = text(fixture['scenario']);
   var retain = false;
+  var failed = false;
   final evidence = <String, Object?>{
     'scenario': scenario,
     'native_owner': true,
@@ -39,6 +41,7 @@ Future<void> runAmbientJourney(
         for (final key in [
           'strict_wire',
           'strict_settlement',
+          'strict_renewal',
           'uuidv7_clock',
           'atomic_hls',
           'retained_operations',
@@ -244,6 +247,8 @@ Future<void> runAmbientJourney(
         evidence.addAll(await ambientSeekLoss(tester, channel, f));
       case 'ambient-stop-loss':
         evidence.addAll(await ambientStopLoss(tester, channel, f));
+      case 'ambient-renewal-loss':
+        evidence.addAll(await ambientRenewalLoss(tester, channel, f));
       default:
         fail('Unknown ambient journey');
     }
@@ -258,8 +263,19 @@ Future<void> runAmbientJourney(
       evidence['confirmed_cleanup'] = true;
     }
     binding.reportData = evidence;
+  } catch (_) {
+    failed = true;
+    if (scenario == 'ambient-renewal-loss') {
+      await reportRenewalFailure(channel);
+    }
+    rethrow;
   } finally {
-    await f.dispose(retain: retain);
+    try {
+      await f.dispose(retain: retain);
+    } catch (_) {
+      if (!failed) rethrow;
+      debugPrint('Ambient teardown also failed after the primary failure.');
+    }
   }
 }
 

@@ -8,7 +8,7 @@ import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
 internal fun AmbientOwner.seek(rt: AmbientRuntime, position: Long) {
-    demand(position in 0..2147483647 && current(rt) && rt.record?.operation == null && rt.ready != null, "invalid_position")
+    demand(position in 0..2147483647 && commandCurrent(rt) && !rt.leaseLost && rt.record?.operation == null && rt.ready != null, "invalid_position")
     rt.phase = "changing"
     rt.sampleTimer?.close()
     emit()
@@ -23,10 +23,11 @@ internal fun AmbientOwner.seek(rt: AmbientRuntime, position: Long) {
     val etag = configReply.etag ?: throw AmbientFailure("invalid_configuration")
     demand(Regex("\"vod-config-[a-f0-9]{64}\"").matches(etag))
     rt.output?.let { retireOutput(rt, it).get(5, TimeUnit.SECONDS) }
-    demand(current(rt) && rt.output == null && !quarantined, "ambient_cleanup_pending")
+    demand(commandCurrent(rt) && rt.output == null && !quarantined, "ambient_cleanup_pending")
     rt.sample = null
     val next = old.copy(operation = clock.id(), phase = "uncertain")
     save(rt, next)
+    demand(commandCurrent(rt), "lease_uncertain")
     val reply = rt.protocol.call("POST", commandPath(old.start, "/configuration"), JSONObject()
         .put("protocol", PROTOCOL).put("operation_id", next.operation).put("expected_output", old.output)
         .put("action", JSONObject().put("kind", "seek").put("position_ms", position)), etag)

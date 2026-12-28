@@ -14,7 +14,7 @@ internal fun AmbientOwner.statusRead(rt: AmbientRuntime, suffix: String = "", cl
         timers.after(delay) { elapsed.complete(Unit) }
         elapsed.get()
     }
-    demand(current(rt, cleanup), "scope_changed")
+    demand(if (cleanup) current(rt, true) else commandCurrent(rt), "scope_changed")
     rt.statusAt = clock.now()
     return rt.protocol.call("GET", commandPath(rt.record!!.start, suffix), cleanup = cleanup)
 }
@@ -22,7 +22,7 @@ internal fun AmbientOwner.statusRead(rt: AmbientRuntime, suffix: String = "", cl
 internal fun AmbientOwner.monitor(rt: AmbientRuntime, once: Boolean) {
     val until = clock.now() + 60000
     do {
-        demand(current(rt), "scope_changed")
+        demand(commandCurrent(rt), "scope_changed")
         val record = rt.record ?: throw AmbientFailure("no_viewer")
         val operation = record.operation
         if (operation == null) {
@@ -30,6 +30,7 @@ internal fun AmbientOwner.monitor(rt: AmbientRuntime, once: Boolean) {
             if (rt.phase !in setOf("preparing", "changing", "stopping", "withdrawing")) return
         } else {
             val reply = statusRead(rt, "/operations/$operation")
+            demand(commandCurrent(rt) && reply.status == 200, "operation_unconfirmed")
             val value = reply.body
             demand(value.text("protocol") == PROTOCOL && value.uuid("request_id", true) == record.start && value.uuid("operation_id", true) == operation)
             expectedResource(rt.identity.origin, value.text("status_url"), commandPath(record.start, "/operations/$operation"))
@@ -40,8 +41,8 @@ internal fun AmbientOwner.monitor(rt: AmbientRuntime, once: Boolean) {
                 val replacement = value.uuid("output_revision", true)
                 demand(replacement != record.output, "invalid_seek_output")
                 val receipt = rt.protocol.receipt(statusRead(rt), record.start)
-                demand(receipt.ready?.output == replacement, "seek_output_unconfirmed")
-                adopt(rt, receipt)
+                demand(receipt.ready != null, "seek_output_unconfirmed")
+                adopt(rt, receipt, completedSeek = replacement)
                 return
             }
             if (state in setOf("failed", "cancelled") && complete) {
@@ -62,10 +63,11 @@ internal fun AmbientOwner.scheduleSamples(rt: AmbientRuntime) {
     if (!current(rt) || rt.output == null || rt.phase != "ready") return
     rt.sampleTimer = timers.after(1000) {
         if (!current(rt) || rt.output == null || rt.phase != "ready") return@after
-        val output = rt.output!!
+        val output = rt.output ?: return@after
         val work = try { sampling.run { output.sample().get() } } catch (error: Throwable) { fail(rt, error); return@after }
         work.actual.whenComplete { value, error ->
-            if (current(rt) && rt.output === output && rt.phase == "ready") {
+            synchronized(lock) {
+                if (!current(rt) || rt.output !== output || rt.phase != "ready" || rt.leaseLost) return@whenComplete
                 if (error != null) fail(rt, error) else {
                     rt.sample = value
                     sendCheckpoint(rt)

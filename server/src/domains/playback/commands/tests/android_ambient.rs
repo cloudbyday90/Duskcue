@@ -11,7 +11,11 @@ use uuid::Uuid;
 
 async fn read_witness<T: serde::de::DeserializeOwned>(path: &Path) -> anyhow::Result<T> {
     let mut bytes = Vec::new();
-    tokio::fs::File::open(path).await?.take(256).read_to_end(&mut bytes).await?;
+    tokio::fs::File::open(path)
+        .await?
+        .take(256)
+        .read_to_end(&mut bytes)
+        .await?;
     anyhow::ensure!(bytes.len() < 256, "oversized Android ambient witness");
     Ok(serde_json::from_slice(&bytes)?)
 }
@@ -32,10 +36,21 @@ struct SeekWitness {
     output: Uuid,
 }
 
-async fn released_seek(pool: &sqlx::PgPool, channel: Uuid, witness: SeekWitness) -> anyhow::Result<i64> {
+async fn released_seek(
+    pool: &sqlx::PgPool,
+    channel: Uuid,
+    witness: SeekWitness,
+) -> anyhow::Result<i64> {
     anyhow::ensure!(
-        [witness.start, witness.operation, witness.previous, witness.output]
-            .into_iter().all(|id| id.get_version_num() == 7) && witness.previous != witness.output,
+        [
+            witness.start,
+            witness.operation,
+            witness.previous,
+            witness.output
+        ]
+        .into_iter()
+        .all(|id| id.get_version_num() == 7)
+            && witness.previous != witness.output,
         "Android ambient seek witness identities differ"
     );
     let count = sqlx::query_scalar(
@@ -132,8 +147,10 @@ async fn real_android_ambient_ownership() -> anyhow::Result<()> {
             let witness_root = repo.join(".cache/android-playback").join(format!("native-{run_id}-ambient"));
             let witness: ViewerWitness = read_witness(&witness_root.join("ambient-start-loss.json")).await?;
             let stop: ViewerWitness = read_witness(&witness_root.join("ambient-stop-loss.json")).await?;
+            let renewal: ViewerWitness = read_witness(&witness_root.join("ambient-renewal-loss.json")).await?;
             let seek: SeekWitness = read_witness(&witness_root.join("ambient-seek-loss.json")).await?;
-            anyhow::ensure!(witness.start != seek.start && stop.start != seek.start && stop.start != witness.start,
+            let distinct = std::collections::HashSet::from([witness.start, seek.start, stop.start, renewal.start]);
+            anyhow::ensure!(distinct.len() == 4,
                 "Android ambient fault stages must own separate viewers");
             tokio::time::timeout(Duration::from_secs(15), async {
                 loop {
@@ -149,7 +166,9 @@ async fn real_android_ambient_ownership() -> anyhow::Result<()> {
             anyhow::ensure!(stop_loss == 1, "Android ambient Stop loss must settle the exact single viewer and output");
             let seek_loss = released_seek(&db.pool, channel, seek).await?;
             anyhow::ensure!(seek_loss == 1, "Android ambient seek loss must settle its exact viewer, operation and outputs");
-            let fault_viewers = loss + seek_loss + stop_loss;
+            let renewal_loss = released_viewer(&db.pool, channel, renewal).await?;
+            anyhow::ensure!(renewal_loss == 1, "Android ambient renewal loss must settle the exact single viewer and output");
+            let fault_viewers = loss + seek_loss + stop_loss + renewal_loss;
             anyhow::ensure!(commands-fault_viewers == 10 && released-fault_viewers == 10 && diagnostic-fault_viewers == 10 && unsettled == 0, "ambient companion exact viewer/diagnostic/settlement attribution differs");
             let ambient: i64 = sqlx::query_scalar("SELECT count(*) FROM play_sessions WHERE playback_mode='ambient'").fetch_one(&db.pool).await?;
             anyhow::ensure!(ambient-fault_viewers == 9, "ambient and interactive viewer attribution differs");
@@ -162,7 +181,7 @@ async fn real_android_ambient_ownership() -> anyhow::Result<()> {
             anyhow::ensure!(personal == 1 && attributed == 1, "ambient mutated personal history outside the independently attributed interactive viewer");
             let changes: i64 = sqlx::query_scalar("SELECT count(*) FROM playback_vod_operations WHERE action='seek' AND state='completed'").fetch_one(&db.pool).await?;
             anyhow::ensure!(changes-seek_loss == 1, "ambient must preserve both exact same-viewer seeks");
-            println!("VOD_ANDROID_AMBIENT_RESULT real_postgres=true real_native=true core_viewers=10 core_ambient=9 lost_start_viewers=1 lost_seek_viewers=1 lost_stop_viewers=1 completed_seeks=2 personal_interactive=1 sentinel_unchanged=true unsettled=0 resources_released=true");
+            println!("VOD_ANDROID_AMBIENT_RESULT real_postgres=true real_native=true core_viewers=10 core_ambient=9 lost_start_viewers=1 lost_seek_viewers=1 lost_stop_viewers=1 lost_renewal_viewers=1 completed_seeks=2 personal_interactive=1 sentinel_unchanged=true unsettled=0 resources_released=true");
             Ok(())
         }.await;
         let cleanup = f.close().await;

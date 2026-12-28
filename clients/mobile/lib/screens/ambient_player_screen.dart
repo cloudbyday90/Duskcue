@@ -212,9 +212,16 @@ class _AmbientPlayerScreenState extends ConsumerState<AmbientPlayerScreen> {
                         const SizedBox(height: 8),
                         Text(
                           _problem ??
-                              (_status.withdrawalPending
-                                  ? 'Check status to confirm channel cleanup.'
-                                  : 'Playback needs attention. Check status or stop the channel.'),
+                              switch (_status.error) {
+                                'lease_uncertain' =>
+                                  'Check status before playing again, or stop the channel.',
+                                'lease_expired' =>
+                                  'Select Stop channel to finish cleanup.',
+                                _ =>
+                                  _status.withdrawalPending
+                                      ? 'Check status to confirm channel cleanup.'
+                                      : 'Playback needs attention. Check status or stop the channel.',
+                              },
                           style: TextStyle(color: theme.colorScheme.error),
                         ),
                       ],
@@ -242,6 +249,7 @@ class _AmbientPlayerScreenState extends ConsumerState<AmbientPlayerScreen> {
                                   _stopping ||
                                       _failedRead ||
                                       !_status.isActive ||
+                                      _status.requiresPlay ||
                                       _status.cleanupPending ||
                                       _status.state == 'uncertain'
                                   ? null
@@ -323,6 +331,12 @@ class _AmbientPlayerScreenState extends ConsumerState<AmbientPlayerScreen> {
   String _label() {
     if (_status.cleanupPending && _status.state == 'idle') {
       return 'Channel cleanup is not yet confirmed';
+    }
+    if (_status.error == 'lease_uncertain') {
+      return 'Playback authorization is uncertain';
+    }
+    if (_status.error == 'lease_expired') {
+      return 'Playback authorization ended';
     }
     return switch (_status.state) {
       'ready' =>

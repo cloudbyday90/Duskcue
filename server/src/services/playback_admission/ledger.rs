@@ -62,15 +62,14 @@ impl Ledger {
             database::instance(conn,self.instance,true).await?;
             policy::fence(conn).await?;
             database::household(conn,request.actor.user).await?;
-            let now:DateTime<Utc>=sqlx::query_scalar("SELECT clock_timestamp()").fetch_one(&mut *conn).await?;
             if let Some(mut row)=database::row(conn,request.id).await? {
                 if row.fingerprint!=fingerprint || row.household_id!=request.actor.user {return Err(AdmissionError::Conflict);}
                 super::vod::matches(conn,request.id,binding).await?;
-                if row.state=="held" && (row.deadline<=now || authority::verify(conn,&self.key,self.idle.current(),request,Some(&row)).await.is_err()) {
+                if row.state=="held" && (row.deadline<=row.observed_at || authority::verify(conn,&self.key,self.idle.current(),request,Some(&row)).await.is_err()) {
                     sqlx::query("UPDATE playback_reservations SET state='retiring' WHERE id=$1 AND state='held'").bind(row.id).execute(&mut *conn).await?;
                     row.state="retiring".into();
                 }
-                return row.receipt(now,false,self.instance);
+                return row.receipt(false,self.instance);
             }
             if !allow_insert {super::retention::database::missing(conn,request.id).await?;return Err(AdmissionError::Indeterminate);}
             let cap=policy::ceiling(conn,request.actor.user).await?;
@@ -94,7 +93,7 @@ impl Ledger {
                 .bind(request.id).bind(self.instance).bind(request.actor.user).bind(fingerprint).bind(if is_live {"live"} else {"vod"})
                 .bind(verified.assignment).bind(verified.generation).bind(verified.key).execute(&mut *conn).await?;
             if let Some(binding)=binding {super::vod::insert(conn,request.id,binding).await?;}
-            database::row(conn,request.id).await?.ok_or(AdmissionError::Storage)?.receipt(now,true,self.instance)
+            database::row(conn,request.id).await?.ok_or(AdmissionError::Storage)?.receipt(true,self.instance)
         }).await
     }
 
@@ -150,7 +149,7 @@ impl Ledger {
         database::row(conn, request.id)
             .await?
             .ok_or(AdmissionError::Storage)?
-            .receipt(now, false, self.instance)
+            .receipt(false, self.instance)
     }
 
     pub async fn retire(&self, request: Request, release: bool) -> Result<(), AdmissionError> {

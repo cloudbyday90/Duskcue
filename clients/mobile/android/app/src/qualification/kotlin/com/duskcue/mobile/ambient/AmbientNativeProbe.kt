@@ -30,6 +30,7 @@ internal class AmbientNativeProbe(private val context: Context) {
             fun verify(name: String, action: () -> Unit) { try { action() } catch (_: Throwable) { throw AmbientFailure("probe_$name") } }
             verify("wire", ::wire)
             verify("settlement") { verifySettlementReceipts(timers) }
+            verify("renewal") { verifyRenewal(timers) }
             verify("clock", ::clock)
             verify("hls", ::playlists)
             verify("unsupported_sources") { unsupportedSources(timers) }
@@ -58,7 +59,7 @@ internal class AmbientNativeProbe(private val context: Context) {
                 } finally { old.cancel(); next.cancel(); queued.cancel(); restarted.cancel() }
             }
             verify("tls") { ambientTlsProbe(fixture, timers) }
-            return mapOf("strict_wire" to true, "strict_settlement" to true, "uuidv7_clock" to true, "atomic_hls" to true,
+            return mapOf("strict_wire" to true, "strict_settlement" to true, "strict_renewal" to true, "uuidv7_clock" to true, "atomic_hls" to true,
                 "retained_operations" to true, "joined_loaders" to true, "atomic_journal" to true,
                 "native_http" to true, "native_tls" to true, "retained_io" to true, "terminal_publication" to true, "notification_identity" to true,
                 "tls_name_refused" to true, "unsupported_sources_refused" to true, "strict_formats" to true, "lost_post_count" to requests)

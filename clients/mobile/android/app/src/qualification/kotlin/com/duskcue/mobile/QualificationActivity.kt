@@ -57,6 +57,29 @@ class QualificationActivity : MainActivity() {
                     "storageRestore" -> { storage.restore(); result.success(null) }
                     "ambientFixtureCa" -> result.success(resources.openRawResource(R.raw.ambient_fixture_ca).use { it.readNBytes(4096) })
                     "ambientHostReleased" -> result.success(AmbientApplication.owner(applicationContext).host == null)
+                    "ambientLeaseDiagnostics" -> {
+                        val owner = AmbientApplication.owner(applicationContext)
+                        result.success(synchronized(owner.lock) {
+                            val rt = owner.runtime
+                            mapOf("lost" to (rt?.leaseLost == true), "lease_idle" to (rt?.lease?.idle() == true),
+                                "journal_idle" to (!owner.journal.pending() && !owner.journal.failed),
+                                "output_closed" to (rt?.output == null && owner.outputs.isEmpty()),
+                                "quarantined" to owner.quarantined, "network_failed" to owner.http.failed,
+                                "network_idle" to owner.http.drainRegular().isDone, "cleanup_idle" to (owner.cleanup.count() == 0),
+                                "sample_idle" to (owner.sampling.count() == 0), "checkpoint_idle" to (owner.checkpoints.count() == 0))
+                        })
+                    }
+                    "ambientLeaseDetached" -> {
+                        val owner = AmbientApplication.owner(applicationContext)
+                        result.success(synchronized(owner.lock) {
+                            val rt = owner.runtime
+                            rt != null && rt.leaseLost && rt.requiresPlay && rt.lease?.idle() == true &&
+                                rt.output == null && rt.sample == null && owner.mediaSession() == null &&
+                                owner.outputs.isEmpty() && owner.cleanup.count() == 0 && owner.sampling.count() == 0 &&
+                                owner.checkpoints.count() == 0 && owner.http.drainRegular().isDone &&
+                                !owner.quarantined && !owner.http.failed
+                        })
+                    }
                     "ambientJournalStart", "ambientJournalSeek", "ambientJournalStop" -> {
                         AmbientApplication.owner(applicationContext).journal.read().result.whenComplete { record, error ->
                             Handler(Looper.getMainLooper()).post {

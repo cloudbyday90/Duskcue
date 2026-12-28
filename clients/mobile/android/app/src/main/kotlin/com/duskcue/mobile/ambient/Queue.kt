@@ -54,7 +54,7 @@ internal fun AmbientOwner.open(rt: AmbientRuntime, after: String? = null) {
     val reply = rt.protocol.call("POST", "/api/v1/playback-commands", JSONObject()
         .put("protocol", PROTOCOL).put("request_id", record.start).put("selection", selection.json()))
     demand(reply.status == 202)
-    adopt(rt, rt.protocol.receipt(reply, record.start))
+    adopt(rt, rt.protocol.receipt(reply, record.start, accepted = true))
     monitor(rt, once = false)
     if (rt.phase == "ready" && !rt.requiresPlay) attach(rt)
 }
@@ -68,29 +68,31 @@ private fun AmbientOwner.legacyFallback(rt: AmbientRuntime) {
     fallback = null
 }
 
-internal fun AmbientOwner.adopt(rt: AmbientRuntime, receipt: AmbientReceipt) {
-    demand(current(rt), "scope_changed")
+internal fun AmbientOwner.adopt(rt: AmbientRuntime, receipt: AmbientReceipt, completedSeek: String? = null) {
+    demand(commandCurrent(rt), "scope_changed")
     val record = rt.record ?: throw AmbientFailure("no_viewer")
     val ready = receipt.ready
     if (ready != null) {
-        demand(ready.item == rt.selection?.item && (rt.ready == null || ready.file == rt.ready!!.file && ready.session == rt.ready!!.session))
+        demand(ready.item == rt.selection?.item)
+        ready.verifyContinuity(record, rt.ready, completedSeek)
         if (ready.output != record.output) { rt.checkpointSequence = 0; rt.checkpointState = ""; rt.sample = null }
-        save(rt, record.copy(output = ready.output, operation = null, phase = "active"))
-        rt.ready = ready
+        val next = record.copy(output = ready.output, operation = null, phase = "active")
+        if (next != record) save(rt, next)
     }
-    rt.deadline = receipt.deadline
-    rt.phase = receipt.state
-    if (receipt.deadline != null && receipt.state in setOf("ready", "preparing", "changing", "unavailable")) {
-        if (rt.lease == null) rt.lease = AmbientLease(timers, renewal, clock,
-            remaining = { if (!current(rt) || rt.cleanupOnly) -1 else rt.deadline?.let(clock::remaining) ?: -1 },
-            renew = {
-                val id = rt.record?.start ?: throw AmbientFailure("no_viewer")
-                val reply = rt.protocol.call("POST", commandPath(id, "/renew"), JSONObject(), renew = true)
-                demand(current(rt), "scope_changed")
-                rt.deadline = rt.protocol.renewed(reply, id)
-            }, uncertain = { error -> fail(rt, AmbientFailure("lease_uncertain", retryMs = ambientFailure(error)?.retryMs ?: 0)) })
-        rt.lease!!.start()
-    } else rt.lease?.stop()
+    synchronized(lock) {
+        demand(commandCurrent(rt), "scope_changed")
+        if (ready != null) rt.ready = ready
+        rt.deadline = receipt.deadline
+        rt.phase = receipt.state
+        if (rt.leaseLost && receipt.state in setOf("released", "withdrawn", "failed", "stopping", "cleanup_uncertain")) {
+            rt.cleanupOnly = true
+            rt.phase = "cleanup"
+            rt.error = "lease_expired"
+        }
+        if (!rt.leaseLost && receipt.deadline != null && receipt.state in setOf("ready", "preparing", "changing", "unavailable")) {
+            startRenewal(rt)
+        } else rt.lease?.stop()
+    }
     emit()
 }
 
@@ -104,28 +106,34 @@ internal fun AmbientOwner.attach(rt: AmbientRuntime) {
     }
     demand(rt.output == null && !quarantined, "ambient_cleanup_pending")
     val start = rt.record!!.start
-    val output = AmbientOutput(context, start, ready, rt.identity, rt.record!!.scope, rt.name, timers, http,
+    lateinit var output: AmbientOutput
+    fun attached() = rt.output === output && outputCurrent(rt, ready.output)
+    output = AmbientOutput(context, start, ready, rt.identity, rt.record!!.scope, rt.name, timers, http,
         object : AmbientControls {
             override fun playing(value: Boolean) = synchronized(lock) {
-                demand(runtime === rt && rt.record?.output == ready.output && rt.output?.ready?.output == ready.output, "stale_output")
+                demand(attached(), "stale_output")
                 action(if (value) "play" else "pause")
             }
             override fun stop() = synchronized(lock) {
-                demand(current(rt) && rt.record?.output == ready.output && rt.output?.ready?.output == ready.output, "stale_output")
+                demand(attached(), "stale_output")
                 this@attach.stop()
             }
             override fun seek(position: Long) = synchronized(lock) {
-                demand(outputCurrent(rt, ready.output), "stale_output")
+                demand(attached(), "stale_output")
                 action("seek", position)
             }
-            override fun available() = outputCurrent(rt, ready.output) && !quarantined
+            override fun available() = attached() && !quarantined
             override fun seekable() = !rt.busy
-        }, current = { outputCurrent(rt, ready.output) }, playIntent = { rt.playIntent },
-        ended = { advance(rt) }, failed = { error -> fail(rt, error) })
-    rt.output = output
-    synchronized(lock) { outputs.add(output) }
+        }, current = { attached() }, playIntent = { rt.playIntent },
+        ended = { synchronized(lock) { if (attached()) advance(rt) } },
+        failed = { error -> synchronized(lock) { if (attached()) fail(rt, error) } })
+    synchronized(lock) {
+        demand(commandCurrent(rt) && outputCurrent(rt, ready.output) && rt.output == null && !quarantined, "stale_output")
+        rt.output = output
+        outputs.add(output)
+    }
     output.attach().get(30, TimeUnit.SECONDS)
-    demand(outputCurrent(rt, ready.output), "stale_output")
+    demand(attached(), "stale_output")
     showOutput(rt)
     scheduleSamples(rt)
 }

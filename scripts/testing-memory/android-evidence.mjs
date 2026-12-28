@@ -62,7 +62,7 @@ export async function androidToolInputs(workspace) {
     for (const name of ['android-app.mjs', 'android-stage.mjs', 'android-boot.mjs', 'android-evidence.mjs', 'android-owner.mjs',
         'android-runtime.mjs', 'android-scope-app.mjs', 'android-relay-app.mjs', 'android-relay-witness.mjs',
         'android-ambient-app.mjs', 'android-ambient-policy.mjs', 'android-ambient-start-loss.mjs',
-        'android-ambient-seek-loss.mjs', 'android-ambient-stop-loss.mjs', 'android-diagnostics.mjs',
+        'android-ambient-seek-loss.mjs', 'android-ambient-stop-loss.mjs', 'android-ambient-renewal-loss.mjs', 'android-diagnostics.mjs',
         'android-driver-bootstrap.mjs', 'android-driver-inputs.mjs',
         'android-stage-budget.mjs', 'android-vm-identity.mjs', 'android-vm-probe.mjs', 'android-app-logs.mjs', 'android-adb-policy.mjs',
         'android-fault-stage.mjs', 'android-fault-gateway.mjs', 'android-fault-policy.mjs', 'android-sdk.mjs', 'presets.mjs', 'qualify-vod-output.mjs', 'owned-process.mjs']) {

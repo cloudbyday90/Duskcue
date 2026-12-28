@@ -70,7 +70,8 @@ internal class AmbientProtocol(
         return http.call(identity, if (cleanup) null else actual, method, path, body, etag,
             if (cleanup) HttpPurpose.CLEANUP else if (renew) HttpPurpose.RENEW else HttpPurpose.COMMAND) { current(cleanup) }
     }
-    fun receipt(reply: AmbientReply, start: String): AmbientReceipt {
+    fun receipt(reply: AmbientReply, start: String, accepted: Boolean = false): AmbientReceipt {
+        demand(reply.status == if (accepted) 202 else 200)
         val value = reply.body
         demand(value.text("protocol") == PROTOCOL && value.uuid("request_id", true) == start)
         expectedResource(identity.origin, value.text("status_url"), commandPath(start))
@@ -79,7 +80,9 @@ internal class AmbientProtocol(
         demand(state in setOf("unknown", "preparing", "ready", "changing", "unavailable", "uncertain", "stopping", "released", "failed", "withdrawing", "withdrawn", "cleanup_uncertain"))
         clock.observe(value.instant("observed_at"), reply.began)
         val deadline = if (value.isNull("lease_deadline")) null else value.instant("lease_deadline")
-        if (deadline != null) demand(clock.remaining(deadline) in 1..60000, "lease_uncertain")
+        if (deadline != null && state != "stopping" && state != "cleanup_uncertain") {
+            demand(clock.remaining(deadline) in 1..60000, "lease_uncertain")
+        }
         val ready = if (state == "ready") AmbientReady.parse(value.getJSONObject("ready")) else null
         if (ready != null) {
             demand(deadline != null)
@@ -105,12 +108,16 @@ internal class AmbientProtocol(
         return status == "settled"
     }
     fun renewed(reply: AmbientReply, start: String): Long {
+        demand(reply.status == 200)
         val value = reply.body
         demand(value.text("protocol") == PROTOCOL && value.uuid("request_id", true) == start && value.text("status") == "renewed")
         expectedResource(identity.origin, value.text("status_url"), commandPath(start))
-        clock.observe(value.instant("observed_at"), reply.began)
+        val observed = value.instant("observed_at")
         val deadline = value.instant("lease_deadline")
-        demand(clock.remaining(deadline) in 1..60000, "lease_uncertain")
+        val elapsed = clock.now() - reply.began
+        val duration = deadline - observed
+        demand(duration in 1..60000 && elapsed >= 0 && elapsed < duration, "lease_uncertain")
+        clock.observe(observed, reply.began)
         return deadline
     }
 }

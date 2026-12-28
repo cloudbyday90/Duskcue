@@ -15,6 +15,7 @@ import { ambientFlags, ambientStages } from './android-ambient-policy.mjs';
 import { ambientStartLossStage, ambientStartWitnessPath } from './android-ambient-start-loss.mjs';
 import { ambientSeekLossStage, ambientSeekWitnessPath } from './android-ambient-seek-loss.mjs';
 import { ambientStopLossStage, ambientStopWitnessPath } from './android-ambient-stop-loss.mjs';
+import { ambientRenewalLossStage } from './android-ambient-renewal-loss.mjs';
 
 const id = '019a35de-1234-7000-8000-123456789abc';
 const root = `/api/v1/playback-commands/${id}`;
@@ -66,7 +67,8 @@ test('ambient gateway confines channels and uses verified TLS without changing n
         await assert.rejects(secure(`/api/v1/ambient-channels/${id}/next`, { trusted: false }));
         await assert.rejects(secure(`/api/v1/ambient-channels/${id}/next`, { hostname: 'canary.invalid' }));
         assert.deepEqual(seen, [`/api/v1/ambient-channels/${id}/next`]);
-        assert.equal(ambientStages.length, 10);
+        assert.equal(ambientStages.length, 11);
+        assert.equal(ambientStages[0], ambientRenewalLossStage);
         assert.deepEqual(ambientStages.slice(-3), [ambientStartLossStage, ambientSeekLossStage, ambientStopLossStage]);
         assert.ok(!ambientFlags('ambient-cold-retain').includes('confirmed_cleanup'));
         assert.ok(ambientFlags('ambient-cold-restore').includes('confirmed_cleanup'));
