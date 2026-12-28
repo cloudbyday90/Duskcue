@@ -5,7 +5,11 @@
 use super::{control, database, ownership::Viewer};
 use crate::{
     domains::playback,
-    services::playback_admission::{AdmissionError, AdmissionOwner, vod::revisions},
+    services::playback_admission::{
+        AdmissionError, AdmissionOwner,
+        observation::{self, Phase, Retirement},
+        vod::revisions,
+    },
     state::AppState,
 };
 use std::sync::{Arc, atomic::Ordering};
@@ -134,9 +138,12 @@ impl Viewer {
             output.clean(state, owner).await?;
         }
         let request = self.prepared.request;
-        owner.sql(true,move|conn|Box::pin(async move {
+        owner.retirement_sql(Retirement::History,move|conn|Box::pin(async move {
+            observation::phase(Phase::Authority);
             crate::services::playback_admission::vod::cleanup_lock(conn,request.actor.user).await?;
+            observation::phase(Phase::Snapshot);
             let row=database::read(conn,request.id).await?.ok_or(AdmissionError::Storage)?;
+            observation::phase(Phase::Transition);
             revisions::complete(conn,request.id).await?;
             if let (Some(id),Some(started))=(row.history_id,row.history_started_at) {
                 let exists:bool=sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM play_sessions WHERE id=$1 AND started_at=$2 AND user_id=$3)").bind(id).bind(started).bind(request.actor.user).fetch_one(&mut *conn).await?;

@@ -104,6 +104,7 @@ impl Ledger {
         binding: Option<super::vod::Binding>,
     ) -> Result<Receipt, AdmissionError> {
         database::transaction(&self.pool, async |conn| {
+            super::observation::phase(super::observation::Phase::Authority);
             self.check_on(conn, request, renew, binding).await
         })
         .await
@@ -155,10 +156,14 @@ impl Ledger {
     pub async fn retire(&self, request: Request, release: bool) -> Result<(), AdmissionError> {
         let fingerprint = request.encode()?;
         database::transaction(&self.pool,async |conn| {
+            super::observation::phase(super::observation::Phase::Instance);
             database::instance(conn,self.instance,false).await?;
-            sqlx::query("SELECT id FROM users WHERE id=$1 FOR NO KEY UPDATE").bind(request.actor.user).execute(&mut *conn).await?;
+            super::observation::phase(super::observation::Phase::Authority);
+            database::lock_household(conn, request.actor.user).await?;
+            super::observation::phase(super::observation::Phase::Snapshot);
             let Some(row)=database::row(conn,request.id).await? else {return Ok(());};
             if row.instance_id!=self.instance || row.fingerprint!=fingerprint {return Err(AdmissionError::Conflict);}
+            super::observation::phase(super::observation::Phase::Transition);
             if release {
                 super::vod::revisions::complete(conn,request.id).await?;
                 sqlx::query("UPDATE playback_vod_commands SET resources_completed=true,state=CASE WHEN state='preparing' THEN 'failed' WHEN state='ready' THEN 'stopping' ELSE state END WHERE reservation_id=$1").bind(request.id).execute(&mut *conn).await?;

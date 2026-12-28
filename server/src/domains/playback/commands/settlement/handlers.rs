@@ -26,7 +26,7 @@ use uuid::Uuid;
 
 pub async fn withdraw(
     State(state): State<AppState>,
-    CleanupActor(scope): CleanupActor,
+    actor: CleanupActor,
     path: Result<Path<Uuid>, PathRejection>,
     request: Request,
 ) -> Result<(StatusCode, HeaderMap, Json<SettlementResponse>), CommandError> {
@@ -46,7 +46,7 @@ pub async fn withdraw(
     if body.protocol != PROTOCOL {
         return Err(CommandError::Invalid);
     }
-    let response = service::withdraw(&state, scope, id).await?;
+    let response = service::withdraw(&state, actor.scope, id, Some(actor.credential)).await?;
     let mut headers = HeaderMap::new();
     headers.insert(
         header::LOCATION,

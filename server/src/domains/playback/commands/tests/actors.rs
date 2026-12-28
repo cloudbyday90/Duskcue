@@ -111,6 +111,9 @@ pub(super) async fn sessions(db: &Database) -> anyhow::Result<()> {
         let context=binding(&db.pool,peer).await?;
         let response=f.client.get(format!("{}/api/v1/playback-commands/{id}",f.url)).header("cookie",format!("session={token}")).header("x-session-context",context).send().await?;
         anyhow::ensure!(response.status()==StatusCode::CONFLICT);
+        let response=f.client.post(format!("{}/api/v1/playback-commands/{id}/stop",f.url))
+            .header("cookie",format!("session={token}")).json(&serde_json::json!({})).send().await?;
+        anyhow::ensure!(response.status()==StatusCode::CONFLICT);
         let other=fixture::Fixture::new(db).await?;
         sqlx::query("UPDATE users SET streaming_policy_id=$2 WHERE id=$1").bind(other.actor.user).bind(f.policy).execute(&db.pool).await?;
         let token=crate::domains::auth::service::generate_session_token();

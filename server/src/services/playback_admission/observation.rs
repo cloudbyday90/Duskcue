@@ -17,9 +17,34 @@ pub(crate) enum Stage {
     Projection,
 }
 
-pub(super) enum Read {
+pub(super) enum Transaction {
     Settlement,
     Readiness(Stage),
+    Retirement(Retirement),
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum Retirement {
+    Authentication,
+    Stop,
+    Status,
+    OperationStatus,
+    MonitorCheck,
+    MonitorMark,
+    MonitorRelease,
+    ResourceMark,
+    ResourceRelease,
+    DrainRelease,
+    History,
+}
+
+impl Retirement {
+    pub(super) async fn observe<T>(
+        self,
+        future: impl Future<Output = Result<T, AdmissionError>>,
+    ) -> Result<T, AdmissionError> {
+        transaction(Transaction::Retirement(self), future).await
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -74,6 +99,7 @@ pub(crate) enum Phase {
     Authority,
     Compatibility,
     Snapshot,
+    Transition,
     Commit,
 }
 
@@ -81,6 +107,8 @@ struct Trace {
     current: Phase,
     started: Instant,
     cleanup_started: Option<Instant>,
+    household_started: Option<Instant>,
+    household_acquired: Option<Instant>,
     elapsed_ms: [u32; Phase::Commit as usize + 1],
     cause: Option<&'static str>,
 }
@@ -139,19 +167,36 @@ pub(super) fn cleanup() {
     let _ = TRACE.try_with(|trace| trace.borrow_mut().cleanup_started = Some(Instant::now()));
 }
 
+pub(super) fn household_started() {
+    let _ = TRACE.try_with(|trace| trace.borrow_mut().household_started = Some(Instant::now()));
+}
+
+pub(super) fn household_acquired() {
+    let _ = TRACE.try_with(|trace| trace.borrow_mut().household_acquired = Some(Instant::now()));
+}
+
 pub(super) async fn transaction<T>(
-    read: Read,
+    operation: Transaction,
     future: impl Future<Output = Result<T, AdmissionError>>,
 ) -> Result<T, AdmissionError> {
-    if matches!(read, Read::Settlement)
-        && !tracing::enabled!(target: "duskcue::settlement", tracing::Level::DEBUG)
-    {
+    let enabled = match operation {
+        Transaction::Settlement => {
+            tracing::enabled!(target: "duskcue::settlement", tracing::Level::DEBUG)
+        }
+        Transaction::Retirement(_) => {
+            tracing::enabled!(target: "duskcue::retirement", tracing::Level::DEBUG)
+        }
+        Transaction::Readiness(_) => true,
+    };
+    if !enabled {
         return future.await;
     }
     let trace = RefCell::new(Trace {
         current: Phase::Acquire,
         started: Instant::now(),
         cleanup_started: None,
+        household_started: None,
+        household_acquired: None,
         elapsed_ms: [0; Phase::Commit as usize + 1],
         cause: None,
     });
@@ -169,6 +214,7 @@ pub(super) async fn transaction<T>(
                     authority_ms,
                     compatibility_ms,
                     snapshot_ms,
+                    transition_ms,
                     commit_ms,
                 ] = trace.elapsed_ms;
                 let cleanup_ms = trace
@@ -176,7 +222,14 @@ pub(super) async fn transaction<T>(
                     .map_or(0, |start| start.elapsed().as_millis() as u64);
                 let cause = trace.cause.unwrap_or("none");
                 let error = result.as_ref().err();
-                if let Read::Readiness(stage) = read {
+                if let Transaction::Retirement(step) = operation {
+                    let end = trace.cleanup_started.unwrap_or_else(Instant::now);
+                    let household_ms = trace.household_started.map(|start| trace.household_acquired.unwrap_or(end).duration_since(start).as_millis() as u64);
+                    let after_lock_ms = trace.household_acquired.map(|start| end.duration_since(start).as_millis() as u64);
+                    tracing::debug!(target: "duskcue::retirement", ?step, phase = ?trace.current, cause, ?error,
+                        acquire_ms, begin_ms, authentication_ms, instance_ms, authority_ms, household_ms, after_lock_ms,
+                        snapshot_ms, transition_ms, commit_ms, cleanup_ms, "retirement transaction");
+                } else if let Transaction::Readiness(stage) = operation {
                     tracing::debug!(target: "duskcue::readiness", ?stage, phase = ?trace.current,
                         cause, ?error, acquire_ms, begin_ms, authority_ms, snapshot_ms,
                         commit_ms, cleanup_ms, "readiness transaction");

@@ -3,7 +3,6 @@
 // Licensed under AGPL-3.0. See LICENSE for details.
 
 use super::{
-    database,
     error::CommandError,
     representation, settlement, starting,
     types::{RenewalResponse, StartRequest, StatusResponse},
@@ -42,8 +41,7 @@ pub async fn start(
                     state.transcode_manager.output.fail();
                 }
                 if !registered? {
-                    return representation::status(&state, &owner, scope, id, false, Some(hash))
-                        .await;
+                    return representation::reconcile_start(&state, &owner, scope, id, hash).await;
                 }
                 let prepared = starting::prepare(&state, &owner, scope, intent, deadline).await?;
                 let request = prepared.request;
@@ -86,17 +84,17 @@ pub async fn start(
                         state.vod_commands.remove(&viewer)?;
                     }
                     Err(AdmissionError::Indeterminate) => {
-                        let _ = settlement::withdraw(&state, scope, id).await;
+                        let _ = settlement::withdraw(&state, scope, id, None).await;
                         state.vod_commands.remove(&viewer)?;
                         return Err(AdmissionError::Indeterminate);
                     }
                     Err(error) => {
-                        let _ = settlement::withdraw(&state, scope, id).await;
+                        let _ = settlement::withdraw(&state, scope, id, None).await;
                         state.vod_commands.remove(&viewer)?;
                         return Err(error);
                     }
                 }
-                representation::status(&state, &owner, scope, id, false, Some(hash)).await
+                representation::reconcile_start(&state, &owner, scope, id, hash).await
             }
             .await;
             Ok(result)
@@ -141,7 +139,7 @@ pub async fn renew(
         .playback_admission
         .get()
         .ok_or(CommandError::Unavailable)?;
-    let (_, request) = representation::load(state, owner, scope, id, false)
+    let (_, request) = representation::load(state, owner, scope, id)
         .await?
         .ok_or(CommandError::Conflict)?;
     if let Some(viewer) = state.vod_commands.get(id)
@@ -159,69 +157,4 @@ pub async fn renew(
         observed_at: receipt.observed_at,
         lease_deadline: receipt.deadline,
     })
-}
-
-pub async fn stop(
-    state: &AppState,
-    scope: Scope,
-    id: Uuid,
-) -> Result<StatusResponse, CommandError> {
-    let owner = state
-        .playback_admission
-        .get()
-        .ok_or(CommandError::Unavailable)?;
-    let Some((row, request)) = representation::load(state, owner, scope, id, true).await? else {
-        return Err(CommandError::Conflict);
-    };
-    let mut observed = row.observed_at;
-    let result = if row.instance_id == owner.instance() && row.reservation_state != "released" {
-        let idle = state.runtime_config.load().auth.session_idle_timeout_hours;
-        observed=owner.sql(true,move|conn|Box::pin(async move {
-            database::cleanup_context(conn,scope,idle).await?;
-            let row=database::read_scoped(conn,id,Some(scope.user)).await?.ok_or(AdmissionError::Conflict)?;
-            database::actor(id,&row,scope,0,true)?;
-            sqlx::query("UPDATE playback_reservations SET state='retiring' WHERE id=$1 AND state='held'").bind(id).execute(&mut *conn).await?;
-            sqlx::query("UPDATE playback_vod_commands SET state='stopping' WHERE reservation_id=$1 AND state IN ('preparing','ready')").bind(id).execute(&mut *conn).await?;
-            Ok(sqlx::query_scalar("SELECT clock_timestamp()").fetch_one(conn).await?)
-        })).await?;
-        owner.stop(request.id)?;
-        if let Some(viewer) = state.vod_commands.get(id) {
-            viewer.retry.notify_one();
-        }
-        "stopping"
-    } else if row.reservation_state == "released" {
-        if row.state == "failed" {
-            "failed"
-        } else {
-            "released"
-        }
-    } else {
-        "uncertain"
-    };
-    let mut receipt = StatusResponse::receipt(id, result, observed, None);
-    receipt.status_url = format!("/api/v1/playback-commands/{id}/retirement");
-    Ok(receipt)
-}
-
-pub async fn retirement(
-    state: &AppState,
-    scope: Scope,
-    id: Uuid,
-) -> Result<StatusResponse, CommandError> {
-    let owner = state
-        .playback_admission
-        .get()
-        .ok_or(CommandError::Unavailable)?;
-    let Some((row, _)) = representation::load(state, owner, scope, id, true).await? else {
-        return Err(CommandError::Conflict);
-    };
-    if row.instance_id == owner.instance()
-        && row.reservation_state == "held"
-        && row.deadline > row.observed_at
-    {
-        return Err(CommandError::Conflict);
-    }
-    let mut response = representation::status(state, owner, scope, id, true, None).await?;
-    response.status_url = format!("/api/v1/playback-commands/{id}/retirement");
-    Ok(response)
 }

@@ -151,7 +151,11 @@ impl AdmissionOwner {
         let entries = self.entries()?;
         for entry in entries {
             if !entry.attached.load(Ordering::SeqCst) || entry.completed.load(Ordering::SeqCst) {
-                if self.ledger.retire(entry.request, true).await.is_ok() {
+                if super::observation::Retirement::DrainRelease
+                    .observe(self.ledger.retire(entry.request, true))
+                    .await
+                    .is_ok()
+                {
                     self.remove(entry.request.id);
                 } else {
                     self.failed.store(true, Ordering::SeqCst);

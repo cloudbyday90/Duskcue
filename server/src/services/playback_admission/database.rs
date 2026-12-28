@@ -87,12 +87,25 @@ pub(super) async fn instance(
 }
 
 pub(super) async fn household(conn: &mut PgConnection, id: Uuid) -> Result<(), AdmissionError> {
-    sqlx::query_scalar::<_, Uuid>("SELECT id FROM users WHERE id=$1 FOR NO KEY UPDATE")
-        .bind(id)
-        .fetch_optional(conn)
+    lock_household(conn, id)
         .await?
         .ok_or(AdmissionError::Authority)?;
     Ok(())
+}
+
+pub(super) async fn lock_household(
+    conn: &mut PgConnection,
+    id: Uuid,
+) -> Result<Option<Uuid>, AdmissionError> {
+    observation::household_started();
+    let found = sqlx::query_scalar::<_, Uuid>("SELECT id FROM users WHERE id=$1 FOR NO KEY UPDATE")
+        .bind(id)
+        .fetch_optional(conn)
+        .await?;
+    if found.is_some() {
+        observation::household_acquired();
+    }
+    Ok(found)
 }
 
 pub(super) async fn row(conn: &mut PgConnection, id: Uuid) -> Result<Option<Row>, AdmissionError> {

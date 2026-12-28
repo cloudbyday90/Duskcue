@@ -54,14 +54,6 @@ pub(super) async fn read_scoped(
         .bind(id).bind(user).fetch_optional(conn).await?)
 }
 
-pub(super) async fn cleanup_context(
-    conn: &mut PgConnection,
-    scope: Scope,
-    idle: Option<i32>,
-) -> Result<(), AdmissionError> {
-    cleanup_session(conn, scope, idle, None).await
-}
-
 pub(super) async fn cleanup_session(
     conn: &mut PgConnection,
     scope: Scope,

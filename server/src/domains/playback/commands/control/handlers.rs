@@ -128,16 +128,16 @@ pub(in crate::domains::playback::commands) async fn operation(
     path: Result<Path<(Uuid, Uuid)>, PathRejection>,
 ) -> Result<Response, CommandError> {
     let (id, operation) = target(path)?;
-    json(database::status(&state, scope(&user, &headers)?, id, operation, false).await?)
+    json(database::status(&state, scope(&user, &headers)?, id, operation, None).await?)
 }
 
 pub(in crate::domains::playback::commands) async fn retirement(
     State(state): State<AppState>,
-    super::super::cleanup_auth::CleanupActor(scope): super::super::cleanup_auth::CleanupActor,
+    actor: super::super::cleanup_auth::CleanupActor,
     path: Result<Path<(Uuid, Uuid)>, PathRejection>,
 ) -> Result<Response, CommandError> {
     let (id, operation) = target(path)?;
-    json(database::status(&state, scope, id, operation, true).await?)
+    json(database::status(&state, actor.scope, id, operation, Some(actor.credential)).await?)
 }
 
 pub(in crate::domains::playback::commands) async fn checkpoint(

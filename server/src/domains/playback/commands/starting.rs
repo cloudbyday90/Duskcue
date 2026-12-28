@@ -56,7 +56,7 @@ pub(super) async fn prepare(
     };
     if fenced {
         stop.cancel();
-        if settlement::withdraw(state, scope, id).await.is_err() {
+        if settlement::withdraw(state, scope, id, None).await.is_err() {
             output.fail();
         }
     }

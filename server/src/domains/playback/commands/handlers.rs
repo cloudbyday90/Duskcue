@@ -111,21 +111,21 @@ pub async fn renew(
 }
 pub async fn stop(
     State(state): State<AppState>,
-    super::cleanup_auth::CleanupActor(actor): super::cleanup_auth::CleanupActor,
+    actor: super::cleanup_auth::CleanupActor,
     path: Result<Path<Uuid>, PathRejection>,
     request: Request,
 ) -> Result<(StatusCode, HeaderMap, Json<StatusResponse>), CommandError> {
     let id = target(path)?;
     empty(request).await?;
-    accepted(service::stop(&state, actor, id).await?)
+    accepted(super::retirement::stop(&state, actor.scope, Some(actor.credential), id).await?)
 }
 pub async fn retirement(
     State(state): State<AppState>,
-    super::cleanup_auth::CleanupActor(actor): super::cleanup_auth::CleanupActor,
+    actor: super::cleanup_auth::CleanupActor,
     path: Result<Path<Uuid>, PathRejection>,
 ) -> Result<Json<StatusResponse>, CommandError> {
     Ok(Json(
-        service::retirement(&state, actor, target(path)?).await?,
+        super::retirement::status(&state, actor, target(path)?).await?,
     ))
 }
 pub async fn file(

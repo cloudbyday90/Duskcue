@@ -14,6 +14,7 @@ mod ownership;
 mod preparation;
 mod publication;
 mod representation;
+mod retirement;
 pub mod service;
 mod settlement;
 mod starting;

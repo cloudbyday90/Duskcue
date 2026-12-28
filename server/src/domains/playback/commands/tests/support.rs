@@ -14,6 +14,14 @@ use std::{path::PathBuf, sync::Arc, time::Duration};
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
+fn command_error(body: &Value) -> Option<u8> {
+    body["code"]
+        .as_str()
+        .and_then(|name| name.strip_prefix("VOD_COMMAND_"))
+        .and_then(|suffix| suffix.parse::<u8>().ok())
+        .filter(|code| (1..=11).contains(code))
+}
+
 pub(super) struct Fixture {
     pub base: fixture::Fixture,
     pub owner: Arc<AdmissionOwner>,
@@ -265,11 +273,7 @@ impl Fixture {
                     )
                     .await?;
                 if !status.is_success() {
-                    let code = value["code"]
-                        .as_str()
-                        .and_then(|name| name.strip_prefix("VOD_COMMAND_"))
-                        .and_then(|suffix| suffix.parse::<u8>().ok())
-                        .filter(|code| (1..=11).contains(code));
+                    let code = command_error(&value);
                     anyhow::bail!("readiness refused: {status}, command error {code:?}");
                 }
                 if value["status"] == "ready" {
@@ -285,14 +289,18 @@ impl Fixture {
         .await?
     }
     pub async fn stop(&self, id: Uuid) -> anyhow::Result<Value> {
-        let (status, _) = self
+        let (status, body) = self
             .json(
                 reqwest::Method::POST,
                 &format!("/api/v1/playback-commands/{id}/stop"),
                 Some(json!({})),
             )
             .await?;
-        anyhow::ensure!(status == reqwest::StatusCode::ACCEPTED);
+        anyhow::ensure!(
+            status == reqwest::StatusCode::ACCEPTED,
+            "Stop refused: {status}, command error {:?}",
+            command_error(&body)
+        );
         tokio::time::timeout(Duration::from_secs(10), async {
             loop {
                 let state: String =

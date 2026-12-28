@@ -99,7 +99,7 @@ async fn selected(
         .playback_admission
         .get()
         .ok_or(AdmissionError::Closed)?;
-    let (row, request) = representation::load(state, owner, scope, id, false)
+    let (row, request) = representation::load(state, owner, scope, id)
         .await?
         .ok_or(AdmissionError::Authority)?;
     if row.protocol != 2 || row.state != "ready" || row.instance_id != owner.instance() {

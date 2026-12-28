@@ -1,5 +1,9 @@
 # VOD command and delivery protocol
 
+## Stop and retirement
+
+The [December 28 Stop investigation](VOD_STOP_CONTENTION.md) documents credential rotation during a cleanup request, the single locked Stop decision, retained post-commit cancellation and explicit reconciliation when commit is uncertain. A 202 response acknowledges the command. Check retirement separately for confirmed release.
+
 ## Readiness observation
 
 The [December 28 readiness review](VOD_READINESS_READS.md) covers concurrent Start and status, current session checks, committed receipt inspection, separate delivery authorization and diagnostics for temporary refusals. Status never advances a lease or authorizes a replacement Start.

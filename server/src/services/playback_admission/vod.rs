@@ -23,10 +23,7 @@ pub(crate) async fn cleanup_lock(
     user: Uuid,
 ) -> Result<(), AdmissionError> {
     super::policy::fence(conn).await?;
-    sqlx::query("SELECT id FROM users WHERE id=$1 FOR NO KEY UPDATE")
-        .bind(user)
-        .execute(conn)
-        .await?;
+    super::database::lock_household(conn, user).await?;
     Ok(())
 }
 

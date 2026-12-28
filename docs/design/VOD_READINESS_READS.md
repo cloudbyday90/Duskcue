@@ -62,4 +62,4 @@ All three run containers completed cleanup. The three verified anonymous test vo
 
 ## Next work
 
-Trace Stop contention during simultaneous viewer checks and retirement. Determine which operation holds the household lock and whether Stop can use a single locked validation and transition. Keep current authorization, exact cleanup ownership, history semantics, the 500 ms lock timeout and independent failures. Then qualify Android profile and stronger session transitions while journal writes and player release are still pending.
+The [Stop contention investigation](VOD_STOP_CONTENTION.md) establishes a controlled wait chain and combines locked Stop validation and transition. The original intermittent holder remains unknown. Follow the monitor investigation there before qualifying Android profile and stronger session transitions while journal writes and player release are still pending.

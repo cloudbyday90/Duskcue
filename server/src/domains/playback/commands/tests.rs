@@ -38,6 +38,8 @@ mod settlement_capacity;
 mod settlement_faults;
 mod settlement_lifecycle;
 mod settlement_reads;
+mod stop;
+mod stop_loss;
 mod support;
 
 #[test]
@@ -153,10 +155,20 @@ async fn same_viewer_operations_preserve_revisions_progress_claims_and_cleanup()
 async fn command_protocol_retains_scope_readiness_delivery_and_confirmed_cleanup()
 -> anyhow::Result<()> {
     let _ = tracing_subscriber::fmt()
-        .with_env_filter("duskcue::settlement=debug,duskcue::readiness=debug")
+        .with_env_filter(
+            "duskcue::settlement=debug,duskcue::readiness=debug,duskcue::retirement=debug",
+        )
         .with_ansi(false)
         .try_init();
     tokio::time::timeout(std::time::Duration::from_secs(600), async {
+        database::run(stop::contention).await?;
+        println!("VOD_COMMAND_CASE stop_contention passed");
+        database::run(stop_loss::observer_loss).await?;
+        println!("VOD_COMMAND_CASE stop_observer_loss passed");
+        for before in [true, false] {
+            database::run(async |db| stop_loss::wire(db, before).await).await?;
+            println!("VOD_COMMAND_CASE stop_commit_fault passed");
+        }
         database::run(readiness::contention).await?;
         println!("VOD_COMMAND_CASE readiness_contention passed");
         for probe in [

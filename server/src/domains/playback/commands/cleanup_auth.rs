@@ -7,7 +7,10 @@ use crate::{
     domains::{auth::AuthError, household_security::types::Scope},
     error::AppError,
     extractors::{CredentialTransport, extract_session_token},
-    services::playback_admission::AdmissionError,
+    services::playback_admission::{
+        AdmissionError,
+        observation::{self, Phase, Retirement},
+    },
     state::AppState,
 };
 use axum::{
@@ -18,7 +21,10 @@ use axum::{
 use sqlx::PgConnection;
 use uuid::Uuid;
 
-pub struct CleanupActor(pub(super) Scope);
+pub struct CleanupActor {
+    pub(super) scope: Scope,
+    pub(super) credential: CleanupCredential,
+}
 
 pub struct CleanupCredential {
     hash: String,
@@ -86,13 +92,17 @@ impl FromRequestParts<AppState> for CleanupActor {
             .get()
             .ok_or_else(|| CommandError::Unavailable.into_response())?;
         let idle = state.runtime_config.load().auth.session_idle_timeout_hours;
-        let scope = owner
-            .sql(true, move |conn| {
-                Box::pin(async move { credential.resolve(conn, idle).await })
+        let actor = owner
+            .retirement_sql(Retirement::Authentication, move |conn| {
+                Box::pin(async move {
+                    observation::phase(Phase::Authentication);
+                    let resolved = credential.resolve(conn, idle).await?;
+                    Ok(resolved.map(|scope| Self { scope, credential }))
+                })
             })
             .await
             .map_err(|error| CommandError::from(error).into_response())?
             .ok_or_else(CleanupCredential::expired)?;
-        Ok(Self(scope))
+        Ok(actor)
     }
 }

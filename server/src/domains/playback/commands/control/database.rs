@@ -3,6 +3,7 @@
 // Licensed under AGPL-3.0. See LICENSE for details.
 
 use super::super::{
+    cleanup_auth::CleanupCredential,
     database as root,
     error::CommandError,
     output::Output,
@@ -17,6 +18,7 @@ use crate::{
     domains::household_security::types::Scope,
     services::playback_admission::{
         AdmissionError, AdmissionOwner, Request,
+        observation::{self, Phase, Retirement},
         vod::{self, revisions},
     },
     state::AppState,
@@ -35,7 +37,7 @@ pub(super) async fn selected(
         .get()
         .cloned()
         .ok_or(CommandError::Unavailable)?;
-    let (row, request) = representation::load(state, &owner, scope, id, false)
+    let (row, request) = representation::load(state, &owner, scope, id)
         .await?
         .ok_or(CommandError::Forbidden)?;
     if row.protocol != 2
@@ -88,28 +90,44 @@ pub(super) async fn status(
     scope: Scope,
     viewer: Uuid,
     id: Uuid,
-    cleanup: bool,
+    credential: Option<CleanupCredential>,
 ) -> Result<OperationResponse, CommandError> {
     let owner = state
         .playback_admission
         .get()
         .ok_or(CommandError::Unavailable)?;
-    let (parent, request) = representation::load(state, owner, scope, viewer, cleanup)
+    let idle = state.runtime_config.load().auth.session_idle_timeout_hours;
+    if let Some(credential) = credential {
+        return owner
+            .retirement_sql(Retirement::OperationStatus, move |conn| {
+                Box::pin(read_status(
+                    conn,
+                    scope,
+                    viewer,
+                    id,
+                    true,
+                    Some(credential),
+                    idle,
+                ))
+            })
+            .await
+            .map_err(CommandError::from);
+    }
+    let (parent, request) = representation::load(state, owner, scope, viewer)
         .await?
         .ok_or(CommandError::Forbidden)?;
-    let private = cleanup || parent.reservation_state != "held";
-    let idle = state.runtime_config.load().auth.session_idle_timeout_hours;
+    let private = parent.reservation_state != "held";
     if private {
         owner
-            .sql(cleanup, move |conn| {
-                Box::pin(read_status(conn, scope, viewer, id, private, cleanup, idle))
+            .sql(false, move |conn| {
+                Box::pin(read_status(conn, scope, viewer, id, private, None, idle))
             })
             .await
             .map_err(CommandError::from)
     } else {
         owner
             .active_sql(request, move |conn| {
-                Box::pin(read_status(conn, scope, viewer, id, private, cleanup, idle))
+                Box::pin(read_status(conn, scope, viewer, id, private, None, idle))
             })
             .await
             .map_err(CommandError::from)
@@ -122,18 +140,24 @@ async fn read_status(
     viewer: Uuid,
     id: Uuid,
     private: bool,
-    cleanup: bool,
+    credential: Option<CleanupCredential>,
     idle: Option<i32>,
 ) -> Result<OperationResponse, AdmissionError> {
-    let revision = if cleanup {
-        root::cleanup_context(conn, scope, idle).await?;
+    let cleanup = credential.is_some();
+    let revision = if let Some(credential) = credential {
+        observation::phase(Phase::Authority);
+        root::cleanup_session(conn, scope, idle, Some(credential.hash())).await?;
+        observation::phase(Phase::Snapshot);
         0
     } else {
         root::context(conn, scope, idle).await?
     };
-    let parent = root::read_scoped(conn, viewer, Some(scope.user))
-        .await?
-        .ok_or(AdmissionError::Authority)?;
+    let Some(parent) = root::read_scoped(conn, viewer, Some(scope.user)).await? else {
+        if cleanup {
+            vod::missing(conn, viewer).await?;
+        }
+        return Err(AdmissionError::Authority);
+    };
     root::actor(viewer, &parent, scope, revision, cleanup)?;
     match revisions::operation(conn, id).await? {
         Some(row) if row.reservation_id == viewer => {
@@ -216,7 +240,7 @@ pub(super) async fn replay(
         .playback_admission
         .get()
         .ok_or(CommandError::Unavailable)?;
-    representation::load(state, owner, scope, viewer, false)
+    representation::load(state, owner, scope, viewer)
         .await?
         .ok_or(CommandError::Forbidden)?;
     let id = intent.body.operation_id;

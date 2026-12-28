@@ -2,7 +2,7 @@
 // Copyright (C) 2026-2026 Duskcue Contributors
 // Licensed under AGPL-3.0. See LICENSE for details.
 
-use super::super::{AdmissionError, retention::REGULAR_OPERATIONS};
+use super::super::{AdmissionError, observation::Retirement, retention::REGULAR_OPERATIONS};
 use super::{AdmissionOwner, Entry};
 use std::{
     future::Future,
@@ -44,21 +44,27 @@ impl AdmissionOwner {
             self.tracker.spawn(async move {
                 let _permit = permit;
                 if !entry.cancel.is_cancelled()
-                    && owner
-                        .ledger
-                        .check(entry.request, false, entry.binding)
+                    && Retirement::MonitorCheck
+                        .observe(owner.ledger.check(entry.request, false, entry.binding))
                         .await
                         .is_err()
                 {
                     entry.cancel.cancel();
                 }
                 if entry.cancel.is_cancelled() {
-                    if owner.ledger.retire(entry.request, false).await.is_err() {
+                    if Retirement::MonitorMark
+                        .observe(owner.ledger.retire(entry.request, false))
+                        .await
+                        .is_err()
+                    {
                         owner.failed.store(true, Ordering::SeqCst);
                     }
                     if (!entry.attached.load(Ordering::SeqCst)
                         || entry.completed.load(Ordering::SeqCst))
-                        && owner.ledger.retire(entry.request, true).await.is_ok()
+                        && Retirement::MonitorRelease
+                            .observe(owner.ledger.retire(entry.request, true))
+                            .await
+                            .is_ok()
                     {
                         owner.remove(entry.request.id);
                     }
@@ -83,7 +89,10 @@ impl AdmissionOwner {
                 biased;
                 result=&mut task=>result,
                 _=entry.cancel.cancelled()=> {
-                    {let _permit=self.commands.acquire().await;let _=self.ledger.retire(entry.request,false).await;}
+                    {
+                        let _permit = self.commands.acquire().await;
+                        let _ = Retirement::ResourceMark.observe(self.ledger.retire(entry.request, false)).await;
+                    }
                     match tokio::time::timeout(Duration::from_secs(10),&mut task).await {
                         Ok(result)=>result,
                         Err(_)=>{self.failed.store(true,Ordering::SeqCst);task.await}
@@ -97,7 +106,9 @@ impl AdmissionOwner {
         if !matches!(result, Ok(Ok(()))) {
             {
                 let _permit = self.commands.acquire().await;
-                let _ = self.ledger.retire(entry.request, false).await;
+                let _ = Retirement::ResourceMark
+                    .observe(self.ledger.retire(entry.request, false))
+                    .await;
             }
             self.failed.store(true, Ordering::SeqCst);
             return;
@@ -106,7 +117,11 @@ impl AdmissionOwner {
         entry
             .completed
             .store(entry.binding.is_some(), Ordering::SeqCst);
-        if self.ledger.retire(entry.request, true).await.is_ok() {
+        if Retirement::ResourceRelease
+            .observe(self.ledger.retire(entry.request, true))
+            .await
+            .is_ok()
+        {
             self.remove(entry.request.id);
         } else {
             self.failed.store(true, Ordering::SeqCst);

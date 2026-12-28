@@ -23,45 +23,37 @@ pub(super) async fn load(
     owner: &Arc<AdmissionOwner>,
     scope: Scope,
     id: Uuid,
-    cleanup: bool,
 ) -> Result<Option<(CommandRow, Request)>, AdmissionError> {
     let idle = state.runtime_config.load().auth.session_idle_timeout_hours;
     owner
-        .sql(cleanup, move |conn| {
+        .sql(false, move |conn| {
             Box::pin(async move {
-                let revision = if cleanup {
-                    database::cleanup_context(conn, scope, idle).await?;
-                    0
-                } else {
-                    database::context(conn, scope, idle).await?
-                };
+                let revision = database::context(conn, scope, idle).await?;
                 let Some(row) = database::read_scoped(conn, id, Some(scope.user)).await? else {
                     vod::missing(conn, id).await?;
                     return Ok(None);
                 };
-                let request = database::actor(id, &row, scope, revision, cleanup)?;
+                let request = database::actor(id, &row, scope, revision, false)?;
                 Ok(Some((row, request)))
             })
         })
         .await
 }
 
-pub(super) async fn status(
+pub(super) async fn reconcile_start(
     state: &AppState,
     owner: &Arc<AdmissionOwner>,
     scope: Scope,
     id: Uuid,
-    cleanup: bool,
-    intent: Option<[u8; 32]>,
+    intent: [u8; 32],
 ) -> Result<StatusResponse, AdmissionError> {
-    if !cleanup
-        && let Some(pending) = super::settlement::pending(state, owner, scope, id, intent).await?
+    if let Some(pending) = super::settlement::pending(state, owner, scope, id, Some(intent)).await?
     {
         return Ok(pending);
     }
-    let Some((row, request)) = load(state, owner, scope, id, cleanup).await? else {
+    let Some((row, request)) = load(state, owner, scope, id).await? else {
         let now = owner
-            .sql(cleanup, |conn| {
+            .sql(false, |conn| {
                 Box::pin(async move {
                     Ok(sqlx::query_scalar("SELECT clock_timestamp()")
                         .fetch_one(conn)
@@ -80,10 +72,10 @@ pub(super) async fn status(
             ready: None,
         });
     };
-    if intent.is_some_and(|hash| row.intent_hash != hash) {
+    if row.intent_hash != intent {
         return Err(AdmissionError::Conflict);
     }
-    present(state, owner, row, request, cleanup).await
+    present(state, owner, row, request, false).await
 }
 
 pub(super) async fn present(

@@ -27,6 +27,7 @@ enum Operation {
     Active,
     Cleanup,
     SettlementRead,
+    Retirement(observation::Retirement),
 }
 
 impl AdmissionOwner {
@@ -78,6 +79,7 @@ impl AdmissionOwner {
                 Operation::Active
             },
             action,
+            |_, _| Ok(()),
         )
         .await
     }
@@ -90,13 +92,45 @@ impl AdmissionOwner {
         T: Send + 'static,
         F: for<'a> FnOnce(&'a mut PgConnection) -> Work<'a, T> + Send + 'static,
     {
-        self.run_sql(Operation::SettlementRead, action).await
+        self.run_sql(Operation::SettlementRead, action, |_, _| Ok(()))
+            .await
+    }
+
+    pub(crate) async fn retirement_sql<T, F>(
+        self: &Arc<Self>,
+        step: observation::Retirement,
+        action: F,
+    ) -> Result<T, AdmissionError>
+    where
+        T: Send + 'static,
+        F: for<'a> FnOnce(&'a mut PgConnection) -> Work<'a, T> + Send + 'static,
+    {
+        self.run_sql(Operation::Retirement(step), action, |_, _| Ok(()))
+            .await
+    }
+
+    pub(crate) async fn stop_sql<T, F>(
+        self: &Arc<Self>,
+        action: F,
+        confirmed: impl FnOnce(&Self, &T) -> Result<(), AdmissionError> + Send + 'static,
+    ) -> Result<T, AdmissionError>
+    where
+        T: Send + 'static,
+        F: for<'a> FnOnce(&'a mut PgConnection) -> Work<'a, T> + Send + 'static,
+    {
+        self.run_sql(
+            Operation::Retirement(observation::Retirement::Stop),
+            action,
+            confirmed,
+        )
+        .await
     }
 
     async fn run_sql<T, F>(
         self: &Arc<Self>,
         operation: Operation,
         action: F,
+        confirmed: impl FnOnce(&Self, &T) -> Result<(), AdmissionError> + Send + 'static,
     ) -> Result<T, AdmissionError>
     where
         T: Send + 'static,
@@ -125,13 +159,19 @@ impl AdmissionOwner {
                     database::transaction(&owner.ledger.pool, async |conn| action(conn).await);
                 let result = match (operation, stage) {
                     (Operation::SettlementRead, _) => {
-                        observation::transaction(observation::Read::Settlement, work).await
+                        observation::transaction(observation::Transaction::Settlement, work).await
                     }
                     (Operation::Active, Some(stage)) => {
-                        observation::transaction(observation::Read::Readiness(stage), work).await
+                        observation::transaction(observation::Transaction::Readiness(stage), work)
+                            .await
                     }
+                    (Operation::Retirement(step), _) => step.observe(work).await,
                     _ => work.await,
                 };
+                let result = result.and_then(|value| {
+                    confirmed(&owner, &value)?;
+                    Ok(value)
+                });
                 let _ = send.send(result);
                 completion.done = true;
             });

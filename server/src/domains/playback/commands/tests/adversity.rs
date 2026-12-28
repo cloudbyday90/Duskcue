@@ -65,7 +65,9 @@ pub(super) async fn transcode_cap(db: &Database) -> anyhow::Result<()> {
                 Some(f.start_body(Uuid::now_v7(), true, true)),
             )
             .await?;
-        anyhow::ensure!(refused.0 == StatusCode::SERVICE_UNAVAILABLE);
+        anyhow::ensure!(
+            refused.0 == StatusCode::SERVICE_UNAVAILABLE && refused.1["code"] == "VOD_COMMAND_005"
+        );
         sqlx::query("UPDATE streaming_policies SET max_transcode_streams=0 WHERE id=$1")
             .bind(f.policy)
             .execute(&f.base.state.pool)
@@ -81,8 +83,12 @@ pub(super) async fn transcode_cap(db: &Database) -> anyhow::Result<()> {
         let copy = Uuid::now_v7();
         f.start(copy, true, false).await?;
         f.ready(copy).await?;
-        f.stop(copy).await?;
-        f.stop(id).await?;
+        f.stop(copy)
+            .await
+            .map_err(|error| error.context("Stop copied video under reduced cap"))?;
+        f.stop(id)
+            .await
+            .map_err(|error| error.context("Stop encoded video under reduced cap"))?;
         sqlx::query("UPDATE streaming_policies SET max_transcode_streams=1 WHERE id=$1")
             .bind(f.policy)
             .execute(&f.base.state.pool)
@@ -118,8 +124,12 @@ pub(super) async fn transcode_cap(db: &Database) -> anyhow::Result<()> {
                 Some(f.start_body(Uuid::now_v7(), true, true)),
             )
             .await?;
-        anyhow::ensure!(refused.0 == StatusCode::SERVICE_UNAVAILABLE);
-        f.stop(audio).await?;
+        anyhow::ensure!(
+            refused.0 == StatusCode::SERVICE_UNAVAILABLE && refused.1["code"] == "VOD_COMMAND_005"
+        );
+        f.stop(audio)
+            .await
+            .map_err(|error| error.context("Stop audio encode under transcode cap"))?;
         Ok(())
     })
     .await

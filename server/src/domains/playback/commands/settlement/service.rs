@@ -76,6 +76,7 @@ pub(in crate::domains::playback::commands) async fn withdraw(
     state: &AppState,
     scope: Scope,
     id: Uuid,
+    credential: Option<CleanupCredential>,
 ) -> Result<SettlementResponse, CommandError> {
     if id.get_version_num() != 7 {
         return Err(CommandError::Invalid);
@@ -86,23 +87,38 @@ pub(in crate::domains::playback::commands) async fn withdraw(
         .ok_or(CommandError::Unavailable)?;
     let instance = owner.instance();
     let idle = state.runtime_config.load().auth.session_idle_timeout_hours;
-    let response = owner
+    let (response, credential) = owner
         .sql(true, move |conn| {
             Box::pin(async move {
-                authorize(conn, scope, instance, idle, None).await?;
+                authorize(
+                    conn,
+                    scope,
+                    instance,
+                    idle,
+                    credential.as_ref().map(CleanupCredential::hash),
+                )
+                .await?;
                 database::fence(conn, scope, id, instance).await?;
-                snapshot::read(conn, scope, id, instance).await
+                let response = snapshot::read(conn, scope, id, instance).await?;
+                Ok((response, credential))
             })
         })
         .await?;
     state.vod_commands.cancel_preparation(id)?;
     if response.parent_released == Some(false) {
-        super::super::service::stop(state, scope, id).await?;
+        super::super::retirement::stop(state, scope, None, id).await?;
     }
     Ok(owner
         .sql(true, move |conn| {
             Box::pin(async move {
-                authorize(conn, scope, instance, idle, None).await?;
+                authorize(
+                    conn,
+                    scope,
+                    instance,
+                    idle,
+                    credential.as_ref().map(CleanupCredential::hash),
+                )
+                .await?;
                 snapshot::read(conn, scope, id, instance).await
             })
         })
