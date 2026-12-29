@@ -1,0 +1,58 @@
+# Linux desktop D-Bus security
+
+## Decision, December 29, 2026
+
+Phase 5 follows the [Quinn update](QUINN_TRANSPORT_SECURITY.md). At `66dc45d` an unfiltered audit lists two findings. [RUSTSEC-2026-0724](https://rustsec.org/advisories/RUSTSEC-2026-0724.html) concerns connection loss when reading unfamiliar D-Bus headers. Choose zbus 5.19.1, the first fixed 5.x version. Preserve the existing Tauri, notification, single-instance, deep-link and keyring packages. Keep the server, HTTP transport, operator settings and production playback controls unchanged.
+
+| Option | Benefit | Tradeoff |
+| --- | --- | --- |
+| Scoped update to 5.19.1 | Fits the existing desktop dependencies and includes the upstream fix | Needs compatible zbus macros, names and zvariant family updates and their proc-macro dependencies |
+| Change consumers to zbus 6 | A newer API also has a fix | Requires coordinated upstream changes and broader qualification |
+| Restart after failure | Can limit downtime for some services | Does not resolve the advisory or preserve an in-flight desktop operation |
+
+Use the scoped update. Compare both locked and selected graphs, including Windows and Apple selections. Verify one remaining entry on a common advisory revision. Review any Windows dependency reselection separately.
+
+## Desktop contracts
+
+The Linux Tauri desktop selects zbus through notify-rust, the single-instance plugin and the Secret Service keyring store. Astra independently identified that successful notification submission and secondary process exit are insufficient evidence of delivery. Observe a real [Notify call](https://specifications.freedesktop.org/notification/latest-single/) and the primary's navigation event. Inspect the [single-instance plugin](https://v2.tauri.app/plugin/single-instance/) and [deep-link integration](https://v2.tauri.app/plugin/deep-linking/) together. Retain the application's route allowlist and check that a normal link produces exactly one navigation, with no forwarding of unrelated URLs.
+
+Use a disposable [session bus](https://dbus.freedesktop.org/doc/dbus-daemon.1.html), virtual display and [GNOME keyring](https://manpages.debian.org/experimental/gnome-keyring/gnome-keyring-daemon.1.en.html). Do not inherit the host display, session bus, keyring or application state. Use synthetic origins and nonpersistent test material. [Secret Service lookup attributes](https://specifications.freedesktop.org/secret-service/latest/lookup-attributes.html) can be visible to other clients. Keep tokens out of attributes, logs, evidence and arguments. Verify credential replacement, origin isolation, deletion, absence and failure on an unavailable store. Distinguish service failure and complete bus loss from normal absence.
+
+Use the existing Windows resource supervisor, local Docker ownership checks, Linux telemetry and bounded runtime. Keep test controls out of production builds. No web interface or accessibility contract changes are needed.
+
+## Lock and audit evidence
+
+The workspace lock changes zbus and zbus_macros to 5.19.1, zbus_names to 4.3.5, zvariant and zvariant_derive to 5.15.1 and zvariant_utils to 4.2.0. This adds zcheapstr 1.4.0 and syn 3.0.12 alongside the previously locked syn versions. All eight downloaded archives matched the SHA-256 checksums. Their declared minimum Rust versions are at most 1.87. No manifest, package patch, advisory exception or operating system permission changed.
+
+Compared sorted package and feature rows from `cargo tree --locked --offline -p duskcue-desktop` with identical target selections on both sides. The Windows x64 MSVC and Apple Silicon rows matched exactly, with 317 and 319 rows respectively. Both Linux GNU targets, x64 and arm64, went from 418 to 420 rows with the same zbus features. The all-target inventory went from 533 to 535. Unrelated Windows, num_enum_derive and tempfile resolutions were kept at their original values.
+
+Unfiltered `cargo audit --json` with cargo-audit 0.22.2 used the same 1,699 advisories at `d64a489f4df0b8af2047fdf7bb6c59b92faa5178`. Vulnerabilities fell from two to one. Both runs exited 1. Only [RUSTSEC-2026-0459](https://rustsec.org/advisories/RUSTSEC-2026-0459.html) against bundled libsqlite3-sys 0.30.1 remains. No new advisory/package pair appeared. The 13 unmaintained, four unsound and four yanked warnings remain, including existing maintenance warnings for zbus_names, zvariant and zvariant_derive at their new versions.
+
+## Implementation and limits
+
+Register single-instance first. In the locked plugins, secondary Linux and Windows launches deliver the argument vector and can also emit a plugin event for a single configured link. Use the argument vector once for the application's navigation event, skip the executable and filter each URL through the existing route mapping. Retain the native URL listener on platforms with separate OS URL events. The web bridge still validates the route and server authorization remains mandatory. Avoiding duplicate transitions supports [predictable navigation](https://www.w3.org/WAI/WCAG21/Understanding/on-input). This work makes no accessibility conformance claim.
+
+The three credential commands share origin normalization and keyring entry construction. Only a missing entry returns an empty read or an idempotent delete. Other storage errors return a fixed message, keeping native diagnostics out of the webview at the cost of less UI troubleshooting detail. There is no new persistence fallback, reconnect loop or request replay. Linux notification delivery stays asynchronous and best effort.
+
+## Reproduction
+
+Run each preset separately with `node scripts/testing-memory/run.mjs <preset>` on Windows. Use `desktop-bus-tooling` for evidence checks and `desktop-bus-linux` with a local amd64 Linux Docker engine for the session. The latter snapshots selected inputs, builds the locked Tauri executable and its library tests with two Cargo jobs, and rechecks the source digest. The compiler uses a digest-pinned Rust image, Debian packages and dedicated locked Cargo caches. Package installation and crate downloads need network access. Debian repository packages may advance between clean builds.
+
+The two-minute runtime uses an unprivileged account, read-only root, no host mounts, no external network, no capabilities, no new privileges and a 128 MiB temporary filesystem. Limits are two CPUs, 4 GiB with no extra swap and 256 processes. The fixture owns Xvfb, a private bus with no service activation directories and a disposable unlocked Secret Service. The test primary uses the desktop plugin builder without a webview. It observes a notification receiver and navigation events from real secondary launches. The fixture requires explicit Rust completion, ordered evidence, a successful process and container exit, cleanup and passing memory telemetry. It does not exercise a window manager, tray interaction, notification clicks, first-launch rendering or an advisory-specific malformed message.
+
+Windows checks use `desktop-cargo-check`, `desktop-cargo-test`, `desktop-cargo-clippy` and the shared web client tests. These avoid touching the signed-in user's credentials or launching an unisolated desktop.
+
+## Local qualification, December 29
+
+The final Linux run `a5001786-5b37-41da-af64-f2d3235c3d92` passed on source manifest `d38620c29c73471e6904b55627db73f772201ebe1224db2efffe6a77b54b5bad` with image `sha256:c39ad2ab739cd7c32c6c8f5fa578209b02204ccd9367dfb37a8ec9b28d1349a6`. The four Rust processes each ran the selected test and left their required completion marker. All six checks passed.
+
+| Check | Observation |
+| --- | --- |
+| Absent bus | Cold read, write and clear returned the storage error |
+| Keyring | An independent process read both normalized origins after replacement. Clearing one twice left the other available |
+| Notifications | The receiver rejected one request and then received the expected title and body on the next explicit request |
+| Single instance | Three secondary launches preserved the primary bus owner. An unrelated scheme and an unknown route produced no extra navigation. The one allowed link produced exactly one Live TV event |
+| Lost service | Removing the keyring while the bus stayed up made the initialized primary refuse credential operations |
+| Lost bus | A fresh process wrote and read a credential after keyring restart. Terminating the bus while the store was healthy made that process refuse all three operations |
+
+On Windows, the desktop and server locked checks, strict desktop Clippy and five portable Rust tests passed. Cargo still reports the pre-existing unused desktop manifest dependency `duskcue-types`. Nine tooling tests, 37 Node playback and fixture checks and 100 Vitest cases in seven desktop, authentication, routing, selection and event suites passed. The client contract verifier checked 119 routes. No interactive Windows notification, credential prompt or macOS session was exercised. The all-target server tree does not select zbus.

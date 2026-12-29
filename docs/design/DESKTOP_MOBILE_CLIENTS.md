@@ -258,7 +258,8 @@ Implementation:
 - `clients/desktop/src-tauri` now enables Tauri's tray API and the dialog, notification, deep-link, and single-instance plugins.
 - `tauri.conf.json` registers `duskcue://` as the desktop deep-link scheme.
 - The tray menu exposes Open Duskcue, Server Status, Notifications, Play / Pause, and Quit. Left-click opens/focuses the main window.
-- Deep-link handling accepts only known app routes: dashboard, libraries, media details, playback, settings, notifications, and auth-link.
+- Deep-link handling accepts only known app routes including dashboard, libraries, media details, playback, Live TV, settings, notifications and auth-link.
+- [Desktop D-Bus security](../security/DESKTOP_DBUS_SECURITY.md) covers single-instance delivery, notification receipt and credential-store failures. Linux and Windows use the secondary command line once for navigation. Other platforms retain native URL events. Keyring failures return a fixed message and stay distinct from an absent credential.
 - `clients/web/src/lib/desktop/tauri.js` is the desktop-only web bridge for native navigation events, playback-toggle events, native notification mirroring, and folder picking.
 - `Player.svelte` listens for the desktop playback-toggle event and toggles the active video element when playback is mounted.
 - The library settings form shows a Tauri-only Browse action for root path entry. The selected folder still populates the normal server-side `root_path` field, so Docker/NAS deployments continue to depend on paths visible to the server.

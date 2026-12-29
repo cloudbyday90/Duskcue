@@ -14,6 +14,12 @@
 // You should have received a copy of the GNU Affero General Public License
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
+#[cfg(test)]
+mod command_tests;
+#[cfg(all(test, target_os = "linux"))]
+mod desktop_bus_tests;
+mod navigation;
+
 mod commands {
     use std::{fs, path::PathBuf, time::Duration};
 
@@ -113,33 +119,36 @@ mod commands {
         read_state(&app)
     }
 
+    fn storage_error(_: keyring::Error) -> String {
+        "Secure credential storage unavailable.".to_owned()
+    }
+
+    fn session_entry(server_origin: &str) -> Result<keyring::Entry, String> {
+        let origin = normalize_origin(server_origin, &NetworkMode::Local)?;
+        keyring::Entry::new(KEYRING_SERVICE, &origin).map_err(storage_error)
+    }
+
     #[tauri::command]
     pub fn write_session_token(req: SessionTokenRequest) -> Result<(), String> {
-        let origin = normalize_origin(&req.server_origin, &NetworkMode::Local)?;
-        let entry = keyring::Entry::new(KEYRING_SERVICE, &origin).map_err(|err| err.to_string())?;
-        entry
+        session_entry(&req.server_origin)?
             .set_password(&req.token)
-            .map_err(|err| err.to_string())
+            .map_err(storage_error)
     }
 
     #[tauri::command]
     pub fn read_session_token(req: SessionTokenLookup) -> Result<Option<String>, String> {
-        let origin = normalize_origin(&req.server_origin, &NetworkMode::Local)?;
-        let entry = keyring::Entry::new(KEYRING_SERVICE, &origin).map_err(|err| err.to_string())?;
-        match entry.get_password() {
+        match session_entry(&req.server_origin)?.get_password() {
             Ok(token) => Ok(Some(token)),
             Err(keyring::Error::NoEntry) => Ok(None),
-            Err(err) => Err(err.to_string()),
+            Err(err) => Err(storage_error(err)),
         }
     }
 
     #[tauri::command]
     pub fn clear_session_token(req: SessionTokenLookup) -> Result<(), String> {
-        let origin = normalize_origin(&req.server_origin, &NetworkMode::Local)?;
-        let entry = keyring::Entry::new(KEYRING_SERVICE, &origin).map_err(|err| err.to_string())?;
-        match entry.delete_credential() {
+        match session_entry(&req.server_origin)?.delete_credential() {
             Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
-            Err(err) => Err(err.to_string()),
+            Err(err) => Err(storage_error(err)),
         }
     }
 
@@ -253,10 +262,8 @@ mod commands {
                 "Use the public Duskcue port 48027, not the internal API port 48028.".to_string(),
             );
         }
-        if let Some(port) = parsed.port() {
-            if port != 48027 {
-                return Err("Duskcue clients connect through port 48027.".to_string());
-            }
+        if parsed.port().is_some_and(|port| port != 48027) {
+            return Err("Duskcue clients connect through port 48027.".to_string());
         }
 
         let mut origin =
@@ -298,8 +305,8 @@ mod shell {
         menu::{Menu, MenuItem, PredefinedMenuItem},
         tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
     };
+    #[cfg(not(any(windows, target_os = "linux")))]
     use tauri_plugin_deep_link::DeepLinkExt;
-    use url::Url;
 
     #[derive(Clone, serde::Serialize)]
     struct NavigationPayload {
@@ -314,6 +321,7 @@ mod shell {
 
     pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         setup_tray(app.handle())?;
+        #[cfg(not(any(windows, target_os = "linux")))]
         setup_deep_links(app.handle());
         Ok(())
     }
@@ -327,11 +335,8 @@ mod shell {
     }
 
     pub fn handle_possible_deep_links(app: &AppHandle, args: &[String]) {
-        for arg in args {
-            if let Some(route) = route_from_deep_link(arg) {
-                open_main_window(app);
-                emit_navigation(app, route, "deep_link");
-            }
+        for route in super::navigation::forwarded_routes(args) {
+            emit_navigation(app, route, "deep_link");
         }
     }
 
@@ -388,7 +393,7 @@ mod shell {
                     ..
                 } = event
                 {
-                    open_main_window(&tray.app_handle());
+                    open_main_window(tray.app_handle());
                 }
             });
 
@@ -400,11 +405,12 @@ mod shell {
         Ok(())
     }
 
+    #[cfg(not(any(windows, target_os = "linux")))]
     fn setup_deep_links(app: &AppHandle) {
         let handle = app.clone();
         app.deep_link().on_open_url(move |event| {
             for url in event.urls() {
-                if let Some(route) = route_from_url(&url) {
+                if let Some(route) = super::navigation::route_from_url(&url) {
                     open_main_window(&handle);
                     emit_navigation(&handle, route, "deep_link");
                 }
@@ -415,71 +421,17 @@ mod shell {
     fn emit_navigation(app: &AppHandle, route: String, source: &'static str) {
         let _ = app.emit("duskcue://navigate", NavigationPayload { route, source });
     }
-
-    fn route_from_deep_link(raw: &str) -> Option<String> {
-        Url::parse(raw).ok().and_then(|url| route_from_url(&url))
-    }
-
-    fn route_from_url(url: &Url) -> Option<String> {
-        if url.scheme() != "duskcue" {
-            return None;
-        }
-
-        let host = url.host_str().unwrap_or_default();
-        let mut segments = url
-            .path_segments()
-            .map(|segments| {
-                segments
-                    .filter(|segment| !segment.is_empty())
-                    .collect::<Vec<_>>()
-            })
-            .unwrap_or_default();
-
-        match host {
-            "play" => segments
-                .first()
-                .map(|id| format!("/play/{}", sanitize_segment(id))),
-            "media" => segments
-                .first()
-                .map(|id| format!("/media/{}", sanitize_segment(id))),
-            "library" | "libraries" => segments
-                .first()
-                .map(|id| format!("/libraries/{}", sanitize_segment(id)))
-                .or_else(|| Some("/libraries".to_string())),
-            "notifications" => Some("/settings/notifications".to_string()),
-            "settings" => {
-                if let Some(section) = segments.pop() {
-                    Some(format!("/settings/{}", sanitize_segment(section)))
-                } else {
-                    Some("/settings".to_string())
-                }
-            }
-            "dashboard" | "home" => Some("/dashboard".to_string()),
-            "live-tv" if segments.is_empty() => Some("/live-tv".to_string()),
-            "auth" if segments.first() == Some(&"link") => Some("/auth/link".to_string()),
-            _ => None,
-        }
-    }
-
-    fn sanitize_segment(segment: &str) -> String {
-        segment
-            .chars()
-            .filter(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_' | '.'))
-            .collect()
-    }
 }
 
-#[cfg_attr(mobile, tauri::mobile_entry_point)]
-pub fn run() {
+fn desktop_builder() -> tauri::Builder<tauri::Wry> {
     tauri::Builder::default()
-        .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_notification::init())
-        .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
             shell::open_main_window(app);
             shell::handle_possible_deep_links(app, &args);
         }))
-        .setup(shell::setup)
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_deep_link::init())
         .invoke_handler(tauri::generate_handler![
             commands::app_info,
             commands::normalize_server_origin,
@@ -492,6 +444,12 @@ pub fn run() {
             commands::pick_library_folder,
             commands::show_native_notification
         ])
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    desktop_builder()
+        .setup(shell::setup)
         .run(tauri::generate_context!())
         .expect("failed to run Duskcue desktop app");
 }
