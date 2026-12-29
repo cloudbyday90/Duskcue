@@ -56,3 +56,11 @@ The final Linux run `a5001786-5b37-41da-af64-f2d3235c3d92` passed on source mani
 | Lost bus | A fresh process wrote and read a credential after keyring restart. Terminating the bus while the store was healthy made that process refuse all three operations |
 
 On Windows, the desktop and server locked checks, strict desktop Clippy and five portable Rust tests passed. Cargo still reports the pre-existing unused desktop manifest dependency `duskcue-types`. Nine tooling tests, 37 Node playback and fixture checks and 100 Vitest cases in seven desktop, authentication, routing, selection and event suites passed. The client contract verifier checked 119 routes. No interactive Windows notification, credential prompt or macOS session was exercised. The all-target server tree does not select zbus.
+
+## Publication and recommendation
+
+Hosted Windows WebView2 setup stopped at the pinned FFmpeg URL with HTTP 404, also seen before Phase 5. The [Windows fixture](../ci/TONIGHT_DESKTOP_TESTS.md) now points to the publisher's archived copy verified against the unchanged digest. PowerShell parsing, local installation refusal and 31 combined tooling and hosted helper tests passed. Those checks do not establish a hosted WebView2 pass.
+
+GitHub verified [9d0b279](https://github.com/cloudbyday90/Duskcue/commit/9d0b279643bc121b4210aa286b5785e90fe85da2) directly on main. Its tree matched the staged tree and the remote Cargo.lock blob matched the tested blob `dc507abb567f835c36c6a8e190f4b90e825c408c`. GitHub reported zero open Dependabot alerts. No open PR or Dependabot branch was available to test or rebase. No release was created. See [development storage](../operations/DEVELOPMENT_STORAGE.md#december-29-rust-phase-5-maintenance) for the interrupted runs and cleanup.
+
+Retain the fixed 5.x stack and the isolated test for future plugin or credential changes. Prioritize bundled SQLite next. The Windows server selects libsqlite3-sys 0.30.1 via rusqlite 0.32.1. The locked sqlx-sqlite 0.9.0 manifest allows versions from 0.30.1 up to, but excluding, 0.38.0. The first fixed bundled line is 0.39.0. Resolve the workspace constraint and confirm the selected native library before declaring the last finding closed.

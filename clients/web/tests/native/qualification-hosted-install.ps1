@@ -58,7 +58,7 @@ New-Item -ItemType Directory -Path $ciEvidenceDirectory -Force | Out-Null
 $ciEvidence = Join-Path $ciEvidenceDirectory 'hosted-ci-installation.json'
 
 try {
-    $ffmpegUrl = 'https://www.gyan.dev/ffmpeg/builds/packages/ffmpeg-8.1.2-essentials_build.zip'
+    $ffmpegUrl = 'https://github.com/GyanD/codexffmpeg/releases/download/8.1.2/ffmpeg-8.1.2-essentials_build.zip'
     $ffmpegHash = 'db580001caa24ac104c8cb856cd113a87b0a443f7bdf47d8c12b1d740584a2ec'
     $archive = Assert-OwnedToolPath (Join-Path $ciToolRoot 'ffmpeg-8.1.2-essentials_build.zip')
     Invoke-WebRequest -Uri $ffmpegUrl -OutFile $archive -TimeoutSec 180

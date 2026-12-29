@@ -1,5 +1,11 @@
 # Development storage maintenance
 
+## December 29 Rust Phase 5 maintenance
+
+The [desktop D-Bus work](../security/DESKTOP_DBUS_SECURITY.md) produced 16 managed receipts. The largest supervised Windows process tree used 2.93 GiB private memory during the initial desktop test build. A 10.61-second-old Windows measurement stopped the first Linux build. BuildKit recorded cancellation. The second attempt compiled the desktop, but the virtual display launcher waited without starting the test and Linux telemetry went stale during a Docker metadata timeout. Neither attempt counted as a pass. A bounded supervisor now runs the display launcher below PID 1. Two subsequent Linux sessions passed, including a fresh run after the final Rust changes.
+
+No test container or active-work marker remained. Verified the exact failed image against its receipt and source label, checked all container references and removed only its tag and unreferenced image `c364f9e552f3` without pruning. The two successful images `19fd3bc46b6b` and `c39ad2ab739c` share build layers. Retained both and the dedicated Cargo caches. Automatic review blocked recursive removal of the four isolated source copies under `.cache/testing-memory/desktop-bus-linux-*/source`. They remain ignored alongside the manifests and logs, totaling 2,692,124 bytes of copied inputs. No application data, other project, global cache or service was changed.
+
 ## December 29 Rust Phase 4 maintenance
 
 The [Quinn update](../security/QUINN_TRANSPORT_SECURITY.md) produced sixteen managed receipts. The Windows process tree peaked at 8.50 GiB private memory during the feed test. A stale sample invalidated the first Clippy warning comparison. The Linux runner had five incomplete attempts before its full pass. Two stale-sample stops needed independent checks of process exit, BuildKit status and destruction events for the exact labeled probes. The remaining cleanup reports passed. No managed marker or test container remained.

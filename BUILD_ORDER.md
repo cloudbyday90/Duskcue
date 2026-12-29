@@ -10,11 +10,17 @@ This document defines the implementation sequence for Duskcue. Each phase is dep
 
 Follow the Research → Document → Implement methodology in [CONTEXT.md](CONTEXT.md). Before finalizing a feature or domain design, resolve open decisions through [Design review with grill-me](CONTEXT.md#design-review-with-grill-me). Start with `$grill-me` and the phase or plan to examine, or load the [local skill](.agents/skills/grill-me/SKILL.md) directly. Record the confirmed decisions in that phase's authoritative documents before implementing them. Continue already agreed work without repeating settled questions unless new evidence changes the design.
 
+## December 29 Rust dependency security, Phase 5
+
+GitHub verified signed commit `9d0b279` on main. The [Linux desktop D-Bus update](docs/security/DESKTOP_DBUS_SECURITY.md) fixes RUSTSEC-2026-0724 with zbus 5.19.1. Unfiltered RustSec vulnerabilities fell from two to one with no new findings. All six isolated Linux checks passed, including notification receipt, single-instance navigation and keyring failure handling. Windows desktop compilation, tests and strict desktop Clippy passed. GitHub reported zero open Dependabot alerts. See [storage maintenance](docs/operations/DEVELOPMENT_STORAGE.md#december-29-rust-phase-5-maintenance). No release.
+
+**Next goal** — Resolve [RUSTSEC-2026-0459](https://rustsec.org/advisories/RUSTSEC-2026-0459.html) in bundled SQLite. First reconcile rusqlite and SQLx version requirements for a single compatible native SQLite library. Verify the actual bundled version on Windows and Linux, test Duskcue database readers, migrations and error handling using disposable data, and preserve PostgreSQL behavior. Target zero unfiltered vulnerabilities without new warnings, exceptions or additional GitHub alerts. Keep Android ambient controller work separate and production playback attachment and shared caps off.
+
 ## December 29 Rust dependency security, Phase 4
 
 GitHub verified signed commit `ac8d5b5` on main. The [Quinn update](docs/security/QUINN_TRANSPORT_SECURITY.md) changed only two locked versions and their checksums. Unfiltered RustSec findings fell from five to two on one advisory revision. All 32 feature inventories matched, HTTP/3 remained inactive and GitHub reported zero open Dependabot alerts. Windows server, Tauri compilation, owner and TLS checks and Windows and Linux playback passed. Strict Clippy retains existing diagnostics. See [development storage](docs/operations/DEVELOPMENT_STORAGE.md#december-29-rust-phase-4-maintenance) for the interrupted attempts and cleanup. No release.
 
-**Next goal** — Phase 5 should update the Linux desktop [zbus dependency](https://rustsec.org/advisories/RUSTSEC-2026-0724.html) within the fixed 5.x series. Verify notifications, single-instance deep links and Secret Service operation on an isolated D-Bus session, including service failure. Preserve Windows desktop behavior. Target one remaining unfiltered RustSec entry on a common database revision. Handle the bundled SQLite and SQLx compatibility constraints separately. Android ambient controller and resource-failure work remains separate. Production attachment and shared caps remain off.
+The [Phase 5 work](#december-29-rust-dependency-security-phase-5) addresses the Linux desktop zbus advisory.
 
 ## December 28 Rust dependency security, Phase 3
 
