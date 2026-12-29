@@ -16,6 +16,14 @@ The failure tests covered missing, truncated, wrong-edition, oversized and struc
 
 Three managed builds used source manifest `5b993fb043b36e7f950a07896cd9197666a5d931f7d9e6b0ab5fbcf43374a593` and the pinned local base image `sha256:3bb308dc35122dd3217436864a683d1975437b945fe3fcc6b37c202a6d81f4ab`. Windows physical memory fell below the 1.5 GiB runtime reserve each time. The supervisor stopped the builds with exit 76 before Linux test execution. In the third run, Windows had about 1.03 GiB available at the stop and the managed Windows process tree peaked at 1.07 GiB private memory. That tree excludes the Linux VM. The [maintenance record](../operations/DEVELOPMENT_STORAGE.md#december-28-rust-phase-3-maintenance) documents cleanup. Preserve all resource controls on retry.
 
+## Linux result, December 28
+
+The fourth run completed the optimized builds. The image inherits Docker volumes at `/data` and `/cache`. The read-only isolation check rejected the unexpected mounts before starting the test process. The inner cleanup check also refused that configuration. The outer supervisor verified ownership and removed the created container. Docker events confirmed destruction. No tests ran in the refused container.
+
+Runner `de46f0f` explicitly covers those paths with 16 MiB each and assigns 32 MiB to `/tmp`. All three mounts use tmpfs, `nosuid,nodev,noexec`, UID and GID 65532, and mode 1770. This preserves the 64 MiB total and avoids persistent writable volumes. All 17 guarded tooling tests passed, including the exact mount contract. The copyright checker passed 1,119 files.
+
+Run `6f3228e3-f9ad-4e20-8027-9da735b2eb68` reused the verified compiler checkpoints and ran a fresh test process. Its source manifest was `ded01c6c0c429eee5b5cfde5db44a34dae2a361dfb11ea9dfdbb38be396adbbd` and the Linux amd64 runtime image was `sha256:babd537c121e686d894ccb2700113e3b80e40659b1da486e6018bd6e34457db0`. The read-only, network-isolated runtime retained the 4 GiB memory limit, no extra swap, two CPUs and 256 PID limit. All 32 focused tests passed, zero failed and zero were ignored. Docker reported exit zero and no OOM kill. Both compiler-probe and runtime cleanup passed.
+
 ## Hosted observations
 
-GitHub copyright checks passed on `ef8c027`. Separate jobs failed during Android TV and Fire TV SDK installation (missing `sdkmanager`), iOS icon JSON validation with `plutil`, a Flutter relay test (loopback connection reset) and Windows WebView2 preparation. The GeoIP update changes no client code. These jobs provide no evidence about the Linux GeoIP runtime.
+GitHub copyright and Docker validation passed on `ef8c027`. Separate jobs failed during Android TV and Fire TV SDK installation (missing `sdkmanager`), iOS icon JSON validation with `plutil`, a Flutter relay test (loopback connection reset) and Windows WebView2 preparation. The Linux x86-64 playback job failed strict Clippy in unchanged server files. None of its listed diagnostics referenced GeoIP. The hosted checks do not replace the focused local Linux run.

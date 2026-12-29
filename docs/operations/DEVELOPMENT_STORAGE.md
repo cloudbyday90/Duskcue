@@ -2,6 +2,12 @@
 
 ## December 28 Rust Phase 3 maintenance
 
+**Final inventory.** The `geoip-phase3-final-2026-12-28.json` receipt covers twelve managed runs. All five temporary base-image tags were removed after identity and reference checks. No test container or active marker remained. The fourth run hit an [isolation refusal](../ci/GEOIP_QUALIFICATION.md#linux-result-december-28). Two anonymous volumes were created at the same time. Neither had a test ownership label or a mount event linking it to the stopped container. Both were preserved. The corrected run passed with explicit memory-backed mounts.
+
+All five ignored source snapshots remain. Their 4,955 files total 41,555,006 logical bytes, checked against the source manifests and corresponding Git inputs. Retained the two latest runtime images, reference builds and compiler checkpoints. Free space changed from 1,536,680,828,928 to 1,528,228,798,464 bytes, a net decrease of 7.87 GiB including concurrent host activity.
+
+### Initial checkpoint
+
 The [GeoIP qualification](../ci/GEOIP_QUALIFICATION.md) produced six Windows receipts and three interrupted Linux builds. Peak measured Windows private memory for owned processes was 6.95 GiB during Rust test compilation. Each Linux build stopped at the physical memory guard. The host totals include WSL and other applications. Cleanup receipts confirmed the three probe removals. No managed container or active marker remained.
 
 Removed the three temporary base-image aliases after checking their immutable identity, every container reference and the retained `duskcue:local` image. The Cargo preview covered 9,208 files and 70.9 GiB including current tests and binaries. Retained these, the shared Linux compiler cache, images and compact evidence. No service interruption, application cleanup, global prune or WSL compaction occurred.
