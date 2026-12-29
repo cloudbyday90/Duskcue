@@ -488,7 +488,7 @@ The analytics HTTP API layer (dashboard endpoints for play history, top media, b
 
 **Key decisions:**
 - **MaxMind GeoLite2 City (offline MMDB)** — free, 95-99% country accuracy, fully offline (no API calls during lookups, no data sent to third parties), ~70 MB file, updated weekly via scheduled task
-- **`maxminddb` 0.28 crate with `mmap` feature** — memory-mapped file access; thread-safe; hot-reload via `ArcSwap` on weekly update
+- **[MaxMind DB 0.35.0](docs/security/GEOIP_DEPENDENCY_SECURITY.md)** verifies owned City snapshots with bounded decoding and publishes updates through `ArcSwap`.
 - **Haversine great-circle distance + velocity threshold** — standard algorithm (same approach as Microsoft Defender, WorkOS, CrowdSec); threshold: 1,000 km/h (commercial aviation ~900 km/h + margin)
 - **5-layer false positive suppression** — (1) LAN/VPN connection suppression, (2) trusted IP allowlist, (3) same-country suppression, (4) user location baseline (90-day history), (5) same-device detection
 - **Notification-first, not blocking** — the system surfaces alerts in the admin dashboard; the admin decides whether to act (revoke sessions, lock account, trust IP); no automatic user blocking

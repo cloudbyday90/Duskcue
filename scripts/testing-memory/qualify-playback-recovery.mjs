@@ -2,6 +2,7 @@
 // Copyright (C) 2026-2026 Duskcue Contributors
 // Licensed under AGPL-3.0. See LICENSE for details.
 
+import { runGeoIpRuntime } from '../qualification/geoip-runtime.mjs';
 import { runVodRuntime } from '../qualification/vod-runtime.mjs';
 import { validateCompilerDurability } from '../qualification/compiler-proof.mjs';
 import { randomBytes } from 'node:crypto';
@@ -91,78 +92,85 @@ async function main() {
         const assets = directBrowser ? await prepareDirectBrowser(workspace, owner.directory) : null;
         reserve = await watchLinuxReserve(engine, recordSample);
         result.runtimeLinuxPreflight = reserve.initial;
-        await checked(['pull', `--platform=linux/${architecture}`, 'postgres:18'], { log: join(owner.directory, 'postgres-image.log'), timeoutMs: 300000 });
-        const pgImage = await metadata(['image', 'inspect', 'postgres:18', '--format', '{{json .}}']);
-        if (!/^sha256:[a-f0-9]{64}$/.test(pgImage.Id || '') || pgImage.Os !== 'linux' || pgImage.Architecture !== architecture) throw new Error('PostgreSQL18 runtime platform is invalid.');
-        result.postgresImage = { id: pgImage.Id, architecture: pgImage.Architecture };
-        const password = randomBytes(24).toString('base64url');
-        const database = `duskcue_transcode_test_${owner.resourceId.replaceAll('-', '')}`;
-        const databaseUrl = `postgres://duskcue_fixture:${password}@127.0.0.1:5432/${database}`;
-        result.postgresLinuxPreflight = await reserve.admit();
-        const pgArguments = nativeRecovery ? ['postgres', '-c', 'shared_buffers=16MB', '-c', 'max_connections=16'] : [];
-        const pg = await ownership.create(pgImage.Id, pgArguments, { memory, pids, network: 'none', user: 'postgres', readOnly: true,
-            tmpfs: { '/tmp': 'rw,nosuid,nodev,noexec,size=536870912,mode=1777', '/var/run/postgresql': 'rw,nosuid,nodev,noexec,size=16777216,mode=1777', '/var/lib/postgresql': 'rw,nosuid,nodev,noexec,size=16777216,mode=1777' },
-            environment: { POSTGRES_DB: database, POSTGRES_USER: 'duskcue_fixture', POSTGRES_PASSWORD: password, PGDATA: '/tmp/duskcue-postgres' } });
-        await ownership.startDetached(pg);
-        if (!(await ownership.inspect(pg)).state.running) throw new Error('The owned PostgreSQL18 fixture exited before readiness.');
-        let ready = false;
-        const readyDeadline = Date.now() + 30000;
-        while (Date.now() < readyDeadline) {
-            const probe = await command(['exec', pg, 'pg_isready', '-t', '1', '-h', '127.0.0.1', '-U', 'duskcue_fixture', '-d', database], { timeoutMs: Math.max(1, Math.min(2500, readyDeadline - Date.now())) });
-            if (probe.code === 0 && !probe.signal) { ready = true; break; }
-            await new Promise((resume) => setTimeout(resume, Math.max(0, Math.min(200, readyDeadline - Date.now()))));
+        if (options.geoip) {
+            result.kind = 'local-geoip';
+            delete result.limits.postgres;
+            result.limitations = ['Offline GeoIP library tests only. No licensed download, PostgreSQL or playback.'];
+            result.geoip = await runGeoIpRuntime({ ownership, image: result.image.id, directory: owner.directory, reserve });
+        } else {
+            await checked(['pull', `--platform=linux/${architecture}`, 'postgres:18'], { log: join(owner.directory, 'postgres-image.log'), timeoutMs: 300000 });
+            const pgImage = await metadata(['image', 'inspect', 'postgres:18', '--format', '{{json .}}']);
+            if (!/^sha256:[a-f0-9]{64}$/.test(pgImage.Id || '') || pgImage.Os !== 'linux' || pgImage.Architecture !== architecture) throw new Error('PostgreSQL18 runtime platform is invalid.');
+            result.postgresImage = { id: pgImage.Id, architecture: pgImage.Architecture };
+            const password = randomBytes(24).toString('base64url');
+            const database = `duskcue_transcode_test_${owner.resourceId.replaceAll('-', '')}`;
+            const databaseUrl = `postgres://duskcue_fixture:${password}@127.0.0.1:5432/${database}`;
+            result.postgresLinuxPreflight = await reserve.admit();
+            const pgArguments = nativeRecovery ? ['postgres', '-c', 'shared_buffers=16MB', '-c', 'max_connections=16'] : [];
+            const pg = await ownership.create(pgImage.Id, pgArguments, { memory, pids, network: 'none', user: 'postgres', readOnly: true,
+                tmpfs: { '/tmp': 'rw,nosuid,nodev,noexec,size=536870912,mode=1777', '/var/run/postgresql': 'rw,nosuid,nodev,noexec,size=16777216,mode=1777', '/var/lib/postgresql': 'rw,nosuid,nodev,noexec,size=16777216,mode=1777' },
+                environment: { POSTGRES_DB: database, POSTGRES_USER: 'duskcue_fixture', POSTGRES_PASSWORD: password, PGDATA: '/tmp/duskcue-postgres' } });
+            await ownership.startDetached(pg);
+            if (!(await ownership.inspect(pg)).state.running) throw new Error('The owned PostgreSQL18 fixture exited before readiness.');
+            let ready = false;
+            const readyDeadline = Date.now() + 30000;
+            while (Date.now() < readyDeadline) {
+                const probe = await command(['exec', pg, 'pg_isready', '-t', '1', '-h', '127.0.0.1', '-U', 'duskcue_fixture', '-d', database], { timeoutMs: Math.max(1, Math.min(2500, readyDeadline - Date.now())) });
+                if (probe.code === 0 && !probe.signal) { ready = true; break; }
+                await new Promise((resume) => setTimeout(resume, Math.max(0, Math.min(200, readyDeadline - Date.now()))));
+            }
+            if (!ready) throw new Error('The isolated disposable PostgreSQL18 fixture did not become ready.');
+            if (nativeRecovery) {
+                const observed = await checked(['exec', pg, 'psql', '-X', '-A', '-t', '--no-password', '-U', 'duskcue_fixture', '-d', database, '-c', "SELECT json_build_object('sharedBuffersBytes',pg_size_bytes(current_setting('shared_buffers')),'maxConnections',current_setting('max_connections')::int)::text"], { timeoutMs: 5000, bytes: 4096 });
+                result.postgresFixtureSettings = JSON.parse(observed.stdout);
+                if (result.postgresFixtureSettings.sharedBuffersBytes !== 16777216 || result.postgresFixtureSettings.maxConnections !== 16) throw new Error('The paced disposable database settings do not match the bounded fixture profile.');
+            }
+            if (vodOutput) result.vodOutput = await runVodRuntime({ ownership, image: result.image.id, pg, databaseUrl, password, resourceId: owner.resourceId, directory: owner.directory, reserve });
+            result.testLinuxPreflight = await reserve.admit();
+            const runtime = await ownership.create(result.image.id, [STOP_CASE, '--exact', '--include-ignored', '--nocapture'], { memory, pids, network: `container:${pg}`, user: '65532:65532', readOnly: true,
+                tmpfs: { '/tmp': 'rw,nosuid,nodev,noexec,size=67108864,uid=65532,gid=65532,mode=1770', '/src/.cache/tonight-server-stop': 'rw,nosuid,nodev,size=536870912,uid=65532,gid=65532,mode=1770', '/data': 'rw,nosuid,nodev,noexec,size=16777216,uid=65532,gid=65532,mode=1770', '/cache': 'rw,nosuid,nodev,noexec,size=16777216,uid=65532,gid=65532,mode=1770' },
+                environment: { DUSKCUE_TEST_RESOURCE_ID: owner.resourceId, DUSKCUE_DATABASE_URL: databaseUrl, ...(directBrowser ? { DUSKCUE_TEST_DIRECT_BROWSER: 'live' } : {}), ...(liveClients ? { DUSKCUE_TEST_NATIVE_CLIENT: 'live' } : {}), ...(nativeRecovery ? { DUSKCUE_TEST_NATIVE_RECOVERY: 'live' } : {}), ...(formatCorpus ? { DUSKCUE_TEST_FORMAT_CORPUS: 'live' } : {}), ...(sourceCapabilities ? { DUSKCUE_TEST_SOURCE_CAPABILITIES: 'live' } : {}) } });
+            const running = ownership.start(runtime, { log: join(owner.directory, 'playback-stop-contract.log'), bytes: 16777216, captureBytes: 16777216, timeoutMs: sourceCapabilities ? 1800000 : formatCorpus ? 1050000 : liveClients ? 600000 : directBrowser ? 420000 : 300000, redact: [databaseUrl, password] });
+            let execution;
+            if (directBrowser) {
+                const direct = await runDirectBrowser({ workspace, directory: owner.directory, context: engine.context, runtime, resourceId: owner.resourceId, execution: running, ownership, assets, abortSignal: reserve.signal, nativeManifest, nativeRecovery, formatCorpus, sourceCapabilities });
+                execution = direct.execution;
+                result.directBrowser = direct.browser;
+                result.limitations = ['Chrome mounts the actual Player component, not the application shell or adapter-node proxy.', 'Physical A/V synchronization and broader format/HDR fidelity remain separate gates.', ...(nativeRecovery ? ['Native recovery uses a paced qualification input and known-keyframe paused seeks; ordinary production performance and arbitrary-playhead copy/remux fidelity remain separate.'] : ['Actual native HLS process-failure recovery requires the paced native mode.']), ...(liveClients ? [] : ['Actual desktop bearer/HLS presentation requires the live-client mode.'])];
+                if (nativeManifest) result.nativeArtifact = { identifier: nativeManifest.identifier, executableSha256: nativeManifest.executableSha256 };
+            } else execution = await running;
+            result.runtime = await ownership.inspect(runtime);
+            if (execution.code !== 0 || execution.signal || result.runtime.state.exitCode !== 0 || result.runtime.state.oomKilled || !exactPassed(execution.stdout)) throw new Error('The exact current Linux playback stop/recovery contract did not pass.');
+            result.progressiveHttp = validateProgressiveHttpResult(execution.stdout, owner.resourceId);
+            result.recovery = validatePlaybackRecoveryResult(execution.stdout, owner.resourceId);
+            result.direct = validatePlaybackDirectResult(execution.stdout, owner.resourceId, directBrowser, liveClients, nativeRecovery);
+            if (nativeRecovery) {
+                const path = join(owner.directory, 'pacing-unit-tests.log');
+                await ownership.copyOut(runtime, '/qualification/evidence/pacing-unit-tests.log', path);
+                const evidence = await lstat(path);
+                if (!evidence.isFile() || evidence.isSymbolicLink() || evidence.size > 65536) throw new Error('Pacing unit evidence is not a bounded regular file.');
+                result.pacingUnits = validatePacingUnitProof(await readFile(path, 'utf8'));
+            }
+            await ownership.copyOut(runtime, '/qualification/fixture.json', join(owner.directory, 'fixture.json'));
+            result.fixture = JSON.parse(await readFile(join(owner.directory, 'fixture.json'), 'utf8'));
+            const compilerProof = join(owner.directory, 'compile-cache-tests.log');
+            await ownership.copyOut(runtime, '/qualification/evidence/compile-cache-tests.log', compilerProof);
+            const compilerProofMetadata = await lstat(compilerProof);
+            if (!compilerProofMetadata.isFile() || compilerProofMetadata.isSymbolicLink() || compilerProofMetadata.size > 65536) throw new Error('Compiler durability evidence must be a bounded regular file.');
+            result.compilerDurability = validateCompilerDurability(await readFile(compilerProof, 'utf8'));
+            if (formatCorpus) Object.assign(result, await readFormatEvidence({ ownership, runtime, directory: owner.directory, browser: result.directBrowser }));
+            if (sourceCapabilities) {
+                const path = join(owner.directory, 'source-unit-tests.log');
+                await ownership.copyOut(runtime, '/qualification/evidence/source-unit-tests.log', path);
+                const evidence = await lstat(path);
+                if (!evidence.isFile() || evidence.isSymbolicLink() || evidence.size < 1 || evidence.size > 65536) throw new Error('Source unit evidence is not a bounded regular file.');
+                result.sourceUnits = validateSourceUnitProof(await readFile(path, 'utf8'));
+                result.sourceCapabilities = validateSourceSummaries(result.directBrowser, result.formatCorpus);
+                result.sourceBackend = validateSourceBackend(result.direct.browser?.backend?.formats);
+            }
+            await ownership.remove(runtime);
+            await ownership.remove(pg);
         }
-        if (!ready) throw new Error('The isolated disposable PostgreSQL18 fixture did not become ready.');
-        if (nativeRecovery) {
-            const observed = await checked(['exec', pg, 'psql', '-X', '-A', '-t', '--no-password', '-U', 'duskcue_fixture', '-d', database, '-c', "SELECT json_build_object('sharedBuffersBytes',pg_size_bytes(current_setting('shared_buffers')),'maxConnections',current_setting('max_connections')::int)::text"], { timeoutMs: 5000, bytes: 4096 });
-            result.postgresFixtureSettings = JSON.parse(observed.stdout);
-            if (result.postgresFixtureSettings.sharedBuffersBytes !== 16777216 || result.postgresFixtureSettings.maxConnections !== 16) throw new Error('The paced disposable database settings do not match the bounded fixture profile.');
-        }
-        if (vodOutput) result.vodOutput = await runVodRuntime({ ownership, image: result.image.id, pg, databaseUrl, password, resourceId: owner.resourceId, directory: owner.directory, reserve });
-        result.testLinuxPreflight = await reserve.admit();
-        const runtime = await ownership.create(result.image.id, [STOP_CASE, '--exact', '--include-ignored', '--nocapture'], { memory, pids, network: `container:${pg}`, user: '65532:65532', readOnly: true,
-            tmpfs: { '/tmp': 'rw,nosuid,nodev,noexec,size=67108864,uid=65532,gid=65532,mode=1770', '/src/.cache/tonight-server-stop': 'rw,nosuid,nodev,size=536870912,uid=65532,gid=65532,mode=1770', '/data': 'rw,nosuid,nodev,noexec,size=16777216,uid=65532,gid=65532,mode=1770', '/cache': 'rw,nosuid,nodev,noexec,size=16777216,uid=65532,gid=65532,mode=1770' },
-            environment: { DUSKCUE_TEST_RESOURCE_ID: owner.resourceId, DUSKCUE_DATABASE_URL: databaseUrl, ...(directBrowser ? { DUSKCUE_TEST_DIRECT_BROWSER: 'live' } : {}), ...(liveClients ? { DUSKCUE_TEST_NATIVE_CLIENT: 'live' } : {}), ...(nativeRecovery ? { DUSKCUE_TEST_NATIVE_RECOVERY: 'live' } : {}), ...(formatCorpus ? { DUSKCUE_TEST_FORMAT_CORPUS: 'live' } : {}), ...(sourceCapabilities ? { DUSKCUE_TEST_SOURCE_CAPABILITIES: 'live' } : {}) } });
-        const running = ownership.start(runtime, { log: join(owner.directory, 'playback-stop-contract.log'), bytes: 16777216, captureBytes: 16777216, timeoutMs: sourceCapabilities ? 1800000 : formatCorpus ? 1050000 : liveClients ? 600000 : directBrowser ? 420000 : 300000, redact: [databaseUrl, password] });
-        let execution;
-        if (directBrowser) {
-            const direct = await runDirectBrowser({ workspace, directory: owner.directory, context: engine.context, runtime, resourceId: owner.resourceId, execution: running, ownership, assets, abortSignal: reserve.signal, nativeManifest, nativeRecovery, formatCorpus, sourceCapabilities });
-            execution = direct.execution;
-            result.directBrowser = direct.browser;
-            result.limitations = ['Chrome mounts the actual Player component, not the application shell or adapter-node proxy.', 'Physical A/V synchronization and broader format/HDR fidelity remain separate gates.', ...(nativeRecovery ? ['Native recovery uses a paced qualification input and known-keyframe paused seeks; ordinary production performance and arbitrary-playhead copy/remux fidelity remain separate.'] : ['Actual native HLS process-failure recovery requires the paced native mode.']), ...(liveClients ? [] : ['Actual desktop bearer/HLS presentation requires the live-client mode.'])];
-            if (nativeManifest) result.nativeArtifact = { identifier: nativeManifest.identifier, executableSha256: nativeManifest.executableSha256 };
-        } else execution = await running;
-        result.runtime = await ownership.inspect(runtime);
-        if (execution.code !== 0 || execution.signal || result.runtime.state.exitCode !== 0 || result.runtime.state.oomKilled || !exactPassed(execution.stdout)) throw new Error('The exact current Linux playback stop/recovery contract did not pass.');
-        result.progressiveHttp = validateProgressiveHttpResult(execution.stdout, owner.resourceId);
-        result.recovery = validatePlaybackRecoveryResult(execution.stdout, owner.resourceId);
-        result.direct = validatePlaybackDirectResult(execution.stdout, owner.resourceId, directBrowser, liveClients, nativeRecovery);
-        if (nativeRecovery) {
-            const path = join(owner.directory, 'pacing-unit-tests.log');
-            await ownership.copyOut(runtime, '/qualification/evidence/pacing-unit-tests.log', path);
-            const evidence = await lstat(path);
-            if (!evidence.isFile() || evidence.isSymbolicLink() || evidence.size > 65536) throw new Error('Pacing unit evidence is not a bounded regular file.');
-            result.pacingUnits = validatePacingUnitProof(await readFile(path, 'utf8'));
-        }
-        await ownership.copyOut(runtime, '/qualification/fixture.json', join(owner.directory, 'fixture.json'));
-        result.fixture = JSON.parse(await readFile(join(owner.directory, 'fixture.json'), 'utf8'));
-        const compilerProof = join(owner.directory, 'compile-cache-tests.log');
-        await ownership.copyOut(runtime, '/qualification/evidence/compile-cache-tests.log', compilerProof);
-        const compilerProofMetadata = await lstat(compilerProof);
-        if (!compilerProofMetadata.isFile() || compilerProofMetadata.isSymbolicLink() || compilerProofMetadata.size > 65536) throw new Error('Compiler durability evidence must be a bounded regular file.');
-        result.compilerDurability = validateCompilerDurability(await readFile(compilerProof, 'utf8'));
-        if (formatCorpus) Object.assign(result, await readFormatEvidence({ ownership, runtime, directory: owner.directory, browser: result.directBrowser }));
-        if (sourceCapabilities) {
-            const path = join(owner.directory, 'source-unit-tests.log');
-            await ownership.copyOut(runtime, '/qualification/evidence/source-unit-tests.log', path);
-            const evidence = await lstat(path);
-            if (!evidence.isFile() || evidence.isSymbolicLink() || evidence.size < 1 || evidence.size > 65536) throw new Error('Source unit evidence is not a bounded regular file.');
-            result.sourceUnits = validateSourceUnitProof(await readFile(path, 'utf8'));
-            result.sourceCapabilities = validateSourceSummaries(result.directBrowser, result.formatCorpus);
-            result.sourceBackend = validateSourceBackend(result.direct.browser?.backend?.formats);
-        }
-        await ownership.remove(runtime);
-        await ownership.remove(pg);
         if ((await sources(workspace)).sha256 !== result.source.sha256) throw new Error('Current working-tree sources changed during recovery qualification.');
         result.status = 'passed';
     } catch (error) { result.status = 'failed'; result.error = error.message; failure = error; }

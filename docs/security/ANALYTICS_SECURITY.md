@@ -47,15 +47,9 @@ This lookup happens entirely on the server — no data is sent to any external s
 | IP2Location Lite | Free; downloadable | Lower accuracy; no mature Rust reader | Rejected |
 | Online API (per-request lookup) | Always current | Adds latency to every session; requires internet; rate limits; sends user IPs to third party | Rejected |
 
-### Rust Library: maxminddb
+### Offline reader
 
-```toml
-maxminddb = { version = "0.28", features = ["mmap"] }
-```
-
-- **`maxminddb` 0.28** — reads MMDB files; thread-safe (`Send + Sync`); `mmap` feature memory-maps the file for fast lookups without loading the entire 70 MB into RAM
-- Looked up once per new play session (not per segment), so performance impact is negligible
-- Reader is held in application state as `Arc<Reader>` and hot-reloaded when the database file is updated
+Duskcue uses maxminddb 0.35.0 with verified, owned City snapshots. A new play session can look up an address locally. The [dependency and update contract](GEOIP_DEPENDENCY_SECURITY.md) specifies the trust and memory boundaries.
 
 ### Enrichment Flow
 
@@ -288,7 +282,7 @@ The GeoLite2 City MMDB file must be kept current because IP address assignments 
 | **Schedule** | Weekly, Monday 03:00 (configurable via `server_config.analytics.geoip_update_schedule`) |
 | **What it does** | Downloads the latest GeoLite2-City.mmdb from MaxMind using the license key |
 | **Storage** | `{data_dir}/geoip/GeoLite2-City.mmdb` |
-| **Hot-reload** | Downloads to a temp file, then atomically renames over the existing file; the `maxminddb` Reader re-opens on next lookup |
+| **Hot-reload** | Verify the staged file, replace the canonical path and publish the same prepared reader. Lookups can finish on the old reader. |
 | **Fallback** | If the download fails, the existing file continues to work; the task logs a warning and retries next week |
 | **No MMDB present** | If the MMDB file is missing at startup, geolocation enrichment is skipped; impossible travel detection is disabled; a warning appears in the admin dashboard |
 
@@ -406,63 +400,9 @@ See the User Location History section above for full DDL.
 
 ## Rust Implementation
 
-### New Workspace Dependencies
+### Reader lifecycle
 
-```toml
-maxminddb = { version = "0.28", features = ["mmap"] }
-```
-
-| Crate | Version | Purpose |
-|---|---|---|
-| `maxminddb` | 0.28 | Reads MaxMind MMDB files; `mmap` feature for memory-mapped file access |
-
-### Source Module
-
-```
-server/src/
-├── domains/
-│   └── analytics/
-│       ├── mod.rs           # Module registration, enrichment pipeline
-│       ├── handlers.rs      # Admin analytics API endpoints
-│       ├── service.rs       # Trust engine, impossible travel detection, location history
-│       ├── geolocation.rs   # MMDB reader, IP lookup, location classification
-│       ├── error.rs         # Analytics domain errors
-│       └── types.rs         # AnalyticsConfig, LocationType, TrustEvent payloads
-```
-
-The `geolocation.rs` module holds the `maxminddb` Reader and provides the enrichment API. The `service.rs` module contains the trust engine that evaluates impossible travel rules.
-
-### GeoIP Reader Lifecycle
-
-```rust
-pub struct GeoIpService {
-    reader: ArcSwap<maxminddb::Reader<Vec<u8>>>,
-    db_path: PathBuf,
-}
-
-impl GeoIpService {
-    pub fn lookup(&self, ip: IpAddr) -> Option<GeoLocation> {
-        let reader = self.reader.load();
-        let result = reader.lookup(ip).ok()?;
-        let city: geoip2::City = result.decode().ok()?;
-        Some(GeoLocation {
-            city: city.city?.name?.get("en").map(String::from),
-            region: city.subdivisions?.first()?.name?.get("en").map(String::from),
-            country: city.country?.iso_code.map(String::from),
-            latitude: city.location?.latitude,
-            longitude: city.location?.longitude,
-        })
-    }
-
-    pub fn reload(&self) -> Result<(), AnalyticsError> {
-        let new_reader = maxminddb::Reader::open_readfile(&self.db_path)?;
-        self.reader.store(Arc::new(new_reader));
-        Ok(())
-    }
-}
-```
-
-`ArcSwap` allows hot-reloading the reader without locking — lookups continue using the old reader until the new one is fully loaded and swapped in atomically.
+`server/src/services/geoip.rs` provides classification, offline lookups and status. Its `geoip/database.rs` module owns file checks, writer exclusion and staged publication. `server/src/workers/geoip_updater.rs` coordinates the existing scheduled job with separate download and archive modules. The [Windows and Linux checks](../ci/GEOIP_QUALIFICATION.md) use public test data.
 
 ---
 
@@ -470,31 +410,13 @@ impl GeoIpService {
 
 ### Module Location: `services/geoip.rs` (cross-cutting service)
 
-The Rust Implementation section above suggested `domains/analytics/geolocation.rs`. The actual implementation lives at `server/src/services/geoip.rs` per [BUILD_ORDER.md](../design/BUILD_ORDER.md) Task 7. Rationale:
-
 - GeoIP is **cross-cutting** — consumed by both the analytics domain (impossible travel detection, Task 8) and the playback domain (play-session geolocation enrichment at session start). Placing it in `services/` follows the established convention for cross-cutting infrastructure (`encryption.rs`, `event_bus.rs`, `artwork_delivery.rs`, `decision_engine.rs`).
 - The impossible-travel trust engine (Haversine, 5-layer suppression) remains in `domains/analytics/service.rs` (Task 8). Only the MMDB reader + IP lookup + location classification live in the shared service.
 - The `AnalyticsConfig` (trusted IPs, velocity thresholds, toggles) lives in `RuntimeConfig.analytics` in `state.rs`, not in the service module — keeping configuration with the rest of the config tree.
 
-### `maxminddb` 0.28 API (verified against docs.rs, June 2026)
+### Typed lookups and memory ownership
 
-The 0.28 release reworked the lookup API. The pseudocode above (`result.decode()`, `city.city?.name?`) reflects the older 0.27 API. The implemented code uses the 0.28 API:
-
-| 0.27 API (pseudocode above) | 0.28 API (implemented) |
-|---|---|
-| `reader.lookup::<geoip2::City>(ip)` → `Result<geoip2::City>` | `reader.lookup(ip)` → `Result<LookupResult>`; then `result.decode::<geoip2::City>()` → `Result<Option<geoip2::City>>` |
-| `city.city?.names?.get("en")` (Option-chained) | `city.city.names.english` (direct `Option<&str>` field — 0.28 structs default-deserialize missing fields to `None`, no `Option` unwrap needed) |
-
-- **`geoip2` is a module *within* the `maxminddb` crate** (`use maxminddb::{Reader, geoip2}`), not a separate dependency. No extra crate needed.
-- **`geoip2::City<'a>` borrows from the reader's buffer** — the decoded struct's lifetime `'a` is tied to the `&'a Reader`. Lookups must extract owned data (`String`, `f64`) within the scope where the ArcSwap guard lives. The `GeoLocation` return struct is fully owned, sidestepping the lifetime constraint.
-
-### Buffer Type: `Reader<Vec<u8>>` (not `Reader<Mmap>`)
-
-The `mmap` feature is enabled (per the workspace `Cargo.toml` directive) but `Reader::open_readfile()` is used for actual loading, returning `Reader<Vec<u8>>`:
-
-- **Owned, `'static`, `Send + Sync`** — the simplest type that composes cleanly with `ArcSwap<Reader<Vec<u8>>>`. No file-handle or `Mmap`-borrows-from-`File` lifetime entanglement.
-- **70 MB memory cost is negligible** for a media server (FFmpeg transcoding uses GBs). The mmap benefit (OS can page out cold regions) is marginal at this size.
-- The `mmap` feature remains enabled for future flexibility — switching to `Reader::from_source(mmap)` is a one-line change if memory pressure ever warrants it.
+The 0.35.0 reader uses `lookup(ip)` followed by `decode::<geoip2::City>()`. The City struct borrows from the reader. The service copies the selected English names, first subdivision, country, continent and location fields into an owned result before releasing its snapshot. Missing data and typed decode failures yield no location. Owned buffers keep open lookups independent of file replacement. The workspace does not request memory mapping.
 
 ### Graceful Degradation: `ArcSwap<Option<Reader<Vec<u8>>>>`
 
@@ -652,27 +574,13 @@ Uses MaxMind's legacy download endpoint with license key as a query parameter:
 ```
 https://download.maxmind.com/app/geoip_download?edition_id=GeoLite2-City&license_key={key}&suffix=tar.gz
 ```
-This format requires only the license key (no account ID), matching the design's single `geoip_license_key` config field. MaxMind's newer permalink API (`/geoip/databases/{edition}/download`) requires Basic Auth with `account_id:license_key` — both values. The legacy format still works (redirects to the same Cloudflare R2 presigned URL). The `reqwest` client follows redirects by default, so the R2 redirect is transparent.
+The worker retains the single-key bootstrap contract. It disables referrers and accepts only the documented HTTPS storage redirect. The task logs fixed error categories. Never log the request URL, key or presigned location.
 
-### Archive Extraction: `tar` + `flate2`
+### Archive and publication
 
-MaxMind distributes the MMDB inside a gzip-compressed tar archive with a dated directory prefix (e.g., `GeoLite2-City_20260617/GeoLite2-City.mmdb`). Extraction uses `flate2::read::GzDecoder` (already a workspace dep) for decompression and `tar::Archive` (new workspace dep, `tar = "0.4"`) for tar entry iteration. The worker scans entries for any `.mmdb` suffix and returns the first match — this is robust against date-prefix changes in the archive layout.
+The [GeoIP security contract](GEOIP_DEPENDENCY_SECURITY.md#review-and-boundaries) defines download, inflation, entry and file limits. The worker reads a single regular `GeoLite2-City.mmdb` member and checks gzip completion. No paths from the archive are written to disk.
 
-### Atomic Replace with Validation
-
-The replace sequence is crash-safe:
-1. Download `.tar.gz` bytes to memory
-2. Extract `.mmdb` bytes from the archive
-3. Write to `{db_path}.tmp` in the geoip directory
-4. **Validate** by opening with `maxminddb::Reader::open_readfile` — if invalid, delete temp and abort (the existing database is untouched)
-5. **Atomic rename** `.tmp` → target (Unix: `rename` is atomic overwrite; Windows: remove-then-rename with a tiny race window acceptable for a weekly task)
-6. Call `GeoIpService::reload()` to hot-swap the in-memory `ArcSwap<Option<Reader>>`
-
-Validation before rename is critical — without it, a corrupt download would replace the working database, breaking geolocation until the next weekly run succeeds.
-
-### Hot-Reload Failure Is Non-Fatal
-
-If the file replacement succeeds but `GeoIpService::reload()` fails (e.g., the file was replaced between validation and reload, or an OS-level file locking issue), the error is logged but does not block. The new database will be loaded on the next server restart when `GeoIpService::new()` opens the file at startup. This matches the graceful-degradation design: "a failed update does not take the service offline."
+A single writer prepares the verified file and reader. One same-directory rename replaces the target without first deleting it on Windows or Linux. The prepared reader is published immediately, avoiding a second open that could fail after replacement. Rejection or cancellation before publication preserves the previous file and reader. Explicit reload of a manually managed path can preserve the active reader only. An external file change remains the operator's responsibility.
 
 ### Scheduled Task Configuration
 

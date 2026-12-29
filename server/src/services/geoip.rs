@@ -19,27 +19,18 @@
 //! Implements the IP geolocation enrichment layer described in
 //! [ANALYTICS_SECURITY.md](../../docs/security/ANALYTICS_SECURITY.md):
 //!
-//! - Opens the GeoLite2-City MMDB file from `{data_dir}/geoip/GeoLite2-City.mmdb`
-//!   via [`maxminddb::Reader::open_readfile`], holding the reader behind an
-//!   [`ArcSwap`] for lock-free hot-reload.
 //! - Gracefully degrades when the MMDB is absent: the service initializes with
 //!   `None` stored, [`GeoIpService::lookup`] returns `None`, and the rest of
 //!   the server runs without geolocation enrichment.
-//! - [`GeoIpService::reload`] atomically swaps in a freshly-downloaded MMDB
-//!   (called by the `geoip_updater` worker in Phase 11 Task 9) without
-//!   blocking concurrent lookups — in-flight lookups keep using the old reader
-//!   until the swap completes.
 //! - [`classify_location`] classifies an IP as LAN/WAN/Relay using RFC 1918,
 //!   CGNAT (Tailscale/WireGuard mesh), link-local, and loopback ranges, plus
 //!   any operator-configured server subnets.
 //!
-//! The `geoip2` record types are provided by the `maxminddb` crate itself
-//! (`use maxminddb::geoip2`), not a separate dependency. The 0.28 API returns
-//! a lightweight [`maxminddb::LookupResult`] handle from `lookup()`; decoded
-//! records borrow the reader's internal buffer, so [`GeoIpService::lookup`]
-//! extracts owned data into [`GeoLocation`] within the ArcSwap-guard scope and
-//! returns the owned struct — the borrow is released before the function
-//! returns.
+mod database;
+#[cfg(test)]
+mod database_tests;
+
+pub(crate) use database::MAX_DATABASE_BYTES;
 
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::path::PathBuf;
@@ -118,7 +109,13 @@ pub struct GeoIpStatus {
 /// Errors that can occur while loading or reloading the MMDB.
 #[derive(Debug, Error)]
 pub enum GeoIpError {
-    #[error("failed to open MMDB at {}: {source}", .path.display())]
+    #[error("another GeoIP update is already active")]
+    Busy,
+    #[error("invalid City database or database size")]
+    InvalidDatabase,
+    #[error("GeoIP file operation failed")]
+    Storage(#[from] std::io::Error),
+    #[error("failed to open or verify MMDB at {}", .path.display())]
     OpenFailed {
         path: PathBuf,
         #[source]
@@ -138,6 +135,7 @@ pub enum GeoIpError {
 /// reader; concurrent lookups keep using the previous `Arc` until it drops.
 pub struct GeoIpService {
     reader: ArcSwap<Option<Reader<Vec<u8>>>>,
+    writer: Arc<tokio::sync::Semaphore>,
     db_path: PathBuf,
 }
 
@@ -152,7 +150,7 @@ impl GeoIpService {
     #[must_use]
     pub fn new(data_dir: &std::path::Path) -> Self {
         let db_path = data_dir.join(GEOIP_SUBDIR).join(GEOIP_DB_FILENAME);
-        let reader = match Reader::open_readfile(&db_path) {
+        let reader = match database::open(&db_path) {
             Ok(r) => {
                 tracing::info!(
                     path = %db_path.display(),
@@ -172,6 +170,7 @@ impl GeoIpService {
         };
         Self {
             reader: ArcSwap::new(Arc::new(reader)),
+            writer: Arc::new(tokio::sync::Semaphore::new(1)),
             db_path,
         }
     }
@@ -182,6 +181,7 @@ impl GeoIpService {
     pub fn disabled() -> Self {
         Self {
             reader: ArcSwap::new(Arc::new(None)),
+            writer: Arc::new(tokio::sync::Semaphore::new(1)),
             db_path: PathBuf::new(),
         }
     }
@@ -226,25 +226,10 @@ impl GeoIpService {
         self.reader.load_full().as_ref().is_some()
     }
 
-    /// Atomically swap in a freshly-downloaded MMDB from `db_path`.
-    ///
-    /// Called by the `geoip_updater` scheduled task (Phase 11 Task 9) after a
-    /// successful download. If the open fails, the existing reader is left
-    /// untouched — a failed update does not take the service offline.
-    ///
-    /// The updater writes the new file to a temp path, validates it, then
-    /// atomically renames over `db_path` before calling this method.
     pub fn reload(&self) -> Result<(), GeoIpError> {
-        let new_reader =
-            Reader::open_readfile(&self.db_path).map_err(|source| GeoIpError::OpenFailed {
-                path: self.db_path.clone(),
-                source,
-            })?;
-        self.reader.store(Arc::new(Some(new_reader)));
-        tracing::info!(
-            path = %self.db_path.display(),
-            "GeoIP database reloaded"
-        );
+        let _permit = self.writer.try_acquire().map_err(|_| GeoIpError::Busy)?;
+        let reader = database::open(&self.db_path)?;
+        self.reader.store(Arc::new(Some(reader)));
         Ok(())
     }
 

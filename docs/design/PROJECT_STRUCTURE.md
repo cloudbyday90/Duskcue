@@ -517,7 +517,7 @@ rustls = { version = "0.23", default-features = false, features = ["ring", "std"
 tokio-rustls = { version = "0.26", default-features = false, features = ["ring"] }
 webpki-roots = "1.0.12"
 ring = "0.17"
-maxminddb = { version = "0.28", features = ["mmap"] }
+maxminddb = "0.35.0"
 validator = { version = "0.20", features = ["derive"] }
 tokio-process-tools = "0.11"
 landlock = "0.4"
