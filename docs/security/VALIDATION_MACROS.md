@@ -1,0 +1,36 @@
+# Validation macro compatibility
+
+## Phase 8C decision, December 29, 2026
+
+At `1f3f962`, the server reaches [proc-macro-error2 2.0.1](https://rustsec.org/advisories/RUSTSEC-2026-0173.html) through validator 0.20.0 and its derive crate. RustSec reports discontinued maintenance with no patched version. Rust 1.100.1 also reports a future-incompatible re-export. The [Phase 8B inventory](RUST_DEPENDENCY_ROADMAP.md#phase-8b-dependency-results-and-phase-8c-recommendation) counts this as one of seven maintenance warnings.
+
+| Choice | Benefit | Cost |
+| --- | --- | --- |
+| Keep the current lock | No generated-code change | Retains the maintenance warning and compiler risk |
+| Update the derive crate precisely | Keeps the public validator and request definitions unchanged | A new macro implementation and parser dependency edge need qualification |
+| Update the entire workspace | Could retire other warnings | Mixes unrelated changes into the comparison |
+
+Use [Cargo's conservative update](https://doc.rust-lang.org/stable/cargo/commands/cargo-update.html) for validator_derive 0.20.1. The [published manifest](https://docs.rs/crate/validator_derive/latest/source/Cargo.toml) requires Rust 1.88 and switches to darling 0.23 and [proc-macro-error3](https://docs.rs/proc-macro-error3/latest/proc_macro_error3/). Both supported compilers meet this requirement. Check the exact resolved versions and reject unrelated dependency movement. Keep existing validation, response and playback behavior.
+
+## Verification plan
+
+Compare the same server tests on both locks. Use actual request types. Check required, optional, range, custom and email rules. In the [nested validation model](https://docs.rs/crate/validator_derive/0.20.0), struct fields and list indices identify the failure. A valid deserialization followed by a failure at a nonzero index distinguishes generated validation from an earlier parser rejection.
+
+Astra recommended exercising the device token route with a closed pool to prove rejection before database access. Check its existing JSON response, no-store policy, status, instance, field code and trace ID. Reject reflected request values and internal diagnostics. Preserve the distinction between extractor and validation errors. [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457.html) addresses disclosure in problem responses. The existing field identifier and code allow clients to [describe errors in text](https://www.w3.org/WAI/WCAG22/Understanding/error-identification). This server check cannot establish screen reader behavior.
+
+Compare current-build [future incompatibility reports](https://doc.rust-lang.org/stable/cargo/reference/future-incompat-report.html) with the flag enabled. A previously saved report can survive a dependency update. Use an empty target for the candidate and check that the changed packages actually compile. Retain the [server regression gates](../ci/RUST_SERVER_QUALITY.md), unfiltered advisory comparison, open-alert check and resource limits. No warning suppression, client rollout or release.
+
+## Implementation
+
+The [lockfile](../../Cargo.lock) changes three package records. Validator remains at 0.20.0. Its derive crate now uses the existing darling 0.23.0 and syn 2.0.117. The new diagnostic helper and its attribute crate resolve to 3.2.0. The helper uses the already locked syn 3.0.12. Neither old diagnostic crate remains. No request definition, validator implementation, handler logic, manifest or exception changed.
+
+Windows MSVC and GNU and Linux musl x64 and ARM64 resolve the same chain through the server. The Windows MSVC, macOS ARM64 and Linux GNU x64 and ARM64 desktop graphs contain none of the three changed packages. The scope of this qualification is the server.
+
+| Test boundary | Contract |
+| --- | --- |
+| [Invitations](../../server/src/domains/auth/validation_tests.rs) | Missing optional display name and 200 Unicode characters pass. Invalid email and an overlong name return both codes without relying on map order. |
+| [Device token](../../server/src/domains/auth/validation_tests.rs) | Lengths 1 and 512 validate. The actual Axum router returns no-store JSON with 422, VALID_001, UUIDv7 trace, exact field data and no extra fields for lengths 0 and 513. Malformed JSON returns 400. The closed lazy pool cannot query a database. |
+| [Playback](../../server/src/domains/playback/validation_tests.rs) | A flattened selection with an optional capability report preserves the error at observations[1].candidate_id for 33 characters. The 32-character case passes. Heartbeats keep required and range errors distinct and allow an omitted or zero position. |
+| [Household security](../../server/src/domains/household_security/handlers/validation_tests.rs) | The shape validator accepts an object. An array produces invalid_credential. The body validator and problem response adapter return 400 and OWNER_005 without the supplied marker. This checks the mapping independently of authentication and real passkey verification. |
+
+All five tests passed under both locks. The [Linux selectors](../../scripts/qualification/cases.mjs) require every named case on both native architectures. The baseline Windows check reproduced E0365 on proc-macro-error2's private proc_macro re-export. Comparing the same 1,709-advisory RustSec database at `68db7fd` removed RUSTSEC-2026-0173 alone. The candidate has zero unfiltered vulnerabilities, six unmaintained entries and four yanked versions.

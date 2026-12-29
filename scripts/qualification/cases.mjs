@@ -16,6 +16,11 @@ export const REQUIRED_MANAGED_CASES = Object.freeze([
 
 export const PRODUCER_CASE = 'services::transcoding::arguments::tests::real_audio_first_default_description_and_selected_srt_decode_through_production_arguments';
 export const REQUIRED_UNIT_CASES = Object.freeze([
+    'domains::auth::validation_tests::invitation_checks_email_and_optional_display_name',
+    'domains::auth::validation_tests::device_token_rejects_invalid_codes_without_echoing_them',
+    'domains::playback::validation_tests::nested_observations_preserve_the_failing_index',
+    'domains::playback::validation_tests::playback_distinguishes_missing_and_out_of_range_values',
+    'domains::household_security::handlers::validation_tests::invalid_passkey_shape_preserves_the_private_error',
     'services::transcoding::output_profile::tests::actual_completed_output_seek_recovery_and_root_retirement_are_owned',
     'services::transcoding::arguments::tests::hls_output_defaults_to_append_only_event_publication',
     'services::sandbox::descriptors::tests::private_policy_is_cloexec_sealed_and_cannot_be_changed',

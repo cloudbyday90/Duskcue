@@ -110,3 +110,5 @@ fn response(
 }
 
 pub(super) use crate::middleware::private_responses::problem_media_type;
+#[cfg(test)]
+mod validation_tests;

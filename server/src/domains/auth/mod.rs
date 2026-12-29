@@ -18,6 +18,8 @@ pub mod error;
 pub mod handlers;
 pub mod service;
 pub mod types;
+#[cfg(test)]
+mod validation_tests;
 
 pub use error::AuthError;
 

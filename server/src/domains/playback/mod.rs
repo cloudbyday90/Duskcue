@@ -44,6 +44,8 @@ mod stop;
 mod track_selection;
 mod transcode_access;
 pub mod types;
+#[cfg(test)]
+mod validation_tests;
 
 pub use error::PlaybackError;
 
