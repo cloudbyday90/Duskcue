@@ -16,7 +16,8 @@ fn archive(entries: &[(&str, EntryType, &[u8])]) -> Vec<u8> {
     let mut tar = Builder::new(GzEncoder::new(Vec::new(), Compression::fast()));
     for &(path, kind, contents) in entries {
         let mut header = Header::new_gnu();
-        header.set_path(path).unwrap();
+        assert!(path.len() < 100);
+        header.as_mut_bytes()[..path.len()].copy_from_slice(path.as_bytes());
         header.set_entry_type(kind);
         header.set_size(contents.len() as u64);
         header.set_mode(0o644);
@@ -53,6 +54,21 @@ fn requires_one_regular_city_member() {
         archive(&[("other.mmdb", EntryType::Regular, CITY)]),
     ] {
         assert!(extract_mmdb(&bytes).is_err());
+    }
+}
+
+#[test]
+fn invalid_paths_links_and_extended_headers_refuse_the_entire_archive() {
+    let city = (NAME, EntryType::Regular, CITY);
+    for member in [
+        ("../notes", EntryType::Regular, b"ignored".as_slice()),
+        ("/notes", EntryType::Regular, b"ignored"),
+        ("notes", EntryType::Link, b""),
+        ("metadata", EntryType::XHeader, b"14 path=notes\n"),
+        ("metadata", EntryType::XGlobalHeader, b"14 path=notes\n"),
+    ] {
+        let input = archive(&[city, member]);
+        assert!(matches!(extract_mmdb(&input), Err(UpdateError::Extract)));
     }
 }
 

@@ -171,7 +171,9 @@ test('required unit groups are complete and command selectors remain bounded', (
     const inventory = [...REQUIRED_UNIT_PREFIXES.map((prefix) => `${prefix}case`), ...REQUIRED_UNIT_CASES];
     assert.equal(selectedUnitCases(inventory).length, REQUIRED_UNIT_PREFIXES.length + REQUIRED_UNIT_CASES.length);
     assert.throws(() => selectedUnitCases(inventory.slice(1)));
-    assert.throws(() => selectedUnitCases(inventory.filter((test) => !REQUIRED_UNIT_CASES.includes(test))));
+    for (const required of REQUIRED_UNIT_CASES) {
+        assert.throws(() => selectedUnitCases(inventory.filter((test) => test !== required)));
+    }
     assert.throws(() => selectedUnitCases([...inventory, `${REQUIRED_UNIT_PREFIXES[0]}bad --flag`]));
     assert.equal(PRODUCER_FILES.length, 9);
 });

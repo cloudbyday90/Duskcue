@@ -7,19 +7,20 @@ use std::io::{self, Write};
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd, RawFd};
 use std::time::Duration;
 
-use tokio::io::unix::AsyncFd;
+use tokio::io::AsyncReadExt;
+use tokio::net::unix::pipe::Receiver;
 
 use super::wire::{self, ACK_BYTES, FilesystemEnforcement};
 
 pub(super) struct PreparedDescriptors {
     policy: File,
     acknowledgment_write: OwnedFd,
-    acknowledgment_read: AsyncFd<OwnedFd>,
+    acknowledgment_read: Receiver,
     nonce: u64,
 }
 
 pub(crate) struct BootstrapReadiness {
-    acknowledgment: AsyncFd<OwnedFd>,
+    acknowledgment: Receiver,
     nonce: u64,
 }
 
@@ -64,7 +65,7 @@ impl PreparedDescriptors {
         Ok(Self {
             policy,
             acknowledgment_write,
-            acknowledgment_read: AsyncFd::new(acknowledgment_read)?,
+            acknowledgment_read: Receiver::from_owned_fd(acknowledgment_read)?,
             nonce,
         })
     }
@@ -97,36 +98,20 @@ impl BootstrapReadiness {
             })?
     }
 
-    async fn read(self) -> io::Result<FilesystemEnforcement> {
+    async fn read(mut self) -> io::Result<FilesystemEnforcement> {
         let mut bytes = [0; ACK_BYTES];
         let mut offset = 0;
         while offset < bytes.len() {
-            let mut ready = self.acknowledgment.readable().await?;
-            let result = ready.try_io(|descriptor| {
-                let count = unsafe {
-                    libc::read(
-                        descriptor.get_ref().as_raw_fd(),
-                        bytes[offset..].as_mut_ptr().cast(),
-                        bytes.len() - offset,
-                    )
-                };
-                if count < 0 {
-                    Err(io::Error::last_os_error())
-                } else {
-                    Ok(count as usize)
-                }
-            });
-            match result {
-                Ok(Ok(0)) => {
+            match self.acknowledgment.read(&mut bytes[offset..]).await {
+                Ok(0) => {
                     return Err(io::Error::new(
                         io::ErrorKind::UnexpectedEof,
                         "managed FFmpeg exited before bootstrap acknowledgment",
                     ));
                 }
-                Ok(Ok(count)) => offset += count,
-                Ok(Err(error)) if error.kind() == io::ErrorKind::Interrupted => {}
-                Ok(Err(error)) => return Err(error),
-                Err(_) => {}
+                Ok(count) => offset += count,
+                Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
+                Err(error) => return Err(error),
             }
         }
         wire::decode_ack(&bytes, self.nonce)

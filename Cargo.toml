@@ -20,7 +20,7 @@ license = "AGPL-3.0"
 
 [workspace.dependencies]
 axum = { version = "0.8", features = ["multipart"] }
-tokio = { version = "1", features = ["full"] }
+tokio = { version = "1.55.1", features = ["full"] }
 tower = "0.5"
 tower-http = { version = "0.6", features = ["cors", "trace", "compression-gzip", "set-header", "request-id"] }
 governor = "0.6"
@@ -82,7 +82,7 @@ async-trait = "0.1"
 urlencoding = "2"
 flate2 = "1.1.10"
 zip = "9.0.5"
-tar = "0.4"
+tar = { version = "0.4", default-features = false }
 libc = "0.2"
 chromaprint-next = "0.1"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }

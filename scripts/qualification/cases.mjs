@@ -15,7 +15,20 @@ export const REQUIRED_MANAGED_CASES = Object.freeze([
 ]);
 
 export const PRODUCER_CASE = 'services::transcoding::arguments::tests::real_audio_first_default_description_and_selected_srt_decode_through_production_arguments';
-export const REQUIRED_UNIT_CASES = Object.freeze(['services::transcoding::output_profile::tests::actual_completed_output_seek_recovery_and_root_retirement_are_owned', 'services::transcoding::arguments::tests::hls_output_defaults_to_append_only_event_publication']);
+export const REQUIRED_UNIT_CASES = Object.freeze([
+    'services::transcoding::output_profile::tests::actual_completed_output_seek_recovery_and_root_retirement_are_owned',
+    'services::transcoding::arguments::tests::hls_output_defaults_to_append_only_event_publication',
+    'services::sandbox::descriptors::tests::private_policy_is_cloexec_sealed_and_cannot_be_changed',
+    'services::sandbox::descriptors::tests::owned_pipe_acknowledges_both_stages_and_rejects_partial_eof',
+    'services::sandbox::descriptors::tests::partial_acknowledgment_cancellation_closes_reader_and_fresh_pipe_completes',
+    'services::sandbox::descriptors::tests::complete_acknowledgment_with_wrong_nonce_is_refused',
+    'services::sandbox::descriptors::tests::missing_acknowledgment_times_out_while_writer_stays_owned',
+    'workers::geoip_updater::tests::regular_city_file_with_dated_directory_is_extracted',
+    'workers::geoip_updater::tests::requires_one_regular_city_member',
+    'workers::geoip_updater::tests::invalid_paths_links_and_extended_headers_refuse_the_entire_archive',
+    'workers::geoip_updater::tests::limits_count_skipped_members_and_tar_padding',
+    'workers::geoip_updater::tests::corrupt_or_trailing_data_after_city_is_rejected',
+]);
 export const REQUIRED_UNIT_PREFIXES = Object.freeze([
     'services::vod_lifecycle::tests::',
     'domains::playback::file_delivery::tests::',
