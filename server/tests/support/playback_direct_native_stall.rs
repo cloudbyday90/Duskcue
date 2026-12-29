@@ -8,11 +8,9 @@ use duskcue::services::transcoding::plan::StreamAction;
 use serde_json::{Value, json};
 use uuid::Uuid;
 
+use super::super::super::injection;
 use super::super::native::Candidate;
 use super::{AppState, ProgressiveFixture, process};
-
-#[path = "playback_recovery_process.rs"]
-mod injection;
 
 pub(super) struct ArmedStall {
     play: Uuid,

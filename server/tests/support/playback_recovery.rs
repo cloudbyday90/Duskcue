@@ -15,12 +15,10 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 use super::{Evidence, ProgressiveFixture, Stream, cleanup, enabled, media, observe, parse_uuid};
-use super::{post, process, start, switch};
+use super::{injection, post, process, start, switch};
 
 #[path = "profile_access_connection.rs"]
 mod access_connection;
-#[path = "playback_recovery_process.rs"]
-mod injection;
 #[path = "playback_recovery_races.rs"]
 mod races;
 

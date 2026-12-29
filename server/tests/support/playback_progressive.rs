@@ -17,6 +17,8 @@ use uuid::Uuid;
 
 #[path = "playback_direct.rs"]
 mod direct;
+#[path = "playback_recovery_process.rs"]
+mod injection;
 #[path = "playback_progressive_media.rs"]
 mod media;
 #[path = "playback_progressive_process.rs"]

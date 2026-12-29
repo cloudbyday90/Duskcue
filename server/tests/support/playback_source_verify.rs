@@ -12,9 +12,7 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 use super::super::policy;
-use super::{
-    AppState, Inventory, ProgressiveFixture, inventory, process, source_http as http, source_media,
-};
+use super::{Inventory, Verification, inventory, source_http as http, source_media};
 
 pub(super) async fn scanner_metadata(
     metadata: &Value,
@@ -149,14 +147,17 @@ fn copy_decision_matches(decision: &str, plan: StreamPlan) -> bool {
 
 pub(super) async fn run(
     inventory: &mut Inventory,
-    fixture: &ProgressiveFixture<'_>,
-    state: &AppState,
-    root: &Path,
-    tools: &process::FixtureProcesses,
+    verification: Verification<'_, '_>,
     index: usize,
     client_kind: &str,
     observed: &Value,
 ) -> anyhow::Result<Value> {
+    let Verification {
+        fixture,
+        state,
+        root,
+        tools,
+    } = verification;
     let case = &inventory.cases[index];
     anyhow::ensure!(
         observed["caseId"] == case.source["id"]
@@ -165,17 +166,7 @@ pub(super) async fn run(
             && inventory::hash(&case.path).await? == case.source["sha256"]
     );
     if case.hdr() {
-        return super::verify::run(
-            inventory,
-            fixture,
-            state,
-            root,
-            tools,
-            index,
-            client_kind,
-            observed,
-        )
-        .await;
+        return super::verify::run(inventory, verification, index, client_kind, observed).await;
     }
     let play = http::uuid(observed, "sessionId")?;
     anyhow::ensure!(
@@ -277,8 +268,7 @@ pub(super) async fn run(
     let (init, fragment) =
         http::fragments(&client, generation, &session.rendition_name, &headers).await?;
     let actual = source_media::hls(
-        tools,
-        root,
+        verification,
         &format!("source-{client_kind}-{index:02}"),
         &session,
         &init,

@@ -238,12 +238,10 @@ pub(super) async fn run(
         if let Some(id) = metadata["transcode_session_id"]
             .as_str()
             .and_then(|id| Uuid::parse_str(id).ok())
+            && state.transcode_manager.get_session(&id).is_some()
+            && let Err(error) = state.transcode_manager.stop_session(id).await
         {
-            if state.transcode_manager.get_session(&id).is_some() {
-                if let Err(error) = state.transcode_manager.stop_session(id).await {
-                    cleanup_errors.push(error.to_string());
-                }
-            }
+            cleanup_errors.push(error.to_string());
         }
     }
     if let Err(error) = sqlx::query("DELETE FROM media_items WHERE id=ANY($1)")
@@ -253,10 +251,10 @@ pub(super) async fn run(
     {
         cleanup_errors.push(error.to_string());
     }
-    if let Some(formats) = &formats {
-        if let Err(error) = formats.cleanup(fixture, state).await {
-            cleanup_errors.push(error.to_string());
-        }
+    if let Some(formats) = &formats
+        && let Err(error) = formats.cleanup(fixture, state).await
+    {
+        cleanup_errors.push(error.to_string());
     }
     anyhow::ensure!(
         cleanup_errors.is_empty(),
@@ -289,19 +287,19 @@ async fn await_completion(
         if let Some(formats) = &mut formats {
             formats.poll(fixture, state, root, tools, resource).await?;
         }
-        if armed.is_none() {
-            if let Some(request) = read_record("/tmp/direct-native-stall.json").await? {
-                let candidate = native_candidate
-                    .ok_or_else(|| anyhow::anyhow!("native stall is not enabled"))?;
-                anyhow::ensure!(completed.contains_key("browser"));
-                let (guard, response) = tokio::time::timeout(
-                    Duration::from_secs(4),
-                    native_stall::ArmedStall::arm(fixture, state, root, candidate, &request),
-                )
-                .await??;
-                armed = Some(guard);
-                write_record("/tmp/direct-native-stall-armed", &response).await?;
-            }
+        if armed.is_none()
+            && let Some(request) = read_record("/tmp/direct-native-stall.json").await?
+        {
+            let candidate =
+                native_candidate.ok_or_else(|| anyhow::anyhow!("native stall is not enabled"))?;
+            anyhow::ensure!(completed.contains_key("browser"));
+            let (guard, response) = tokio::time::timeout(
+                Duration::from_secs(4),
+                native_stall::ArmedStall::arm(fixture, state, root, candidate, &request),
+            )
+            .await??;
+            armed = Some(guard);
+            write_record("/tmp/direct-native-stall-armed", &response).await?;
         }
         for phase in &phases {
             if completed.contains_key(*phase) {

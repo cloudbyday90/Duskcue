@@ -2,25 +2,26 @@
 // Copyright (C) 2026-2026 Duskcue Contributors
 // Licensed under AGPL-3.0. See LICENSE for details.
 
-use std::path::Path;
-
 use duskcue::services::transcoding::{HwAccelMethod, plan::StreamAction};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
 use super::super::policy::{self, ORIGIN};
-use super::{AppState, Inventory, ProgressiveFixture, inventory, media, process};
+use super::{Inventory, Verification, inventory, media};
 
 pub(super) async fn run(
     inventory: &mut Inventory,
-    fixture: &ProgressiveFixture<'_>,
-    state: &AppState,
-    root: &Path,
-    tools: &process::FixtureProcesses,
+    verification: Verification<'_, '_>,
     index: usize,
     client_kind: &str,
     observed: &Value,
 ) -> anyhow::Result<Value> {
+    let Verification {
+        fixture,
+        state,
+        root,
+        tools,
+    } = verification;
     let case = &inventory.cases[index];
     anyhow::ensure!(
         observed["caseId"] == case.source["id"]
@@ -81,7 +82,7 @@ pub(super) async fn run(
             && row.4["stream_offset_ms"] == 5000
             && row.4["current_position_ms"]
                 .as_i64()
-                .is_some_and(|position| position >= 5000 && position <= 8000)
+                .is_some_and(|position| (5000..=8000).contains(&position))
             && row.4["recovery_budget"]["attempts"].as_u64().unwrap_or(0) == 0
     );
     let session = state

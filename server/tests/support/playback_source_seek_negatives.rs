@@ -114,17 +114,27 @@ async fn refused(client: &reqwest::Client, headers: &HeaderMap, play: Uuid) -> a
     Ok(())
 }
 
+pub(super) struct SeekTarget<'a> {
+    pub play: Uuid,
+    pub file: Uuid,
+    pub generation: Uuid,
+    pub directory: &'a Path,
+}
+
 pub(super) async fn run(
     fixture: &ProgressiveFixture<'_>,
     state: &AppState,
     client: &reqwest::Client,
     owner_headers: &HeaderMap,
-    play: Uuid,
-    file: Uuid,
-    generation: Uuid,
-    directory: &Path,
+    target: SeekTarget<'_>,
     kids_token: &str,
 ) -> anyhow::Result<Value> {
+    let SeekTarget {
+        play,
+        file,
+        generation,
+        directory,
+    } = target;
     let before = snapshot(fixture, state, play).await?;
     let mut kids = HeaderMap::new();
     kids.insert(

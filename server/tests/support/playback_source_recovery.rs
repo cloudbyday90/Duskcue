@@ -12,7 +12,10 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 use super::super::policy;
-use super::{AppState, ProgressiveFixture, inventory, process, source_http as http, source_media};
+use super::{
+    AppState, ProgressiveFixture, Verification, inventory, process, source_http as http,
+    source_media,
+};
 
 #[path = "playback_source_corruption.rs"]
 mod corruption;
@@ -193,43 +196,37 @@ impl Inventory {
 
     pub(super) async fn poll(
         &mut self,
-        fixture: &ProgressiveFixture<'_>,
-        state: &AppState,
-        root: &Path,
-        tools: &process::FixtureProcesses,
+        verification: Verification<'_, '_>,
         resource: Uuid,
         peer: &str,
         kids: &str,
     ) -> anyhow::Result<()> {
+        let Verification { fixture, state, .. } = verification;
         for client in ["browser", "native"] {
             let arm_phase = format!("source-recovery-armed-{client}");
-            if !self.armed.contains_key(client) {
-                if let Some(observed) =
+            if !self.armed.contains_key(client)
+                && let Some(observed) =
                     super::super::read_record(&format!("/tmp/direct-observed-{arm_phase}.json"))
                         .await?
-                {
-                    anyhow::ensure!(
-                        observed["resourceId"] == resource.to_string()
-                            && observed["phase"] == arm_phase
-                    );
-                    self.closed(fixture, state).await?;
-                    let checked = verify::arm(self, fixture, state, client, &observed).await;
-                    let response = match &checked {
-                        Ok((_, backend)) => {
-                            json!({"resourceId":resource,"phase":arm_phase,"passed":true,"backend":backend})
-                        }
-                        Err(_) => {
-                            json!({"resourceId":resource,"phase":arm_phase,"passed":false,"error":"Owned source-copy arming verification failed."})
-                        }
-                    };
-                    super::super::write_record(
-                        &format!("/tmp/direct-verified-{arm_phase}"),
-                        &response,
-                    )
+            {
+                anyhow::ensure!(
+                    observed["resourceId"] == resource.to_string()
+                        && observed["phase"] == arm_phase
+                );
+                self.closed(fixture, state).await?;
+                let checked = verify::arm(self, fixture, state, client, &observed).await;
+                let response = match &checked {
+                    Ok((_, backend)) => {
+                        json!({"resourceId":resource,"phase":arm_phase,"passed":true,"backend":backend})
+                    }
+                    Err(_) => {
+                        json!({"resourceId":resource,"phase":arm_phase,"passed":false,"error":"Owned source-copy arming verification failed."})
+                    }
+                };
+                super::super::write_record(&format!("/tmp/direct-verified-{arm_phase}"), &response)
                     .await?;
-                    let (armed, _) = checked?;
-                    self.armed.insert(client.into(), armed);
-                }
+                let (armed, _) = checked?;
+                self.armed.insert(client.into(), armed);
             }
             let phase = format!("source-recovery-{client}");
             if self.completed.contains_key(&phase) {
@@ -244,10 +241,7 @@ impl Inventory {
                 observed["resourceId"] == resource.to_string() && observed["phase"] == phase
             );
             self.closed(fixture, state).await?;
-            let checked = verify::run(
-                self, fixture, state, root, tools, client, &observed, peer, kids,
-            )
-            .await;
+            let checked = verify::run(self, verification, client, &observed, peer, kids).await;
             let response = match &checked {
                 Ok(backend) => {
                     json!({"resourceId":resource,"phase":phase,"passed":true,"backend":backend})

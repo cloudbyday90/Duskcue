@@ -29,6 +29,14 @@ mod source_verify;
 #[path = "playback_format_verify.rs"]
 mod verify;
 
+#[derive(Clone, Copy)]
+struct Verification<'a, 'db> {
+    fixture: &'a ProgressiveFixture<'db>,
+    state: &'a AppState,
+    root: &'a Path,
+    tools: &'a process::FixtureProcesses,
+}
+
 pub(super) struct Case {
     index: usize,
     source: Value,
@@ -147,6 +155,12 @@ impl Inventory {
         tools: &process::FixtureProcesses,
         resource: Uuid,
     ) -> anyhow::Result<()> {
+        let verification = Verification {
+            fixture,
+            state,
+            root,
+            tools,
+        };
         for client in ["browser", "native"] {
             for lane in if source_enabled() {
                 vec!["format", "source"]
@@ -173,13 +187,9 @@ impl Inventory {
                     );
                     self.closed(state, fixture).await?;
                     let checked = if lane == "format" {
-                        verify::run(self, fixture, state, root, tools, index, client, &observed)
-                            .await
+                        verify::run(self, verification, index, client, &observed).await
                     } else {
-                        source_verify::run(
-                            self, fixture, state, root, tools, index, client, &observed,
-                        )
-                        .await
+                        source_verify::run(self, verification, index, client, &observed).await
                     };
                     let response = match &checked {
                         Ok(backend) => {
@@ -198,15 +208,7 @@ impl Inventory {
         }
         if source_enabled() {
             self.source_recovery
-                .poll(
-                    fixture,
-                    state,
-                    root,
-                    tools,
-                    resource,
-                    &self.peer_token,
-                    &self.kids_token,
-                )
+                .poll(verification, resource, &self.peer_token, &self.kids_token)
                 .await?;
         }
         Ok(())

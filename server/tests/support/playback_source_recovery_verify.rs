@@ -97,15 +97,18 @@ pub(super) async fn arm(
 
 pub(super) async fn run(
     inventory: &mut Inventory,
-    fixture: &ProgressiveFixture<'_>,
-    state: &AppState,
-    root: &Path,
-    tools: &process::FixtureProcesses,
+    verification: Verification<'_, '_>,
     client_kind: &str,
     observed: &Value,
     peer: &str,
     kids: &str,
 ) -> anyhow::Result<Value> {
+    let Verification {
+        fixture,
+        state,
+        root,
+        tools,
+    } = verification;
     let item = http::uuid(observed, "itemId")?;
     let file = http::uuid(observed, "fileId")?;
     let expected_variant = if client_kind == "browser" {
@@ -283,10 +286,12 @@ pub(super) async fn run(
         state,
         &client,
         &headers,
-        play,
-        file,
-        generation,
-        &session.segment_dir,
+        seek_negatives::SeekTarget {
+            play,
+            file,
+            generation,
+            directory: &session.segment_dir,
+        },
         kids,
     )
     .await?;

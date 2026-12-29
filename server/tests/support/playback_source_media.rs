@@ -152,8 +152,7 @@ async fn pixels(
 }
 
 pub(super) async fn hls(
-    tools: &process::FixtureProcesses,
-    root: &Path,
+    verification: super::Verification<'_, '_>,
     name: &str,
     session: &TranscodeSession,
     init: &[u8],
@@ -161,6 +160,7 @@ pub(super) async fn hls(
     copied: bool,
     source: &Value,
 ) -> anyhow::Result<Value> {
+    let super::Verification { tools, root, .. } = verification;
     let path = root.join(format!("{name}.mp4"));
     let timestamp = if copied {
         super::super::super::media::complete_mp4(init, true)?;
@@ -268,8 +268,7 @@ pub(super) async fn hls(
     if copied {
         let origin = session.source_start_ms as f64 / 1000.0;
         anyhow::ensure!(
-            origin <= 5.0
-                && origin >= 3.0
+            (3.0..=5.0).contains(&origin)
                 && vs >= origin - 0.1
                 && vs <= 5.0
                 && aus >= origin - 0.1
