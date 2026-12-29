@@ -5,7 +5,7 @@
 import { lstat, mkdir, readFile, realpath } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 
-const directories = Object.freeze({ 'desktop-bus-linux': 'desktop-bus-linux', 'geoip-linux': 'geoip-linux', 'vod-linux': 'vod-linux', 'compose-build': 'compose-build', 'playback-recovery-qualify': 'playback-recovery', 'playback-direct-qualify': 'playback-recovery', 'playback-live-qualify': 'playback-recovery', 'playback-native-recovery-qualify': 'playback-recovery', 'playback-format-qualify': 'playback-recovery', 'playback-source-qualify': 'playback-recovery' });
+const directories = Object.freeze({ 'desktop-bus-linux': 'desktop-bus-linux', 'sqlite-linux': 'sqlite-linux', 'geoip-linux': 'geoip-linux', 'vod-linux': 'vod-linux', 'compose-build': 'compose-build', 'playback-recovery-qualify': 'playback-recovery', 'playback-direct-qualify': 'playback-recovery', 'playback-live-qualify': 'playback-recovery', 'playback-native-recovery-qualify': 'playback-recovery', 'playback-format-qualify': 'playback-recovery', 'playback-source-qualify': 'playback-recovery' });
 
 export async function ownedWorkflowEvidence(workspace, environment, workload) {
     if (!Object.hasOwn(directories, workload) && workload !== 'iptv-transport-qualify') throw new Error('An admitted owning workflow is required.');

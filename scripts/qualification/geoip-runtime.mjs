@@ -2,7 +2,7 @@
 // Copyright (C) 2026-2026 Duskcue Contributors
 // Licensed under AGPL-3.0. See LICENSE for details.
 
-import { join } from 'node:path';
+import { runOfflineLibrary } from './offline-library.mjs';
 
 const required = [
     'city_lookup_preserves_ipv4_ipv6_and_absence',
@@ -23,22 +23,7 @@ export function verifyGeoIpRun(execution, state) {
     return { passed, tests };
 }
 
-export async function runGeoIpRuntime({ ownership, image, directory, reserve }) {
-    await reserve.admit();
-    const container = await ownership.create(image, ['geoip', '--test-threads=1'], {
-        entrypoint: '/qualification/evidence/vod-lib-tests',
-        memory: 4294967296, pids: 256, network: 'none',
-        user: '65532:65532', readOnly: true, noHealthcheck: true,
-        tmpfs: {
-            '/tmp': 'rw,nosuid,nodev,noexec,size=33554432,uid=65532,gid=65532,mode=1770',
-            '/data': 'rw,nosuid,nodev,noexec,size=16777216,uid=65532,gid=65532,mode=1770',
-            '/cache': 'rw,nosuid,nodev,noexec,size=16777216,uid=65532,gid=65532,mode=1770',
-        },
-    });
-    const execution = await ownership.start(container, {
-        log: join(directory, 'geoip.log'), bytes: 1048576, timeoutMs: 120000, abortSignal: reserve.signal,
-    });
-    const { state } = await ownership.inspect(container);
-    await ownership.remove(container);
+export async function runGeoIpRuntime(context) {
+    const { execution, state } = await runOfflineLibrary(context, 'geoip');
     return verifyGeoIpRun(execution, state);
 }

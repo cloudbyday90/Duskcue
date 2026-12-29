@@ -33,6 +33,7 @@ $password = [guid]::NewGuid().ToString("N")
 $databaseUrl = "postgresql://${User}:${password}@127.0.0.1:${Port}/${Database}"
 $previousDuskcueDatabaseUrl = $env:DUSKCUE_DATABASE_URL
 $previousDatabaseUrl = $env:DATABASE_URL
+$previousHostAddress = $env:PGHOSTADDR
 $previousImage = $env:DUSKCUE_MIGRATION_POSTGRES_IMAGE
 $previousPort = $env:DUSKCUE_MIGRATION_POSTGRES_PORT
 $previousDb = $env:DUSKCUE_MIGRATION_POSTGRES_DB
@@ -102,6 +103,7 @@ try {
     $env:DUSKCUE_MIGRATION_POSTGRES_PASSWORD = $password
     $env:DUSKCUE_DATABASE_URL = $databaseUrl
     $env:DATABASE_URL = $databaseUrl
+    $env:PGHOSTADDR = "127.0.0.1"
 
     Write-Host "Starting disposable PostgreSQL with Compose project '$projectName'"
     Invoke-Checked -FilePath "docker" -Arguments @("compose", "-f", $composeFile, "-p", $projectName, "up", "-d")
@@ -141,6 +143,7 @@ try {
     Write-Host "Migration verification completed successfully"
 }
 finally {
+    $env:PGHOSTADDR = $previousHostAddress
     if ($KeepAlive) {
         Write-Host "Keeping Compose project '$projectName' alive for inspection"
         Write-Host "DATABASE_URL=$databaseUrl"

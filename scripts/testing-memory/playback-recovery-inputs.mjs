@@ -15,7 +15,8 @@ export function parseRecoveryArguments(args) {
 
 export function parseRecoveryInvocation(args) {
     const geoip = args[0] === '--geoip';
-    const vodOutput = geoip || args[0] === '--vod-output';
+    const sqlite = args[0] === '--sqlite';
+    const vodOutput = geoip || sqlite || args[0] === '--vod-output';
     const sourceCapabilities = args[0] === '--source-capabilities';
     const formatCorpus = sourceCapabilities || args[0] === '--format-corpus';
     const nativeRecovery = formatCorpus || args[0] === '--native-recovery';
@@ -24,11 +25,11 @@ export function parseRecoveryInvocation(args) {
     if (liveClients && (args[1] !== '--native-manifest' || !args[2])) throw new Error('Live clients require --native-manifest <freshly built qualification manifest>.');
     return { ...parseRecoveryArguments(args.slice(liveClients ? 3 : directBrowser || vodOutput ? 1 : 0)), vodOutput, sourceCapabilities, formatCorpus, nativeRecovery, liveClients, directBrowser,
         nativeManifestPath: liveClients ? args[2] : null,
-        geoip, workload: geoip ? 'geoip-linux' : vodOutput ? 'vod-linux' : sourceCapabilities ? 'playback-source-qualify' : formatCorpus ? 'playback-format-qualify' : nativeRecovery ? 'playback-native-recovery-qualify' : liveClients ? 'playback-live-qualify' : directBrowser ? 'playback-direct-qualify' : 'playback-recovery-qualify' };
+        geoip, sqlite, workload: sqlite ? 'sqlite-linux' : geoip ? 'geoip-linux' : vodOutput ? 'vod-linux' : sourceCapabilities ? 'playback-source-qualify' : formatCorpus ? 'playback-format-qualify' : nativeRecovery ? 'playback-native-recovery-qualify' : liveClients ? 'playback-live-qualify' : directBrowser ? 'playback-direct-qualify' : 'playback-recovery-qualify' };
 }
 
 export async function owningRecoveryDirectory(workspace, environment, workload = 'playback-recovery-qualify') {
-    if (!['geoip-linux', 'vod-linux', 'playback-recovery-qualify', 'playback-direct-qualify', 'playback-live-qualify', 'playback-native-recovery-qualify', 'playback-format-qualify', 'playback-source-qualify'].includes(workload)) throw new Error('An owning recovery workflow is required.');
+    if (!['sqlite-linux', 'geoip-linux', 'vod-linux', 'playback-recovery-qualify', 'playback-direct-qualify', 'playback-live-qualify', 'playback-native-recovery-qualify', 'playback-format-qualify', 'playback-source-qualify'].includes(workload)) throw new Error('An owning recovery workflow is required.');
     return ownedWorkflowEvidence(workspace, environment, workload);
 }
 

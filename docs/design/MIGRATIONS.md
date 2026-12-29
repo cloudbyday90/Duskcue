@@ -689,41 +689,9 @@ As of Phase 14 Task 2, the migration service no longer returns `MIGR_011` from t
 
 ### Reading
 
-Using the `rusqlite` crate (pure Rust SQLite bindings):
+The [Plex database reader](../../server/src/domains/migration/service/plex_database.rs) uses rusqlite with bundled native SQLite. Upload validation, user discovery and watch extraction share one read-only opener. It disables trusted schema, enables defensive mode and checks query-only and read-only state before inspecting tables. The three required names must identify tables. Views cannot stand in for them.
 
-```rust
-use rusqlite::Connection;
-
-fn extract_plex_users(db_path: &Path) -> Result<Vec<PlexUser>> {
-    let conn = Connection::open_with_flags(
-        db_path,
-        OpenFlags::SQLITE_OPEN_READ_ONLY
-    )?;
-    let mut stmt = conn.prepare(
-        "SELECT id, name FROM accounts WHERE id > 0"
-    )?;
-    // ...
-}
-
-fn extract_plex_watch_data(
-    db_path: &Path,
-    account_id: i64,
-) -> Result<Vec<PlexWatchEntry>> {
-    let conn = Connection::open_with_flags(
-        db_path,
-        OpenFlags::SQLITE_OPEN_READ_ONLY
-    )?;
-    let mut stmt = conn.prepare(
-        "SELECT mis.guid, mis.view_count, mis.view_offset, mis.last_viewed_at,
-                mi.title, mi.year, mi.metadata_type, mi.rating_key
-         FROM metadata_item_settings mis
-         JOIN metadata_items mi ON mis.guid = mi.guid
-         WHERE mis.account_id = ?1
-           AND (mis.view_count > 0 OR mis.view_offset > 0)"
-    )?;
-    // ...
-}
-```
+Queries bind values such as account IDs. A successful header and schema check does not establish that every account or watch record can be decoded. Extraction can still return `MIGR_005`. The [SQLite qualification](../security/SQLITE_MIGRATION_SECURITY.md) exercises committed WAL visibility in a temporary database. The upload interface continues to accept only a standalone copy. Stop Plex and take a consistent copy before uploading. Never copy private watch data into test evidence.
 
 ### Cleanup
 

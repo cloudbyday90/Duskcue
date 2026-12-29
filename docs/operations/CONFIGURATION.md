@@ -119,6 +119,10 @@ Nine fields. Everything else is in `server_config` after the database is reachab
 - **Non-Docker (native):** The `postgresql_embedded` crate (theseus-rs) downloads and manages PostgreSQL binaries at runtime, then provides the connection URL
 - **External mode:** Set `database_url` explicitly to connect to any existing PostgreSQL instance (Docker sidecar, managed cloud DB, shared NAS database)
 
+With [SQLx 0.9.1](https://github.com/transact-rs/sqlx/blob/v0.9.1/CHANGELOG.md), PostgreSQL's `hostaddr` parameter or `PGHOSTADDR` environment variable can direct the TCP connection to an IP separately from the configured hostname. Review service and container environments before upgrading. Leave `PGHOSTADDR` unset when the URL host should determine the destination. Never put production credentials in test configuration. The guarded test supervisor clears inherited `PGHOSTADDR` in its child environment.
+
+Specify the PostgreSQL role explicitly. When the URL omits it, [SQLx connection options](https://docs.rs/sqlx/latest/sqlx/postgres/struct.PgConnectOptions.html) use `PGUSER` or attempt the operating system username. The standalone migration verifier pins its disposable connection to loopback and restores the caller's address setting on exit.
+
 See [DOCKER_DEPLOYMENT.md](DOCKER_DEPLOYMENT.md) for the full embedded/external database strategy.
 
 `environment` must be one of: `development`, `staging`, `production`. This controls error response verbosity as documented in ERROR_HANDLING.md.

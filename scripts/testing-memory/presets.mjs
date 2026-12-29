@@ -26,6 +26,8 @@ export const PRESETS = {
     'flutter-apk-production': { policy: 'build', heapMiB: 128, command: 'node', args: ['scripts/testing-memory/flutter-command.mjs', 'build-production'] },
     'vod-client': { policy: 'browser', heapMiB: 3072, command: 'node', args: ['scripts/testing-memory/qualify-vod-output.mjs', '--client-only'] },
     'vod-client-native': { policy: 'native', heapMiB: 1536, command: 'node', args: ['scripts/testing-memory/qualify-vod-output.mjs', '--client-only'] },
+    'sqlite-linux': { policy: 'build', heapMiB: 128, command: 'node', args: ['scripts/testing-memory/qualify-playback-recovery.mjs', '--sqlite'] },
+    'sqlite-tooling-test': { policy: 'unit', heapMiB: 128, command: 'node', args: ['--test', '--test-concurrency=1', 'scripts/testing-memory/sqlite.test.mjs', 'scripts/testing-memory/geoip.test.mjs', 'scripts/testing-memory/playback-recovery.test.mjs', 'scripts/testing-memory/workflow-evidence.test.mjs', 'scripts/testing-memory/presets.test.mjs'] },
     'geoip-linux': { policy: 'build', heapMiB: 128, command: 'node', args: ['scripts/testing-memory/qualify-playback-recovery.mjs', '--geoip'] },
     'geoip-tooling-test': { policy: 'unit', heapMiB: 128, command: 'node', args: ['--test', '--test-concurrency=1', 'scripts/testing-memory/geoip.test.mjs', 'scripts/testing-memory/playback-recovery.test.mjs', 'scripts/testing-memory/workflow-evidence.test.mjs', 'scripts/testing-memory/presets.test.mjs'] },
     'vod-linux': { policy: 'build', heapMiB: 128, command: 'node', args: ['scripts/testing-memory/qualify-playback-recovery.mjs', '--vod-output'] },
@@ -77,6 +79,9 @@ export const PRESETS = {
 
 export function workloadEnvironment(preset, inherited) {
     const environment = { ...inherited, CARGO_BUILD_JOBS: '2', RUST_TEST_THREADS: '1', UV_THREADPOOL_SIZE: '2' };
+    for (const name of Object.keys(environment)) {
+        if (name.toUpperCase() === 'PGHOSTADDR') delete environment[name];
+    }
     if (preset.heapMiB) {
         const options = (inherited.NODE_OPTIONS || '').replace(/--max[-_]old[-_]space[-_]size(?:[-_]percentage)?(?:=|\s+)(?:"[^"]*"|'[^']*'|\S+)/g, '').trim();
         environment.NODE_OPTIONS = `${options} --max-old-space-size=${preset.heapMiB}`.trim();

@@ -35,6 +35,13 @@ use crate::workers::migration_runner;
 use super::error::MigrationError;
 use super::types::*;
 
+mod plex_database;
+#[cfg(test)]
+mod plex_database_tests;
+
+pub use plex_database::validate_plex_database_file;
+use plex_database::{open_plex_database, sqlite_table_exists};
+
 const ACTIVE_STATUSES: &[&str] = &["discovering", "matching", "importing"];
 pub const MAX_PLEX_DATABASE_BYTES: u64 = 10 * 1024 * 1024 * 1024;
 const API_CONFIG_TIMEOUT_SECONDS: u64 = 10;
@@ -552,45 +559,6 @@ fn ensure_plex_upload_disk_space(
     if available < file_size_bytes.saturating_mul(2) {
         return Err(MigrationError::InsufficientDiskSpace);
     }
-    Ok(())
-}
-
-pub fn validate_plex_database_file(
-    path: &Path,
-    file_size_bytes: u64,
-) -> Result<(), MigrationError> {
-    validate_plex_upload_size(file_size_bytes)?;
-    let mut header = [0u8; 16];
-    let mut file = std::fs::File::open(path)
-        .map_err(|e| MigrationError::InvalidPlexDatabase(e.to_string()))?;
-    use std::io::Read;
-    file.read_exact(&mut header)
-        .map_err(|e| MigrationError::InvalidPlexDatabase(e.to_string()))?;
-    if &header != b"SQLite format 3\0" {
-        return Err(MigrationError::InvalidPlexDatabase(
-            "file is not a SQLite 3 database".to_string(),
-        ));
-    }
-
-    let conn =
-        rusqlite::Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
-            .map_err(|e| MigrationError::InvalidPlexDatabase(e.to_string()))?;
-
-    for table in ["accounts", "metadata_items", "metadata_item_settings"] {
-        let count: i64 = conn
-            .query_row(
-                "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?1",
-                [table],
-                |row| row.get(0),
-            )
-            .map_err(|e| MigrationError::InvalidPlexDatabase(e.to_string()))?;
-        if count == 0 {
-            return Err(MigrationError::InvalidPlexDatabase(format!(
-                "required table missing: {table}"
-            )));
-        }
-    }
-
     Ok(())
 }
 
@@ -1746,31 +1714,6 @@ struct PlexWatchRow {
     parent_title: Option<String>,
     episode_number: Option<i32>,
     season_number: Option<i32>,
-}
-
-fn open_plex_database(db_path: &Path) -> Result<rusqlite::Connection, MigrationError> {
-    let conn = rusqlite::Connection::open_with_flags(
-        db_path,
-        rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY | rusqlite::OpenFlags::SQLITE_OPEN_NO_MUTEX,
-    )
-    .map_err(|e| MigrationError::InvalidPlexDatabase(e.to_string()))?;
-    conn.pragma_update(None, "query_only", true)
-        .map_err(|e| MigrationError::InvalidPlexDatabase(e.to_string()))?;
-    Ok(conn)
-}
-
-fn sqlite_table_exists(
-    conn: &rusqlite::Connection,
-    table_name: &str,
-) -> Result<bool, MigrationError> {
-    let count: i64 = conn
-        .query_row(
-            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?1",
-            [table_name],
-            |row| row.get(0),
-        )
-        .map_err(|e| MigrationError::InvalidPlexDatabase(e.to_string()))?;
-    Ok(count > 0)
 }
 
 fn load_plex_secondary_guids(

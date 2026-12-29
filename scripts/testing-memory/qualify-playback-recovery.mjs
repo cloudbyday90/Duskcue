@@ -3,6 +3,7 @@
 // Licensed under AGPL-3.0. See LICENSE for details.
 
 import { runGeoIpRuntime } from '../qualification/geoip-runtime.mjs';
+import { runSqliteRuntime } from '../qualification/sqlite-runtime.mjs';
 import { runVodRuntime } from '../qualification/vod-runtime.mjs';
 import { validateCompilerDurability } from '../qualification/compiler-proof.mjs';
 import { randomBytes } from 'node:crypto';
@@ -92,7 +93,12 @@ async function main() {
         const assets = directBrowser ? await prepareDirectBrowser(workspace, owner.directory) : null;
         reserve = await watchLinuxReserve(engine, recordSample);
         result.runtimeLinuxPreflight = reserve.initial;
-        if (options.geoip) {
+        if (options.sqlite) {
+            result.kind = 'local-sqlite';
+            delete result.limits.postgres;
+            result.limitations = ['Offline migration library tests only. PostgreSQL qualification runs separately.'];
+            result.sqlite = await runSqliteRuntime({ ownership, image: result.image.id, directory: owner.directory, reserve });
+        } else if (options.geoip) {
             result.kind = 'local-geoip';
             delete result.limits.postgres;
             result.limitations = ['Offline GeoIP library tests only. No licensed download, PostgreSQL or playback.'];
