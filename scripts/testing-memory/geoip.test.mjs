@@ -34,6 +34,13 @@ test('GeoIP test process is isolated and removed even on incomplete results', as
             assert.deepEqual(args, ['geoip', '--test-threads=1']);
             assert.equal(options.network, 'none');
             assert.equal(options.readOnly, true);
+            assert.equal(options.user, '65532:65532');
+            assert.equal(options.noHealthcheck, true);
+            assert.deepEqual(options.tmpfs, {
+                '/tmp': 'rw,nosuid,nodev,noexec,size=33554432,uid=65532,gid=65532,mode=1770',
+                '/data': 'rw,nosuid,nodev,noexec,size=16777216,uid=65532,gid=65532,mode=1770',
+                '/cache': 'rw,nosuid,nodev,noexec,size=16777216,uid=65532,gid=65532,mode=1770',
+            });
             assert.equal(options.environment, undefined);
             operations.push('create');
             return 'owned';

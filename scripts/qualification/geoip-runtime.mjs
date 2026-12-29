@@ -29,7 +29,11 @@ export async function runGeoIpRuntime({ ownership, image, directory, reserve }) 
         entrypoint: '/qualification/evidence/vod-lib-tests',
         memory: 4294967296, pids: 256, network: 'none',
         user: '65532:65532', readOnly: true, noHealthcheck: true,
-        tmpfs: { '/tmp': 'rw,nosuid,nodev,noexec,size=67108864,uid=65532,gid=65532,mode=1770' },
+        tmpfs: {
+            '/tmp': 'rw,nosuid,nodev,noexec,size=33554432,uid=65532,gid=65532,mode=1770',
+            '/data': 'rw,nosuid,nodev,noexec,size=16777216,uid=65532,gid=65532,mode=1770',
+            '/cache': 'rw,nosuid,nodev,noexec,size=16777216,uid=65532,gid=65532,mode=1770',
+        },
     });
     const execution = await ownership.start(container, {
         log: join(directory, 'geoip.log'), bytes: 1048576, timeoutMs: 120000, abortSignal: reserve.signal,
