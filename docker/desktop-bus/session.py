@@ -12,6 +12,8 @@ import time
 
 import dbus
 
+from display import displays, unavailable
+
 INSTANCE = "com.duskcue.desktop.SingleInstance"
 SECRET = "org.freedesktop.secrets"
 CONFIG = """<busconfig>
@@ -85,6 +87,7 @@ def session():
         Path(directory).mkdir(mode=0o700)
     os.environ["DBUS_SESSION_BUS_ADDRESS"] = "unix:path=/tmp/runtime/bus"
     Path("/tmp/session.conf").write_text(CONFIG)
+    unavailable()
     with check("cold") as cold:
         completed(cold, "cold")
     print("PASS cold-loss")
@@ -94,6 +97,7 @@ def session():
         wait(Path("/tmp/runtime/bus").exists, "private bus", daemon)
         bus = dbus.SessionBus(private=True)
         stack.callback(bus.close)
+        displays(bus, start, wait, completed)
         password = secrets.token_hex(32).encode()
         store = unlock(stack, bus, password)
         receiver = own(start([sys.executable, "-B", "/opt/notifications.py"]))

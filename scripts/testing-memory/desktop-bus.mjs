@@ -15,6 +15,7 @@ const inputs = [
         'icons/icon.png', 'icons/32x32.png', 'icons/64x64.png', 'icons/128x128.png',
         'icons/128x128@2x.png', 'icons/icon.icns', 'icons/icon.ico'].map((name) => desktop + '/' + name),
     'docker/desktop-bus/Dockerfile', 'docker/desktop-bus/session.py', 'docker/desktop-bus/notifications.py',
+    'docker/desktop-bus/display.py', 'docker/desktop-bus/indicator.py',
     'scripts/testing-memory/desktop-bus.mjs', 'scripts/testing-memory/qualify-desktop-bus.mjs',
 ];
 
@@ -57,7 +58,10 @@ export function desktopImage(image, digest) {
     return image.Id;
 }
 
-const phases = ['cold-loss', 'keyring', 'notifications', 'single-instance', 'service-loss', 'bus-loss'];
+const phases = [
+    'display-unavailable', 'cold-loss', 'x11-shell', 'wayland-shell',
+    'keyring', 'notifications', 'single-instance', 'service-loss', 'bus-loss',
+];
 
 export function desktopProof(execution, state) {
     const markers = execution.stdout.split(/\r?\n/).filter((line) => line.startsWith('PASS '));

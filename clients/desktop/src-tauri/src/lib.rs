@@ -18,6 +18,8 @@
 mod command_tests;
 #[cfg(all(test, target_os = "linux"))]
 mod desktop_bus_tests;
+#[cfg(all(test, target_os = "linux"))]
+mod desktop_display_tests;
 mod navigation;
 
 mod commands {

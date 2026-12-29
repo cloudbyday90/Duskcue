@@ -6,7 +6,7 @@ FROM rust@sha256:996ea1f6b13cbc7c6af06cca5e109a178aadc9717bfcd58ca64240f9bbc15e7
 RUN sed -i 's|http://deb.debian.org|https://deb.debian.org|g' /etc/apt/sources.list.d/debian.sources && \
     apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
     libayatana-appindicator3-dev libgtk-3-dev librsvg2-dev libssl-dev libwebkit2gtk-4.1-dev \
-    libxdo-dev libdbus-1-dev pkg-config dbus-daemon gnome-keyring xvfb xauth python3-dbus python3-gi && \
+    libxdo-dev libdbus-1-dev pkg-config dbus-daemon gnome-keyring xvfb xauth weston python3-dbus python3-gi && \
     rm -rf /var/lib/apt/lists/* && groupadd -g 65532 desktop && useradd -M -d /tmp/home -g desktop -u 65532 desktop
 
 FROM base AS build

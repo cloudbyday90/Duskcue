@@ -8,12 +8,19 @@ import { fileURLToPath } from 'node:url';
 import { desktopImage, desktopProof, desktopSources } from './desktop-bus.mjs';
 import { PRESETS } from './presets.mjs';
 
-const phases = ['cold-loss', 'keyring', 'notifications', 'single-instance', 'service-loss', 'bus-loss'];
+const phases = [
+    'display-unavailable', 'cold-loss', 'x11-shell', 'wayland-shell',
+    'keyring', 'notifications', 'single-instance', 'service-loss', 'bus-loss',
+];
 const proof = { code: 0, signal: null, stdout: phases.map((name) => 'PASS ' + name).join('\n') };
 const exited = { status: 'exited', exitCode: 0, running: false, oomKilled: false };
 
 test('desktop proof rejects missing, duplicated, reordered or spurious steps', () => {
     assert.deepEqual(desktopProof(proof, exited), phases);
+    for (const phase of phases) {
+        const stdout = proof.stdout.replace('PASS ' + phase, '');
+        assert.throws(() => desktopProof({ ...proof, stdout }, exited));
+    }
     for (const stdout of ['', proof.stdout.slice(0, -4), proof.stdout + '\nPASS keyring',
         proof.stdout.split('\n').reverse().join('\n'), proof.stdout.replace('PASS keyring', 'no PASS keyring')]) {
         assert.throws(() => desktopProof({ ...proof, stdout }, exited));
@@ -49,6 +56,9 @@ test('guard owns the desktop build and only desktop inputs enter the snapshot', 
     const paths = files.map(({ path }) => path);
     assert.ok(paths.includes('Cargo.lock'));
     assert.ok(paths.includes('clients/desktop/src-tauri/src/desktop_bus_tests.rs'));
+    assert.ok(paths.includes('clients/desktop/src-tauri/src/desktop_display_tests.rs'));
+    assert.ok(paths.includes('docker/desktop-bus/display.py'));
+    assert.ok(paths.includes('docker/desktop-bus/indicator.py'));
     assert.ok(paths.includes('docker/desktop-bus/session.py'));
     assert.ok(paths.every((p) => !p.includes('..') && !/(^|\/)(\.|target\/|gen\/|node_modules\/)/.test(p)));
     assert.equal(new Set(paths).size, paths.length);

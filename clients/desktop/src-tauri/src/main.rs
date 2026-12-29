@@ -14,6 +14,12 @@
 // You should have received a copy of the GNU Affero General Public License
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
-fn main() {
+fn main() -> std::process::ExitCode {
+    #[cfg(target_os = "linux")]
+    if gtk::init().is_err() {
+        eprintln!("Duskcue could not open a graphical display.");
+        return std::process::ExitCode::FAILURE;
+    }
     duskcue_desktop::run();
+    std::process::ExitCode::SUCCESS
 }

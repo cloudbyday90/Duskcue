@@ -82,6 +82,10 @@ jobs:
         shell: pwsh
         run: npm --prefix clients/desktop run tauri -- build --debug
 
+      - name: Verify packaged dependency locks
+        shell: pwsh
+        run: git diff --exit-code HEAD -- Cargo.lock clients/desktop/package-lock.json clients/web/package-lock.json
+
   mobile-android:
     name: Flutter Android
     runs-on: ubuntu-latest
