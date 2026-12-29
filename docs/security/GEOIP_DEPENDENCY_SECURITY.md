@@ -36,3 +36,7 @@ Cargo Audit 0.22.2 used revision `488409539a41dad06af92ce9b896740d80d25e19` (1,6
 ## Operational limits
 
 Astra reviewed the implementation and identified no blocker. [Qualification](../ci/GEOIP_QUALIFICATION.md) covers dropping a prepared candidate and keeping the writer permit through blocking work. It does not interrupt a live scheduler or authenticate to MaxMind. The archive contract accepts regular files and directories in the expected tar layout. Extended and link headers are refused. A changed storage hostname or archive layout needs explicit review. A handled update failure logs a warning and returns to the existing scheduler. A completed task alone cannot establish successful database replacement.
+
+## Publication
+
+GitHub verified signed implementation `ef8c027` on main. Its published `Cargo.lock` blob `f45f7b5976b6884dca94c5ab7818f48cc8717a3c` matched the local lock. GitHub reported zero open Dependabot alerts. The five remaining unfiltered RustSec entries are tracked separately. No open pull request or Dependabot branch was available for local testing or rebasing. No release was created.

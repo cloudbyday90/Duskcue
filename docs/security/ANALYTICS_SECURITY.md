@@ -424,7 +424,7 @@ When the MMDB file is absent or corrupt at startup, the service initializes with
 
 - `lookup()` returns `None` → callers (playback enrichment, impossible travel) silently skip geo columns; the server runs normally without geolocation.
 - `is_available()` returns `false` → the `GET /api/v1/analytics/geoip/status` endpoint surfaces "GeoIP not configured" in the admin dashboard.
-- `reload()` (called by the Task 9 updater after a successful download) populates the `Some(reader)` — lookups begin working without a restart.
+- An explicit `reload()` loads the current file after verification. The scheduled updater publishes its already verified reader immediately after replacing the file. Either route can restore lookups without a restart.
 
 This matches the design's "If the MMDB file is missing at startup, geolocation enrichment is skipped; impossible travel detection is disabled; a warning appears in the admin dashboard."
 

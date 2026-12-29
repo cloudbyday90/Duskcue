@@ -11,3 +11,11 @@ Use `node scripts/testing-memory/run.mjs cargo-test --lib geoip` for Windows. Th
 The locked server check, 32 focused tests, guarded runner tests, formatting and copyright checks passed. The full library passed 1,030 tests with 18 ignored. The 2 MiB name decoded at the boundary. One additional byte produced the reader's resource-limit error after structural verification. The service returned no location for that record. The City tests confirmed both address families, no data, the known country and subdivision, coordinates, time zone or accuracy radius, and retention of an old snapshot across publication.
 
 The failure tests covered missing, truncated, wrong-edition, oversized and structurally corrupt files, ambiguous members, links, exhausted byte and entry budgets, bad gzip checksums, trailing data, writer exclusion, abandoned preparation and a failed replacement. The downloader tests exercise chunk accounting and redirect policy offline. Strict Clippy exited 101 at the [Phase 2 baseline](../security/RUST_JSON_URL_TLS.md#windows-qualification). The warning comparison completed with the same 18 library, 22 library-test (18 duplicates), two Tonight and two manifest diagnostics.
+
+## Linux build interruptions, December 28
+
+Three managed builds used source manifest `5b993fb043b36e7f950a07896cd9197666a5d931f7d9e6b0ab5fbcf43374a593` and the pinned local base image `sha256:3bb308dc35122dd3217436864a683d1975437b945fe3fcc6b37c202a6d81f4ab`. Windows physical memory fell below the 1.5 GiB runtime reserve each time. The supervisor stopped the builds with exit 76 before Linux test execution. In the third run, Windows had about 1.03 GiB available at the stop and the managed Windows process tree peaked at 1.07 GiB private memory. That tree excludes the Linux VM. The [maintenance record](../operations/DEVELOPMENT_STORAGE.md#december-28-rust-phase-3-maintenance) documents cleanup. Preserve all resource controls on retry.
+
+## Hosted observations
+
+GitHub copyright checks passed on `ef8c027`. Separate jobs failed during Android TV and Fire TV SDK installation (missing `sdkmanager`), iOS icon JSON validation with `plutil`, a Flutter relay test (loopback connection reset) and Windows WebView2 preparation. The GeoIP update changes no client code. These jobs provide no evidence about the Linux GeoIP runtime.

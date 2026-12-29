@@ -10,11 +10,17 @@ This document defines the implementation sequence for Duskcue. Each phase is dep
 
 Follow the Research → Document → Implement methodology in [CONTEXT.md](CONTEXT.md). Before finalizing a feature or domain design, resolve open decisions through [Design review with grill-me](CONTEXT.md#design-review-with-grill-me). Start with `$grill-me` and the phase or plan to examine, or load the [local skill](.agents/skills/grill-me/SKILL.md) directly. Record the confirmed decisions in that phase's authoritative documents before implementing them. Continue already agreed work without repeating settled questions unless new evidence changes the design.
 
+## December 28 Rust dependency security, Phase 3
+
+Signed commit `ef8c027` on main upgrades [maxminddb to 0.35.0](docs/security/GEOIP_DEPENDENCY_SECURITY.md). The unfiltered RustSec count fell from six to five with no new findings. GitHub verified the signature and the published lockfile matched. There were zero open Dependabot alerts. [GeoIP qualification](docs/ci/GEOIP_QUALIFICATION.md) covers bounded decoding, both address families, same-directory atomic replacement and retention of working readers. The Windows tests passed. The Windows physical memory guard interrupted three Linux builds before execution. See the [maintenance record](docs/operations/DEVELOPMENT_STORAGE.md#december-28-rust-phase-3-maintenance). No release.
+
+**Next step** — Run the guarded Linux GeoIP tests once enough host memory is available. Follow with the three Quinn transport findings. Keep SQLite and D-Bus separate.
+
 ## December 28 Rust dependency security, Phase 2
 
 Signed commit `e806e3c` on main implements the [JSON, URL and TLS update](docs/security/RUST_JSON_URL_TLS.md). The unfiltered RustSec count fell from twelve to six on the same advisory database revision with no new findings. GitHub verified the signature and the tested lockfile and listed zero open Dependabot alerts. Windows server and Tauri checks, 1,025 enabled library tests, PostgreSQL owner and Chromium journeys, IPTV destination checks and Windows and Linux playback passed. Strict Clippy retains its previous diagnostics. See the [maintenance record](docs/operations/DEVELOPMENT_STORAGE.md#december-28-rust-phase-2-maintenance) for the retained source copies and resource measurements. No release.
 
-**Next goal** — Upgrade the direct [MaxMind DB dependency](https://rustsec.org/advisories/RUSTSEC-2026-0712.html) from 0.28.1 to a supported fixed version at or above 0.31.0. Verify bounded decoding, IPv4 and IPv6 results, updater validation, atomic reload and preservation of the last working reader when replacement fails. Target five or fewer unfiltered entries without new findings on a common revision. Review Quinn, SQLite and D-Bus through their respective owners separately. Resume Android ambient controller and resource-failure work separately. Production attachment and shared caps remain off.
+The [Phase 3 work](#december-28-rust-dependency-security-phase-3) follows up on the direct MaxMind dependency.
 
 ## December 28 WebAuthn dependency security
 

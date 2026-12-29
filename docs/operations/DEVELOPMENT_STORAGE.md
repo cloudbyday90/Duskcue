@@ -1,5 +1,13 @@
 # Development storage maintenance
 
+## December 28 Rust Phase 3 maintenance
+
+The [GeoIP qualification](../ci/GEOIP_QUALIFICATION.md) produced six Windows receipts and three interrupted Linux builds. Peak measured Windows private memory for owned processes was 6.95 GiB during Rust test compilation. Each Linux build stopped at the physical memory guard. The host totals include WSL and other applications. Cleanup receipts confirmed the three probe removals. No managed container or active marker remained.
+
+Removed the three temporary base-image aliases after checking their immutable identity, every container reference and the retained `duskcue:local` image. The Cargo preview covered 9,208 files and 70.9 GiB including current tests and binaries. Retained these, the shared Linux compiler cache, images and compact evidence. No service interruption, application cleanup, global prune or WSL compaction occurred.
+
+The first two source snapshots have no successful removal receipt. All three remain in ignored storage. SHA-256 checks against the manifests and clean worktree verified 2,973 duplicate files totaling 24,932,607 logical bytes. The private `geoip-phase3-2026-12-28.json` records 1,536,680,828,928 bytes free before and 1,529,966,231,552 after. The net decrease of 6.25 GiB includes concurrent host activity.
+
 ## December 28 Rust Phase 2 maintenance
 
 The [JSON, URL and TLS qualification](../security/RUST_JSON_URL_TLS.md) produced fourteen managed receipts. Peak observed owned private memory was 8.51 GiB. One Windows run tripped the physical reserve. Two Linux attempts stopped on a metadata timeout and low memory respectively. The full repeats passed under the original limits. No managed lock, test container or temporary household directory remained.
