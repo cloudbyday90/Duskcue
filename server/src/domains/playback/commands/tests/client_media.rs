@@ -13,6 +13,7 @@ pub(super) async fn clean(db: &Database, f: &Fixture) -> anyhow::Result<(Uuid, U
     install(db, f, "DUSKCUE_TEST_CONFIGURATION_COPY").await
 }
 
+#[cfg(target_os = "windows")]
 pub(super) async fn subtitled(db: &Database, f: &Fixture) -> anyhow::Result<(Uuid, Uuid)> {
     install(db, f, "DUSKCUE_TEST_CONFIGURATION_SOURCE").await
 }

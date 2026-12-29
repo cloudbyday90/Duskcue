@@ -24,3 +24,25 @@ The [server manifest](../../server/Cargo.toml) retains mimalloc for every non-MS
 ## Verification
 
 Use the Windows supervisor for lint, server tests, migration tests, PostgreSQL 18 and playback. Compare active Cargo features before and after the manifest cleanup. Exercise both hosted Linux architectures at the signed implementation revision, inspect strict lint and runtime outcomes independently and check cleanup. Keep the [dependency roadmap](../security/RUST_DEPENDENCY_ROADMAP.md) separate from runtime changes.
+
+## Execution record
+
+GitHub verified both signed commits on main. The first, `82f49cb`, restored strict Windows checks. The [first hosted run](https://github.com/cloudbyday90/Duskcue/actions/runs/52558599453) confirmed the new failure rule on both architectures. Runtime cases passed (64 x64 and 63 ARM64) and neither compiler was killed for memory use. Both jobs failed with lint exit 101 and 14 diagnostics in Linux-only test code. Windows excludes those helpers. Commit `31594e7` shares the encoder fault injector, groups fixture and seek inputs, and simplifies conditions without changing the refusal checks. It changes only those helpers.
+
+The [second hosted run](https://github.com/cloudbyday90/Duskcue/actions/runs/52563566344) cleared the integration test diagnostics. Both library test builds then reported one unused fixture. The only callers of `client_media::subtitled` are Android harness tests compiled on Windows. The helper now shares their target condition. No test selection or lint level changed. Both sets of runtime cases and cleanup passed again. Neither failed workflow qualifies as a pass.
+
+### Windows
+
+| Supervised check | Observed outcome |
+| --- | --- |
+| Rust 1.100.1, `cargo-clippy` and `cargo-iptv-clippy` | Both strict all-target checks passed on both revisions |
+| `cargo-check` and tooling tests on the first implementation | No unused dependency diagnostics. All 63 tooling tests passed, including absent, contradictory, signalled and timed-out lint receipts |
+| Server library | Both runs passed 1,038 tests, with 18 ignored |
+| Focused migration filter | All 23 tests passed on both runs, including the SQLite 3.54.1 reader. These tests are a subset of the library count |
+| PostgreSQL 18 and FFmpeg 8.1.2 | Both disposable runs passed 23 tests in 12 groups, including schema collision rollback, retained cleanup, direct output, seek, recovery, HLS authorization, shutdown and Stop. Both reported successful cleanup and no database OOM kill |
+
+### Independent checks
+
+Astra reviewed the allocator condition, strict receipt validation and named field mappings. The implementation requires both a successful process outcome and consistent evidence. The [Docker validation](https://github.com/cloudbyday90/Duskcue/actions/runs/52558599478), shared web checks, Windows WebView2 and desktop packaging on three operating systems passed at `82f49cb`.
+
+The [client checks](https://github.com/cloudbyday90/Duskcue/actions/runs/52558599607) and [packaging workflow](https://github.com/cloudbyday90/Duskcue/actions/runs/52558599490) still had independent failures present before Phase 7. Track the Flutter relay loopback reset, iOS asset JSON validation and unavailable Android TV and Fire TV `sdkmanager` separately. No client feature, production playback attachment, viewer cap or release change was made.
