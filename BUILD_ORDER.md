@@ -10,11 +10,17 @@ This document defines the implementation sequence for Duskcue. Each phase is dep
 
 Follow the Research → Document → Implement methodology in [CONTEXT.md](CONTEXT.md). Before finalizing a feature or domain design, resolve open decisions through [Design review with grill-me](CONTEXT.md#design-review-with-grill-me). Start with `$grill-me` and the phase or plan to examine, or load the [local skill](.agents/skills/grill-me/SKILL.md) directly. Record the confirmed decisions in that phase's authoritative documents before implementing them. Continue already agreed work without repeating settled questions unless new evidence changes the design.
 
+## December 28 WebAuthn dependency security
+
+Commit `d5b9474` on main implements the [WebAuthn update](docs/security/WEBAUTHN_DEPENDENCY_UPDATE.md). GitHub marked [Dependabot alert 43](https://github.com/cloudbyday90/Duskcue/security/dependabot/43) fixed after the push. Removed the obsolete audit exception and verified one RSA 0.10.0 across the workspace. The old-format credential regression, PostgreSQL and Chromium owner suites, 1,022 enabled library tests, Windows server and desktop checks, and full managed Linux VOD qualification passed. Strict Clippy retains its documented baseline. The [maintenance record](docs/operations/DEVELOPMENT_STORAGE.md#december-28-webauthn-dependency-maintenance) identifies remaining temporary files. No release.
+
+**Next goal** — Reduce the remaining twelve RustSec vulnerability entries. Start with [six JSON, URL and TLS entries](docs/security/WEBAUTHN_DEPENDENCY_UPDATE.md#audit-results). Test compatible changes to serde_json, url, rustls-webpki and webpki-roots independently of major migrations. Compare unfiltered audits on the same database revision, test parsing, origin validation, stored passkeys and certificate checks on supported targets, and verify no new findings. Keep the other six entries tracked and visible. Resume the Android ambient controller and resource-failure cases separately. Production attachment and shared caps remain off.
+
 ## December 28 SvelteKit 3 migration
 
 Commit `f1aa1c2` on main implements the [coordinated upgrade](docs/ci/SVELTEKIT_3_MIGRATION.md#local-verification) to Kit 3.7.0 with matched Node and static adapters. It preserves Vite 8.1.7, checks the public origin and separate cookies, validates internal navigation and keeps Pause responsive through recovery. The compiled desktop shell, standalone Node build and Windows framework cases passed. Two guarded browser runs covered 172 distinct passes. Fresh Linux input for three caption cases and actual WebView2 remain separate CI checks.
 
-Next, review [Dependabot alert 43](https://github.com/cloudbyday90/Duskcue/security/dependabot/43) independently. Identify which locked dependencies require `rsa`, verify the available supported upgrade path and qualify affected builds and interoperability before adopting changes. Resume the Android ambient controller and resource-failure cases separately. Production attachment and shared caps remain off.
+The subsequent [WebAuthn review](docs/security/WEBAUTHN_DEPENDENCY_UPDATE.md) covers the remaining GitHub dependency alert from this checkpoint.
 
 ## December 28 Android interactive diagnostics and combined acceptance
 
