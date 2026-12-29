@@ -1,5 +1,11 @@
 # Development storage maintenance
 
+## December 29 Rust Phase 6 maintenance
+
+The [SQLite and SQLx qualification](../ci/SQLITE_QUALIFICATION.md) generated 15 managed receipts. The highest Windows process-tree private memory was 8.43 GiB in the disposable PostgreSQL and playback suite. Two Docker metadata timeouts, one Windows sample aged 10.429 seconds and one 30-minute compiler deadline interrupted Linux builds. All four were excluded from pass counts. The last interrupted build completed the optimized integration executable in 15 minutes 57 seconds. The next build reused that checkpoint, completed the library in 13 minutes 50 seconds and passed runtime tests under the original limits.
+
+Removed seven manifest-verified source copies (58,422,830 bytes) and seven temporary base aliases. Checked every container reference and preserved the original tagged base, the three current qualification images, compact logs, manifests and reusable fixtures. No active workflow or managed container remained. The package-scoped Cargo preview included 13,706 files and 109 GiB of current and shared build outputs, so these were retained. Host free space was 16.52 GiB lower across the entire interval, including concurrent host activity. No global pruning, application data removal, service changes or WSL compaction occurred.
+
 ## December 29 Rust Phase 5 maintenance
 
 The [desktop D-Bus work](../security/DESKTOP_DBUS_SECURITY.md) produced 16 managed receipts. The largest supervised Windows process tree used 2.93 GiB private memory during the initial desktop test build. A 10.61-second-old Windows measurement stopped the first Linux build. BuildKit recorded cancellation. The second attempt compiled the desktop, but the virtual display launcher waited without starting the test and Linux telemetry went stale during a Docker metadata timeout. Neither attempt counted as a pass. A bounded supervisor now runs the display launcher below PID 1. Two subsequent Linux sessions passed, including a fresh run after the final Rust changes.

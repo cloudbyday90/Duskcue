@@ -10,11 +10,17 @@ This document defines the implementation sequence for Duskcue. Each phase is dep
 
 Follow the Research → Document → Implement methodology in [CONTEXT.md](CONTEXT.md). Before finalizing a feature or domain design, resolve open decisions through [Design review with grill-me](CONTEXT.md#design-review-with-grill-me). Start with `$grill-me` and the phase or plan to examine, or load the [local skill](.agents/skills/grill-me/SKILL.md) directly. Record the confirmed decisions in that phase's authoritative documents before implementing them. Continue already agreed work without repeating settled questions unless new evidence changes the design.
 
+## December 29 Rust dependency security, Phase 6
+
+GitHub verified signed commit `9d2f0e9` on main. The [SQLite reader update](docs/security/SQLITE_MIGRATION_SECURITY.md) resolves RUSTSEC-2026-0459. The unfiltered audit found zero vulnerabilities with the same 21 warning identities. GitHub reported zero open Dependabot alerts. [Windows and Linux qualification](docs/ci/SQLITE_QUALIFICATION.md) confirmed the identical SQLite 3.54.1 build, 23 migration tests per platform, PostgreSQL upgrades and failure handling. See the [maintenance record](docs/operations/DEVELOPMENT_STORAGE.md#december-29-rust-phase-6-maintenance) for interrupted builds and cleanup. No release.
+
+**Next goal** — Restore strict server Clippy on all targets. Correct the existing diagnostics without new lint exceptions or policy changes. Run the guarded Windows checks and both hosted Linux playback architectures. Track any remaining failures by job and keep RustSec vulnerability and Dependabot alert counts at zero. Assess the four remaining unsound dependency warnings separately. Production playback attachment and shared caps stay off.
+
 ## December 29 Rust dependency security, Phase 5
 
 GitHub verified signed commit `9d0b279` on main. The [Linux desktop D-Bus update](docs/security/DESKTOP_DBUS_SECURITY.md) fixes RUSTSEC-2026-0724 with zbus 5.19.1. Unfiltered RustSec vulnerabilities fell from two to one with no new findings. All six isolated Linux checks passed, including notification receipt, single-instance navigation and keyring failure handling. Windows desktop compilation, tests and strict desktop Clippy passed. GitHub reported zero open Dependabot alerts. See [storage maintenance](docs/operations/DEVELOPMENT_STORAGE.md#december-29-rust-phase-5-maintenance). No release.
 
-**Next goal** — Resolve [RUSTSEC-2026-0459](https://rustsec.org/advisories/RUSTSEC-2026-0459.html) in bundled SQLite. First reconcile rusqlite and SQLx version requirements for a single compatible native SQLite library. Verify the actual bundled version on Windows and Linux, test Duskcue database readers, migrations and error handling using disposable data, and preserve PostgreSQL behavior. Target zero unfiltered vulnerabilities without new warnings, exceptions or additional GitHub alerts. Keep Android ambient controller work separate and production playback attachment and shared caps off.
+The [Phase 6 work](#december-29-rust-dependency-security-phase-6) addresses the remaining SQLite advisory.
 
 ## December 29 Rust dependency security, Phase 4
 
