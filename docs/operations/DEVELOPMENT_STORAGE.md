@@ -1,5 +1,13 @@
 # Development storage maintenance
 
+## December 29 Rust Phase 8B maintenance
+
+The [desktop display checks](../security/DESKTOP_DISPLAY_SAFETY.md) use dedicated build images. Checked image IDs, tags, labels, run receipts and all 19 container references before removing five older desktop-bus images with no parent pruning. Removed `45c8ed83249e`, `b343b5757cb3`, `5be68f024905`, `b0e892558bfb` and `b420c3c1410a`. Kept the two newest images `f70a7f7fb4e1` and `99e0e2af7084`, shared layers, compiler outputs, fixtures and test evidence.
+
+Automatic approval review blocked a source cleanup preview covering four manifest-checked source copies (2,740,626 bytes) and a separate removal of two verified Linux CI downloads (148,160,391 bytes). The review supplied no reason beyond policy. All six local artifacts remain in ignored storage. No global pruning, service interruption, WSL compaction, application data removal or other-project cleanup occurred.
+
+Windows recorded 27 managed runs with no memory stops. The largest monitored process tree reached 7.24 GiB private memory during VOD qualification. All eight VOD runs confirmed database cleanup. No managed job or labeled Duskcue test container remained. Host free space went from 1,347.82 to 1,330.98 GiB over the interval, including unrelated concurrent builds. The host delta cannot be attributed to a single workload or to logical image sizes.
+
 ## December 29 Rust Phase 8A maintenance
 
 The [Linux I/O work](../security/LINUX_IO_SAFETY.md) produced 14 managed Windows receipts. Peak process-tree private memory was 7.25 GiB in the PostgreSQL and FFmpeg run. One of three desktop runs stopped before runtime admission when WSL had less than the required 5.5 GiB available. After database cleanup the guard measured 6.28 GiB and the exact-input retry passed. No resource limit changed. The initial Docker storage summary query stalled. Only that read-only client was stopped. Targeted inventories and the final container checks succeeded.

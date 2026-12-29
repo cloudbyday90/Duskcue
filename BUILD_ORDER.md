@@ -10,11 +10,17 @@ This document defines the implementation sequence for Duskcue. Each phase is dep
 
 Follow the Research → Document → Implement methodology in [CONTEXT.md](CONTEXT.md). Before finalizing a feature or domain design, resolve open decisions through [Design review with grill-me](CONTEXT.md#design-review-with-grill-me). Start with `$grill-me` and the phase or plan to examine, or load the [local skill](.agents/skills/grill-me/SKILL.md) directly. Record the confirmed decisions in that phase's authoritative documents before implementing them. Continue already agreed work without repeating settled questions unless new evidence changes the design.
 
+## December 29 desktop display safety, Phase 8B
+
+Signed revision `48dc205` aligned Tauri, tao, GTK, glib and WebKit. The [desktop checks](docs/security/DESKTOP_DISPLAY_SAFETY.md) cover unavailable displays, X11, Wayland, private D-Bus, WebKit and Windows WebView2. Packaging revisions `7a6a544` and `c8061ac` required and inspected Debian, NSIS and macOS debug bundles. All three passed. The combined packaging run still reports separate Android and iOS failures. Both hosted Linux server architectures and all 23 guarded Windows playback tests passed. The unfiltered audit reported zero vulnerabilities and 11 existing warnings, with no unsoundness warnings remaining. See [regression evidence](docs/security/DESKTOP_DISPLAY_SAFETY.md#regression-evidence) and [maintenance](docs/operations/DEVELOPMENT_STORAGE.md#december-29-rust-phase-8b-maintenance). No release.
+
+**Next goal** — Phase 8C, [validation macro compatibility](docs/security/RUST_DEPENDENCY_ROADMAP.md#phase-8b-dependency-results-and-phase-8c-recommendation). Qualify validator_derive 0.20.1 and proc-macro-error3 against nested validation, invalid input and HTTP contracts. Verify a fresh compiler report, zero unfiltered vulnerabilities, no new warnings, no open Dependabot alerts and the existing regression gates. Keep production playback attachment and shared caps off.
+
 ## December 29 Linux I/O safety, Phase 8A
 
 Completed on main in signed commit `7189182`. The [sandbox acknowledgment reader](docs/security/LINUX_IO_SAFETY.md) uses checked pipe ownership with one five-second deadline. Tokio 1.55.1 and rustix 1.1.7 resolve both I/O warnings. Disabling the unused tar extended-attribute feature removed xattr from the lock. The unfiltered audit returned zero vulnerabilities and 19 warnings. GitHub reported zero open Dependabot alerts. Hosted x64 and ARM64, guarded Windows playback and [native Linux desktop D-Bus](docs/security/DESKTOP_DBUS_SECURITY.md) passed. See [storage maintenance](docs/operations/DEVELOPMENT_STORAGE.md#december-29-rust-phase-8a-maintenance). No release.
 
-**Next goal** — Phase 8B, [Linux desktop dependency safety](docs/security/RUST_DEPENDENCY_ROADMAP.md#phase-8a-outcome-and-phase-8b-recommendation). Qualify compatible Tauri, tao, GTK, WebKit, glib, tray and plugin versions. Remove the two remaining unsoundness warnings, test absent displays, X11, Wayland and isolated D-Bus behavior, then verify desktop packaging. Keep the server gates, zero unfiltered vulnerabilities, zero open alerts and unchanged resource budgets. Production playback attachment and shared caps stay off.
+The [desktop dependency recommendation](docs/security/RUST_DEPENDENCY_ROADMAP.md#phase-8a-outcome-and-phase-8b-recommendation) led to [Phase 8B](#december-29-desktop-display-safety-phase-8b).
 
 ## December 29 Rust quality gates, Phase 7
 
