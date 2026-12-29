@@ -23,9 +23,20 @@ function Get-BundleEntry([string] $Directory, [string] $Pattern, [bool] $IsDirec
 switch ($Kind) {
     'deb' {
         $package = Get-BundleEntry (Join-Path $Root 'deb') '*.deb'
-        $entries = dpkg-deb --contents $package.FullName
-        if ($LASTEXITCODE -or !($entries -match '\s\./usr/bin/[^/]+$')) {
-            throw 'Debian package is missing the application binary.'
+        $destination = [System.IO.Directory]::CreateTempSubdirectory('duskcue-bundle-')
+        try {
+            dpkg-deb --extract $package.FullName $destination.FullName
+            if ($LASTEXITCODE) { throw 'Debian package extraction failed.' }
+            $binary = Get-BundleEntry (Join-Path $destination.FullName 'usr/bin') 'duskcue-desktop'
+            if (!($binary.UnixFileMode -band [System.IO.UnixFileMode]::UserExecute)) {
+                throw 'The Debian application is missing executable permission.'
+            }
+            $header = Get-Content -LiteralPath $binary.FullName -AsByteStream -TotalCount 4
+            if (($header -join ',') -ne '127,69,76,70') {
+                throw 'Debian application is missing its ELF header.'
+            }
+        } finally {
+            $destination.Delete($true)
         }
     }
     'nsis' {
