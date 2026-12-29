@@ -73,3 +73,7 @@ Three managed `vod-linux` runs used source inventory `009c24a56519f0d8210ae7b642
 Run `75eae984-f7e3-4133-84c2-9980b53a4fc6` used image `sha256:cee997f045a4c7243291c9705a210eb5fcfa85056583639ef389ea11806b005d`. All ten VOD groups (22 tests), the separate PostgreSQL, FFmpeg and HTTP Stop contract, and 17 compiler-cache checks passed. The Linux results cover server playback. Windows supplied the browser, owner and feed-authority evidence.
 
 GitHub returned no open PR at selection or after qualification. There was no candidate for a local port and no Dependabot branch to rebase. No release or production playback switch is part of this change.
+
+## Publication
+
+GitHub verified signed commit `e806e3c` on main. The remote Cargo.lock blob matched the tested `e61c78b05b8947170635a292a22da26f1ab181b5`. The post-push Dependabot query returned zero open alerts. The [storage record](../operations/DEVELOPMENT_STORAGE.md#december-28-rust-phase-2-maintenance) accounts for the retained build artifacts and source copies.

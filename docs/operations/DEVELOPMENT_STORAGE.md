@@ -1,5 +1,13 @@
 # Development storage maintenance
 
+## December 28 Rust Phase 2 maintenance
+
+The [JSON, URL and TLS qualification](../security/RUST_JSON_URL_TLS.md) produced fourteen managed receipts. Peak observed owned private memory was 8.51 GiB. One Windows run tripped the physical reserve. Two Linux attempts stopped on a metadata timeout and low memory respectively. The full repeats passed under the original limits. No managed lock, test container or temporary household directory remained.
+
+Removed three temporary base-image tags after checking run ownership, cleanup receipts, container references and the retained `duskcue:local` identity. Preserved the two newest runtime images, prior reference builds, shared Docker cache, application data and unrelated services. A slow Docker disk-usage inventory was stopped and the review used targeted image and container listings. The package cleanup preview included 8,043 files totaling 64.5 GiB, including current server binaries and reusable tests. No Cargo clean, global prune, WSL compaction or service restart was performed.
+
+The three source snapshots contain 2,946 verified duplicate files totaling 24,836,013 logical bytes. Automatic review blocked the nonrecursive PowerShell removal with “blocked by policy”. They remain in the ignored cache with their manifests and logs. The private `rust-phase2-2026-12-28.json` records free space of 1,561,857,687,552 bytes before and 1,536,866,758,656 after. The net 23.27 GiB decrease includes concurrent host activity and retained builds.
+
 ## December 28 WebAuthn dependency maintenance
 
 The [WebAuthn qualification](../security/WEBAUTHN_DEPENDENCY_UPDATE.md#linux-verification-and-limits) finished with 21 managed receipts, no owned test containers, no active workflow marker and no temporary household directories. Retired twelve disposable base tags with the pinned local runtime intact. Removed one unreferenced failed October test image (`65905fe4f225`) after checking its receipt, labels, rank and container references. Preserved the three current manifests tied on creation time, the earlier successful settlement reference, compiler caches, application data and services. The package-scoped Cargo dry run included 36.0 GiB of current test and server artifacts, so no package clean was applied.

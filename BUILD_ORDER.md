@@ -10,11 +10,17 @@ This document defines the implementation sequence for Duskcue. Each phase is dep
 
 Follow the Research → Document → Implement methodology in [CONTEXT.md](CONTEXT.md). Before finalizing a feature or domain design, resolve open decisions through [Design review with grill-me](CONTEXT.md#design-review-with-grill-me). Start with `$grill-me` and the phase or plan to examine, or load the [local skill](.agents/skills/grill-me/SKILL.md) directly. Record the confirmed decisions in that phase's authoritative documents before implementing them. Continue already agreed work without repeating settled questions unless new evidence changes the design.
 
+## December 28 Rust dependency security, Phase 2
+
+Signed commit `e806e3c` on main implements the [JSON, URL and TLS update](docs/security/RUST_JSON_URL_TLS.md). The unfiltered RustSec count fell from twelve to six on the same advisory database revision with no new findings. GitHub verified the signature and the tested lockfile and listed zero open Dependabot alerts. Windows server and Tauri checks, 1,025 enabled library tests, PostgreSQL owner and Chromium journeys, IPTV destination checks and Windows and Linux playback passed. Strict Clippy retains its previous diagnostics. See the [maintenance record](docs/operations/DEVELOPMENT_STORAGE.md#december-28-rust-phase-2-maintenance) for the retained source copies and resource measurements. No release.
+
+**Next goal** — Upgrade the direct [MaxMind DB dependency](https://rustsec.org/advisories/RUSTSEC-2026-0712.html) from 0.28.1 to a supported fixed version at or above 0.31.0. Verify bounded decoding, IPv4 and IPv6 results, updater validation, atomic reload and preservation of the last working reader when replacement fails. Target five or fewer unfiltered entries without new findings on a common revision. Review Quinn, SQLite and D-Bus through their respective owners separately. Resume Android ambient controller and resource-failure work separately. Production attachment and shared caps remain off.
+
 ## December 28 WebAuthn dependency security
 
 Commit `d5b9474` on main implements the [WebAuthn update](docs/security/WEBAUTHN_DEPENDENCY_UPDATE.md). GitHub marked [Dependabot alert 43](https://github.com/cloudbyday90/Duskcue/security/dependabot/43) fixed after the push. Removed the obsolete audit exception and verified one RSA 0.10.0 across the workspace. The old-format credential regression, PostgreSQL and Chromium owner suites, 1,022 enabled library tests, Windows server and desktop checks, and full managed Linux VOD qualification passed. Strict Clippy retains its documented baseline. The [maintenance record](docs/operations/DEVELOPMENT_STORAGE.md#december-28-webauthn-dependency-maintenance) confirms that the 12 qualification runs have no remaining source duplicates or owned containers. No release.
 
-**Next goal** — Reduce the remaining twelve RustSec vulnerability entries. Start with [six JSON, URL and TLS entries](docs/security/WEBAUTHN_DEPENDENCY_UPDATE.md#audit-results). Test compatible changes to serde_json, url, rustls-webpki and webpki-roots independently of major migrations. Compare unfiltered audits on the same database revision, test parsing, origin validation, stored passkeys and certificate checks on supported targets, and verify no new findings. Keep the other six entries tracked and visible. Resume the Android ambient controller and resource-failure cases separately. Production attachment and shared caps remain off.
+The [Phase 2 audit](docs/security/RUST_JSON_URL_TLS.md#graph-and-audit-results) records the subsequent fixes and remaining dependency owners.
 
 ## December 28 SvelteKit 3 migration
 
