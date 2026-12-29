@@ -1,5 +1,11 @@
 # Development storage maintenance
 
+## December 29 Rust Phase 7 maintenance
+
+The [server checks](../ci/RUST_SERVER_QUALITY.md) produced 20 managed Windows receipts, including the initial failing lint baseline. The highest process-tree private memory was 8.49 GiB. All three disposable PostgreSQL and FFmpeg runs confirmed cleanup. No active workflow or managed container remained locally. Retained compact receipts, diagnostic logs, source-bound media fixtures and compiler outputs. The final package-scoped Cargo preview covered 17,126 files and 128.0 GiB of reusable build output, so no Cargo cleanup ran.
+
+Removed seven downloaded Linux evidence archives totaling 472,115,420 bytes after verifying ownership, paths, file sizes and SHA-256 against GitHub. Retained the before and after inventories and result summaries in the ignored testing-memory directory. Host free space was 15.06 GiB lower over the whole interval, including concurrent host activity. No global pruning, application data removal, service interruption or WSL compaction occurred.
+
 ## December 29 Rust Phase 6 maintenance
 
 The [SQLite and SQLx qualification](../ci/SQLITE_QUALIFICATION.md) generated 15 managed receipts. The highest Windows process-tree private memory was 8.43 GiB in the disposable PostgreSQL and playback suite. Two Docker metadata timeouts, one Windows sample aged 10.429 seconds and one 30-minute compiler deadline interrupted Linux builds. All four were excluded from pass counts. The last interrupted build completed the optimized integration executable in 15 minutes 57 seconds. The next build reused that checkpoint, completed the library in 13 minutes 50 seconds and passed runtime tests under the original limits.

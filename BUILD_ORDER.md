@@ -10,11 +10,15 @@ This document defines the implementation sequence for Duskcue. Each phase is dep
 
 Follow the Research → Document → Implement methodology in [CONTEXT.md](CONTEXT.md). Before finalizing a feature or domain design, resolve open decisions through [Design review with grill-me](CONTEXT.md#design-review-with-grill-me). Start with `$grill-me` and the phase or plan to examine, or load the [local skill](.agents/skills/grill-me/SKILL.md) directly. Record the confirmed decisions in that phase's authoritative documents before implementing them. Continue already agreed work without repeating settled questions unless new evidence changes the design.
 
+## December 29 Rust quality gates, Phase 7
+
+Completed on main in signed commits `82f49cb`, `31594e7` and `d27c5ea`. [Strict server Clippy](docs/ci/RUST_SERVER_QUALITY.md) now gates both hosted Linux jobs using one lint job within the existing memory limit. All-target checks passed on Windows, Linux x64 and ARM64. Two unused server dependencies were removed. The three platforms passed playback qualification with the same final source digest. The unfiltered audit returned zero vulnerabilities and the same 21 warning identities. GitHub reported zero open Dependabot alerts. See [development storage](docs/operations/DEVELOPMENT_STORAGE.md#december-29-rust-phase-7-maintenance) for cleanup. No release.
+
+**Next goal** — Phase 8A, [Linux I/O dependency safety](docs/security/RUST_DEPENDENCY_ROADMAP.md#phase-8a-acceptance-criteria). Qualify patched Tokio and rustix across the locked workspace. Preserve FFmpeg acknowledgment ownership and cancellation, test removal of the unused tar extended-attribute feature and check desktop D-Bus behavior. Require the two I/O warnings to disappear, no new warnings, zero unfiltered vulnerabilities, zero open alerts and the Phase 7 gates. Track TV SDK provisioning, iOS metadata and Flutter relay failures separately. Keep production playback attachment and shared caps off.
+
 ## December 29 Rust dependency security, Phase 6
 
 GitHub verified signed commit `9d2f0e9` on main. The [SQLite reader update](docs/security/SQLITE_MIGRATION_SECURITY.md) resolves RUSTSEC-2026-0459. The unfiltered audit found zero vulnerabilities with the same 21 warning identities. GitHub reported zero open Dependabot alerts. [Windows and Linux qualification](docs/ci/SQLITE_QUALIFICATION.md) confirmed the identical SQLite 3.54.1 build, 23 migration tests per platform, PostgreSQL upgrades and failure handling. See the [maintenance record](docs/operations/DEVELOPMENT_STORAGE.md#december-29-rust-phase-6-maintenance) for interrupted builds and cleanup. No release.
-
-**Next goal** — Restore strict server Clippy on all targets. Correct the existing diagnostics without new lint exceptions or policy changes. Run the guarded Windows checks and both hosted Linux playback architectures. Track any remaining failures by job and keep RustSec vulnerability and Dependabot alert counts at zero. Assess the four remaining unsound dependency warnings separately. Production playback attachment and shared caps stay off.
 
 ## December 29 Rust dependency security, Phase 5
 
