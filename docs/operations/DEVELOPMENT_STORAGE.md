@@ -1,5 +1,13 @@
 # Development storage maintenance
 
+## December 28 WebAuthn dependency maintenance
+
+The [WebAuthn qualification](../security/WEBAUTHN_DEPENDENCY_UPDATE.md#linux-verification-and-limits) finished with 21 managed receipts, no owned test containers, no active workflow marker and no temporary household directories. Retired twelve disposable base tags with the pinned local runtime intact. Removed one unreferenced failed October test image (`65905fe4f225`) after checking its receipt, labels, rank and container references. Preserved the three current manifests tied on creation time, the earlier successful settlement reference, compiler caches, application data and services. The package-scoped Cargo dry run included 36.0 GiB of current test and server artifacts, so no package clean was applied.
+
+Automatic approval review blocked recursive removal of the first eleven source copies. Those copies and the final run's copy remain under ignored testing-memory directories. Inventory verified 983 files per copy against each source manifest and the generated Docker ignore file, totaling 99,320,844 logical bytes. Keep the receipts separate from these regenerable copies.
+
+The private ignored `passkeys-final-2026-12-28.json` records 1,552,579,072,000 free bytes before and 1,562,242,252,800 after on the shared Windows drive. The 9.00 GiB increase includes concurrent host activity and cannot be attributed to Duskcue.
+
 ## December 28 web migration cleanup
 
 The [SvelteKit migration](../ci/SVELTEKIT_3_MIGRATION.md#local-verification) left zero owned synthetic fixture entries, matching test Node processes, active workload markers or listeners on the browser test port. The static shell was tested before the final Node rebuild. Rebuild static output before desktop packaging. Preserve the installed graph, compiler state, current Node build, reusable fixtures and compact test records.

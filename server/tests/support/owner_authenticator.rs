@@ -38,6 +38,28 @@ impl Authenticator {
         })
     }
 
+    pub fn stored_passkey_0_6_1_dev(&self) -> Value {
+        let key = self.key.public_key().as_ref();
+        json!({"cred": {
+            "cred_id": encoded(&self.id),
+            "cred": {"type_": "ES256", "key": {"EC_EC2": {
+                "curve": "SECP256R1", "x": encoded(&key[1..33]), "y": encoded(&key[33..65])
+            }}},
+            "attestation": {"data": "None", "metadata": "None"},
+            "attestation_format": "none",
+            "backup_eligible": false,
+            "backup_state": false,
+            "counter": 0,
+            "extensions": {
+                "appid": "NotRequested", "cred_props": "Ignored",
+                "cred_protect": "Ignored", "hmac_create_secret": "NotRequested"
+            },
+            "registration_policy": "required",
+            "transports": null,
+            "user_verified": true
+        }})
+    }
+
     pub fn registration(&self, options: &Value) -> anyhow::Result<Value> {
         let client = serde_json::to_vec(
             &json!({"type":"webauthn.create","challenge":options["publicKey"]["challenge"],"origin":"http://localhost:48027","crossOrigin":false}),

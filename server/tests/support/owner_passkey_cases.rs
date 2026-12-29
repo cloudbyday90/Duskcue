@@ -92,6 +92,25 @@ pub async fn run(
         .as_str()
         .ok_or_else(|| anyhow::anyhow!("passkey id missing"))?
         .parse()?;
+    let previous = serde_json::to_vec(&key.stored_passkey_0_6_1_dev())?;
+    let current: Vec<u8> =
+        sqlx::query_scalar("SELECT public_key FROM user_passkeys WHERE id=$1 AND user_id=$2")
+            .bind(id)
+            .bind(actor.user)
+            .fetch_one(pool)
+            .await?;
+    let decode = |bytes: &[u8]| serde_json::from_slice::<webauthn_rs::prelude::Passkey>(bytes);
+    anyhow::ensure!(
+        serde_json::to_value(decode(&previous)?)? == serde_json::to_value(decode(&current)?)?,
+        "upgrade changed the meaning of a stored passkey"
+    );
+    let updated = sqlx::query("UPDATE user_passkeys SET public_key=$2 WHERE id=$1 AND user_id=$3")
+        .bind(id)
+        .bind(previous)
+        .bind(actor.user)
+        .execute(pool)
+        .await?;
+    anyhow::ensure!(updated.rows_affected() == 1, "old passkey fixture missing");
     anyhow::ensure!(
         http::status(app, &actor).await?["trusted_passkeys"] == 0,
         "viewing passkey automatically became trusted"

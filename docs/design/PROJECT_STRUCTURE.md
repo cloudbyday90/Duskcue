@@ -545,7 +545,7 @@ metrics = "0.24"
 metrics-exporter-prometheus = "0.18"
 ipnet = "2"
 rand = "0.9"
-webauthn-rs = { version = "0.6.1-dev", features = ["danger-allow-state-serialisation", "danger-credential-internals"] }
+webauthn-rs = { version = "0.6.3", default-features = false, features = ["danger-allow-state-serialisation", "danger-credential-internals"] }
 dashmap = "5.5"
 url = "2"
 base64 = "0.22"
