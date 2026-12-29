@@ -810,8 +810,11 @@ async fn load_season_fingerprints(
             continue;
         }
         let raw: Vec<u32> = bytes
-            .chunks_exact(4)
-            .map(|c| u32::from_le_bytes([c[0], c[1], c[2], c[3]]))
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .copied()
+            .map(u32::from_le_bytes)
             .collect();
         if raw.is_empty() {
             continue;

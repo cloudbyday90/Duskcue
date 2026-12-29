@@ -303,16 +303,11 @@ fn check_nvidia_hardware() -> bool {
         }
     }
 
-    if std::process::Command::new("nvidia-smi")
+    std::process::Command::new("nvidia-smi")
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
         .status()
         .is_ok_and(|s| s.success())
-    {
-        return true;
-    }
-
-    false
 }
 
 fn check_vaapi_hardware() -> bool {

@@ -15,6 +15,7 @@
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 pub mod error;
+pub(crate) mod events;
 pub mod handlers;
 pub mod service;
 pub mod types;

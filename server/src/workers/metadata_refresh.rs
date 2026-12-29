@@ -47,8 +47,8 @@ pub async fn run_metadata_refresh(
 
     match refresh_changed_items(pool, orchestrator, &config).await {
         Ok(enriched) => {
-            if enriched > 0 {
-                if let Err(e) = tv_service::publish_tv_surface_changed_for_all_users(
+            if enriched > 0
+                && let Err(e) = tv_service::publish_tv_surface_changed_for_all_users(
                     pool,
                     event_bus,
                     "metadata_changed",
@@ -57,9 +57,8 @@ pub async fn run_metadata_refresh(
                     None,
                 )
                 .await
-                {
-                    tracing::warn!(error = %e, "Failed to publish TV metadata change event");
-                }
+            {
+                tracing::warn!(error = %e, "Failed to publish TV metadata change event");
             }
         }
         Err(e) => {

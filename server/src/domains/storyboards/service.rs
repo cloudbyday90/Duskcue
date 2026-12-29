@@ -601,7 +601,7 @@ mod tests {
         let media_item_id = Uuid::nil();
         let media_file_id = Uuid::from_u128(1);
         let content = "WEBVTT\n\n00:00:00.000 --> 00:00:10.000\nsprite_001.webp#xywh=0,0,320,180\n";
-        let rewritten = rewrite_vtt_sprite_urls(&content, media_item_id, media_file_id);
+        let rewritten = rewrite_vtt_sprite_urls(content, media_item_id, media_file_id);
 
         assert!(rewritten.contains(
             "/api/v1/items/00000000-0000-0000-0000-000000000000/storyboard/sprite_001.webp?media_file_id=00000000-0000-0000-0000-000000000001#xywh=0,0,320,180"

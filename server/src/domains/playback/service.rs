@@ -43,9 +43,7 @@ mod media_source_tests;
 pub async fn start_playback(
     pool: &PgPool,
     transcode_manager: &TranscodeManager,
-    user_id: Uuid,
-    profile_id: Uuid,
-    has_all_library_access: bool,
+    actor: PlaybackActor,
     req: &StartPlaybackRequest,
     config: &RuntimeConfig,
     data_dir: &Path,
@@ -53,11 +51,7 @@ pub async fn start_playback(
     start_playback_with_transport(
         pool,
         transcode_manager,
-        PlaybackActor {
-            user_id,
-            profile_id,
-            has_all_library_access,
-        },
+        actor,
         req,
         config,
         data_dir,
@@ -141,13 +135,8 @@ pub async fn start_playback_with_transport(
         StreamDecision::Transcode => "transcode",
     };
 
-    let stream_url;
-    let transcode_session_id;
-    match decision.overall {
-        StreamDecision::DirectPlay => {
-            stream_url = format!("/api/v1/stream/{}", media_file_details.id);
-            transcode_session_id = None;
-        }
+    let (stream_url, transcode_session_id) = match decision.overall {
+        StreamDecision::DirectPlay => (format!("/api/v1/stream/{}", media_file_details.id), None),
         StreamDecision::DirectStream | StreamDecision::Transcode => {
             let target_v = decision.target_video_codec.clone();
             let target_a = decision.target_audio_codec.clone();
@@ -187,31 +176,31 @@ pub async fn start_playback_with_transport(
                     data_dir,
                 )
                 .await?;
-            stream_url = format!("/api/v1/transcode/{}/manifest.m3u8", session.id);
-            transcode_session_id = Some(session.id);
+            (
+                format!("/api/v1/transcode/{}/manifest.m3u8", session.id),
+                Some(session.id),
+            )
         }
-    }
+    };
 
     let pending_transcode =
         transcode_session_id.map(|session_id| transcode_manager.pending_session(session_id));
-    let play_session_id = match create_play_session(
-        pool,
+    let session = super::session_creation::NewPlaySession {
         user_id,
         profile_id,
         media_item_id,
         library_id,
-        stream_decision_str,
+        stream_decision: stream_decision_str,
         transcode_session_id,
-        Some(media_file_details.id),
-        req.quality_mode.as_deref(),
-        req.max_streaming_bitrate,
-        &playback_mode,
-        ambient_channel.as_ref(),
-        direct_context.as_ref().zip(direct_revision),
-        accepted_route.as_ref(),
-    )
-    .await
-    {
+        media_file_id: Some(media_file_details.id),
+        quality_mode: req.quality_mode.as_deref(),
+        max_streaming_bitrate: req.max_streaming_bitrate,
+        playback_mode: &playback_mode,
+        ambient_channel: ambient_channel.as_ref(),
+        direct_context: direct_context.as_ref().zip(direct_revision),
+        source_route: accepted_route.as_ref(),
+    };
+    let play_session_id = match session.insert(pool).await {
         Ok(session_id) => session_id,
         Err(error) => {
             if let Some(transcode_session_id) = transcode_session_id {
@@ -426,87 +415,6 @@ fn max_resolution_for_manual_bitrate(bitrate_bps: u64) -> (u32, u32) {
     } else {
         (854, 480)
     }
-}
-
-pub(super) async fn create_play_session<'e, E: sqlx::Executor<'e, Database = sqlx::Postgres>>(
-    executor: E,
-    user_id: Uuid,
-    profile_id: Uuid,
-    media_item_id: Uuid,
-    library_id: Uuid,
-    stream_decision: &str,
-    transcode_session_id: Option<Uuid>,
-    media_file_id: Option<Uuid>,
-    quality_mode: Option<&str>,
-    max_streaming_bitrate: Option<u64>,
-    playback_mode: &str,
-    ambient_channel: Option<&crate::domains::profiles::types::AmbientChannelRow>,
-    direct_context: Option<(&super::direct::DirectContext, Uuid)>,
-    source_route: Option<&super::source_context::AcceptedRoute>,
-) -> Result<Uuid, PlaybackError> {
-    let session_id = Uuid::now_v7();
-
-    let mut metadata = serde_json::json!({
-        "transcode_session_id": transcode_session_id,
-        "media_file_id": media_file_id,
-        "current_state": "playing",
-        "current_position_ms": 0,
-        "quality_mode": quality_mode,
-        "max_streaming_bitrate": max_streaming_bitrate,
-        "stream_decision": stream_decision,
-    });
-    if let Some((context, revision)) = direct_context {
-        super::direct::attach(&mut metadata, context, revision);
-    }
-    if let Some(route) = source_route {
-        super::source_context::attach(&mut metadata, route);
-    }
-
-    if let Some(channel) = ambient_channel {
-        let result = sqlx::query(
-            "INSERT INTO play_sessions (id, user_id, profile_id, media_item_id, library_id, playback_mode, \
-             ambient_channel_id, started_at, client_name, stream_decision, metadata) \
-             SELECT $1, $2, $3, $4, $5, $6, c.id, now(), 'duskcue-web', $10, $11 \
-             FROM ambient_channels c \
-             JOIN ambient_channel_items i ON i.channel_id = c.id AND i.media_item_id = $4 \
-             WHERE c.id = $7 AND c.owner_user_id = $2 AND c.audience = $8 AND c.is_enabled = true \
-               AND c.updated_at = $9",
-        )
-        .bind(session_id)
-        .bind(user_id)
-        .bind(profile_id)
-        .bind(media_item_id)
-        .bind(library_id)
-        .bind(playback_mode)
-        .bind(channel.id)
-        .bind(&channel.audience)
-        .bind(channel.updated_at)
-        .bind(stream_decision)
-        .bind(&metadata)
-        .execute(executor)
-        .await?;
-        if result.rows_affected() == 0 {
-            return Err(PlaybackError::AmbientChannelStale);
-        }
-    } else {
-        sqlx::query(
-            "INSERT INTO play_sessions (id, user_id, profile_id, media_item_id, library_id, playback_mode, \
-             started_at, client_name, stream_decision, metadata) \
-             VALUES ($1, $2, $3, $4, $5, $6, now(), 'duskcue-web', $7, $8)",
-        )
-        .bind(session_id)
-        .bind(user_id)
-        .bind(profile_id)
-        .bind(media_item_id)
-        .bind(library_id)
-        .bind(playback_mode)
-        .bind(stream_decision)
-        .bind(&metadata)
-        .execute(executor)
-        .await?;
-    }
-
-    Ok(session_id)
 }
 
 pub async fn heartbeat(

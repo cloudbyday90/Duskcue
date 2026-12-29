@@ -96,8 +96,11 @@ pub(super) async fn audio_frequency(
     ]));
     let pcm = corpus.media("ffmpeg", command).await?;
     let samples: Vec<i16> = pcm
-        .chunks_exact(2)
-        .map(|value| i16::from_le_bytes([value[0], value[1]]))
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .copied()
+        .map(i16::from_le_bytes)
         .skip(500)
         .collect();
     ensure!(

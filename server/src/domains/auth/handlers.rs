@@ -905,9 +905,7 @@ pub async fn update_user_capabilities(
             TvSurfaceSectionType::NewEpisodes,
             TvSurfaceSectionType::Recommended,
         ],
-        None,
-        None,
-        None,
+        tv_service::SurfaceTarget::default(),
         0,
     );
 

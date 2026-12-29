@@ -278,7 +278,6 @@ pub async fn dispatch(
 
     let push_status = dispatch_push(
         state,
-        input.user_id,
         notification_id,
         &nt,
         &prefs,
@@ -412,7 +411,6 @@ fn publish_sse(
 
 fn dispatch_push(
     state: &AppState,
-    user_id: Uuid,
     notification_id: Uuid,
     nt: &NotificationTypeInfo,
     prefs: &UserPrefs,
@@ -433,7 +431,7 @@ fn dispatch_push(
 
     spawn_push_delivery(
         state.pool.clone(),
-        user_id,
+        input.user_id,
         notification_id,
         push_config,
         PushNotificationPayload::new(notification_id, nt, title, body, input),

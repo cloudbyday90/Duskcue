@@ -48,7 +48,6 @@ config.workspace = true
 clap.workspace = true
 tokio-util.workspace = true
 tokio-stream.workspace = true
-mimalloc.workspace = true
 tracing-appender.workspace = true
 tracing-error.workspace = true
 dirs.workspace = true
@@ -85,8 +84,9 @@ fluent-templates.workspace = true
 fluent-bundle.workspace = true
 fluent-langneg.workspace = true
 unic-langid.workspace = true
-duskcue-types = { path = "../crates/types" }
-duskcue-db = { path = "../crates/db" }
+
+[target.'cfg(not(target_env = "msvc"))'.dependencies]
+mimalloc.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
 landlock.workspace = true

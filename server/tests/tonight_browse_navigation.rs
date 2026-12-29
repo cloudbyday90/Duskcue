@@ -106,7 +106,7 @@ async fn browse_reads_are_complete_profile_scoped_and_separate_from_management()
             .await?;
     }
     let mut expected = Vec::new();
-    for index in 0..69 {
+    for index in 0i32..69 {
         let id = Uuid::now_v7();
         let library = if index == 67 {
             libraries[2]
@@ -123,9 +123,9 @@ async fn browse_reads_are_complete_profile_scoped_and_separate_from_management()
             Some("PG")
         };
         sqlx::query("INSERT INTO media_items (id,library_id,type,title,sort_title,content_rating,runtime_seconds,premiere_date,overview,rating_average) VALUES ($1,$2,'movie',$3,$3,$4,900,CASE WHEN $5%3=0 THEN NULL ELSE make_date(2000+$5%5,1,1) END,repeat('night ', $5%4),($5%5)::real + 5)")
-            .bind(id).bind(library).bind(format!("Night {}", index % 9)).bind(rating).bind(index as i32).execute(&pool).await?;
+            .bind(id).bind(library).bind(format!("Night {}", index % 9)).bind(rating).bind(index).execute(&pool).await?;
         sqlx::query("INSERT INTO collection_items (collection_id,media_item_id,position,is_missing) VALUES ($1,$2,$3,$4)")
-            .bind(collection).bind(id).bind((index / 2) as i32).bind(index == 2).execute(&pool).await?;
+            .bind(collection).bind(id).bind(index / 2).bind(index == 2).execute(&pool).await?;
         sqlx::query("INSERT INTO media_genres (media_item_id,genre_id) VALUES ($1,$2)")
             .bind(id)
             .bind(genres[if index == 0 || index >= 67 { 1 } else { 0 }])

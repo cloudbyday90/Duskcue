@@ -72,7 +72,22 @@ impl Output {
             let (history,started)=match (original.history_id,original.history_started_at) {
                 (Some(id),Some(started))=>(id,started),
                 (None,None) if output.operation.is_none()=>{
-                    let id=playback::service::create_play_session(&mut *conn,request.actor.user,request.actor.profile,source.media_item_id,source.library_id,output.prepared.binding.mode.as_str(),output.generation,Some(source.details.id),None,None,&source.playback_mode,source.ambient_channel.as_ref(),None,None).await.map_err(|_|AdmissionError::Storage)?;
+                    let session = playback::session_creation::NewPlaySession {
+                        user_id: request.actor.user,
+                        profile_id: request.actor.profile,
+                        media_item_id: source.media_item_id,
+                        library_id: source.library_id,
+                        stream_decision: output.prepared.binding.mode.as_str(),
+                        transcode_session_id: output.generation,
+                        media_file_id: Some(source.details.id),
+                        quality_mode: None,
+                        max_streaming_bitrate: None,
+                        playback_mode: &source.playback_mode,
+                        ambient_channel: source.ambient_channel.as_ref(),
+                        direct_context: None,
+                        source_route: None,
+                    };
+                    let id = session.insert(&mut *conn).await.map_err(|_| AdmissionError::Storage)?;
                     let started=sqlx::query_scalar("SELECT transaction_timestamp()").fetch_one(&mut *conn).await?;
                     (id,started)
                 },

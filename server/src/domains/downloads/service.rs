@@ -30,6 +30,7 @@ use crate::services::notification_dispatch::{NotificationInput, dispatch};
 use crate::state::{AppState, DownloadsConfig, NetworkMode};
 
 use super::error::DownloadError;
+use super::events::PackageEvent;
 use super::types::*;
 
 #[derive(Clone)]
@@ -870,16 +871,15 @@ pub async fn renew_download_package(
     .execute(&state.pool)
     .await?;
 
-    record_download_event_for_package(
-        &state.pool,
-        user,
-        Some(package.download_job_id),
-        Some(id),
-        Some(package.media_item_id),
-        Some(device_identifier),
-        "package_renewed",
-        Some("package renewed"),
-    )
+    PackageEvent {
+        job_id: Some(package.download_job_id),
+        package_id: id,
+        media_item_id: Some(package.media_item_id),
+        device_identifier,
+        event_type: "package_renewed",
+        reason: Some("package renewed"),
+    }
+    .record(&state.pool, user)
     .await?;
 
     Ok(RenewDownloadPackageResponse {
@@ -1057,16 +1057,15 @@ pub async fn serve_package_file(
     .bind(id)
     .execute(&state.pool)
     .await?;
-    record_download_event_for_package(
-        &state.pool,
-        user,
-        Some(package.download_job_id),
-        Some(id),
-        Some(package.media_item_id),
-        Some(device_identifier),
-        "package_served",
-        Some(&file.relative_path),
-    )
+    PackageEvent {
+        job_id: Some(package.download_job_id),
+        package_id: id,
+        media_item_id: Some(package.media_item_id),
+        device_identifier,
+        event_type: "package_served",
+        reason: Some(&file.relative_path),
+    }
+    .record(&state.pool, user)
     .await?;
     metrics::counter!("download_package_files_served_total", "role" => file.file_role.clone())
         .increment(1);
@@ -1127,14 +1126,15 @@ pub async fn sync_download_state(
             context,
             &device_identifier,
             req.client_platform,
-            context.effective_local_status(package_state.local_status.clone()),
-            package_state.bytes_downloaded,
-            package_state.files_verified,
-            package_state.local_manifest_hash_sha256.clone(),
-            package_state.local_resume_position_ms,
-            json!([]),
-            None,
-            None,
+            DeviceProgress {
+                local_status: context.effective_local_status(package_state.local_status.clone()),
+                bytes_downloaded: package_state.bytes_downloaded,
+                files_verified: package_state.files_verified,
+                local_manifest_hash_sha256: package_state.local_manifest_hash_sha256.clone(),
+                local_resume_position_ms: package_state.local_resume_position_ms,
+                last_played_at: None,
+                metadata: None,
+            },
         )
         .await?;
         accepted_package_states += 1;
@@ -1199,14 +1199,15 @@ pub async fn sync_download_state(
                 context,
                 &device_identifier,
                 req.client_platform,
-                context.effective_local_status(DownloadLocalStatus::Playable),
-                context.total_bytes,
-                context.file_count,
-                context.manifest_hash_sha256.clone(),
-                newest_position.unwrap_or(0),
-                json!([]),
-                newest_played_at,
-                Some(metadata),
+                DeviceProgress {
+                    local_status: context.effective_local_status(DownloadLocalStatus::Playable),
+                    bytes_downloaded: context.total_bytes,
+                    files_verified: context.file_count,
+                    local_manifest_hash_sha256: context.manifest_hash_sha256.clone(),
+                    local_resume_position_ms: newest_position.unwrap_or(0),
+                    last_played_at: newest_played_at,
+                    metadata: Some(metadata),
+                },
             )
             .await?;
         }
@@ -1224,11 +1225,13 @@ pub async fn sync_download_state(
         &state.pool,
         user,
         &device_identifier,
-        accepted_package_states,
-        accepted_playback_events,
-        &revoked_package_ids,
-        &expired_package_ids,
-        &deleted_package_ids,
+        SyncSummary {
+            accepted_package_states,
+            accepted_playback_events,
+            revoked_package_ids: &revoked_package_ids,
+            expired_package_ids: &expired_package_ids,
+            deleted_package_ids: &deleted_package_ids,
+        },
     )
     .await?;
 
@@ -1685,20 +1688,29 @@ async fn mark_sync_package_revoked(
         .bind(context.package_id)
         .execute(&state.pool)
         .await?;
-        record_download_event_for_package(
-            &state.pool,
-            user,
-            None,
-            Some(context.package_id),
-            Some(context.media_item_id),
-            Some(device_identifier),
-            "package_revoked",
-            Some(reason),
-        )
+        PackageEvent {
+            job_id: None,
+            package_id: context.package_id,
+            media_item_id: Some(context.media_item_id),
+            device_identifier,
+            event_type: "package_revoked",
+            reason: Some(reason),
+        }
+        .record(&state.pool, user)
         .await?;
     }
 
     Ok(())
+}
+
+struct DeviceProgress {
+    local_status: DownloadLocalStatus,
+    bytes_downloaded: i64,
+    files_verified: i32,
+    local_manifest_hash_sha256: Option<String>,
+    local_resume_position_ms: i64,
+    last_played_at: Option<DateTime<Utc>>,
+    metadata: Option<Value>,
 }
 
 async fn upsert_download_device_state(
@@ -1707,15 +1719,17 @@ async fn upsert_download_device_state(
     context: &DownloadSyncPackageContext,
     device_identifier: &str,
     client_platform: DownloadClientPlatform,
-    local_status: DownloadLocalStatus,
-    bytes_downloaded: i64,
-    files_verified: i32,
-    local_manifest_hash_sha256: Option<String>,
-    local_resume_position_ms: i64,
-    pending_sync: Value,
-    last_played_at: Option<DateTime<Utc>>,
-    metadata: Option<Value>,
+    progress: DeviceProgress,
 ) -> Result<(), DownloadError> {
+    let DeviceProgress {
+        local_status,
+        bytes_downloaded,
+        files_verified,
+        local_manifest_hash_sha256,
+        local_resume_position_ms,
+        last_played_at,
+        metadata,
+    } = progress;
     sqlx::query(
         "INSERT INTO download_device_state \
          (id, user_id, user_session_id, download_package_id, device_identifier, \
@@ -1750,7 +1764,7 @@ async fn upsert_download_device_state(
     .bind(local_manifest_hash_sha256)
     .bind(last_played_at)
     .bind(local_resume_position_ms.max(0))
-    .bind(pending_sync)
+    .bind(json!([]))
     .bind(metadata)
     .execute(&state.pool)
     .await?;
@@ -2019,16 +2033,15 @@ async fn revalidate_package_access_from_row(
         .bind(package_id)
         .execute(&state.pool)
         .await?;
-        record_download_event_for_package(
-            &state.pool,
-            user,
-            row.try_get("download_job_id").ok(),
-            Some(package_id),
-            row.try_get("media_item_id").ok(),
-            Some(device_identifier),
-            "package_expired",
-            Some("package expiry reached"),
-        )
+        PackageEvent {
+            job_id: row.try_get("download_job_id").ok(),
+            package_id,
+            media_item_id: row.try_get("media_item_id").ok(),
+            device_identifier,
+            event_type: "package_expired",
+            reason: Some("package expiry reached"),
+        }
+        .record(&state.pool, user)
         .await?;
         return Err(DownloadError::PackageExpired(package_id));
     }
@@ -2117,16 +2130,15 @@ async fn mark_package_revoked_from_row(
             .execute(&state.pool)
             .await?;
         }
-        record_download_event_for_package(
-            &state.pool,
-            user,
-            download_job_id,
-            Some(package_id),
-            row.try_get("media_item_id").ok(),
-            Some(device_identifier),
-            "package_revoked",
-            Some(reason),
-        )
+        PackageEvent {
+            job_id: download_job_id,
+            package_id,
+            media_item_id: row.try_get("media_item_id").ok(),
+            device_identifier,
+            event_type: "package_revoked",
+            reason: Some(reason),
+        }
+        .record(&state.pool, user)
         .await?;
     }
 
@@ -2931,46 +2943,20 @@ async fn record_download_event(
     Ok(())
 }
 
-async fn record_download_event_for_package(
-    pool: &sqlx::PgPool,
-    user: &AuthenticatedUser,
-    download_job_id: Option<Uuid>,
-    download_package_id: Option<Uuid>,
-    media_item_id: Option<Uuid>,
-    device_identifier: Option<&str>,
-    event_type: &str,
-    reason: Option<&str>,
-) -> Result<(), DownloadError> {
-    sqlx::query(
-        "INSERT INTO download_events \
-         (user_id, user_session_id, download_job_id, download_package_id, media_item_id, \
-          device_identifier, event_type, reason, details) \
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
-    )
-    .bind(user.user_id)
-    .bind(user.session_id)
-    .bind(download_job_id)
-    .bind(download_package_id)
-    .bind(media_item_id)
-    .bind(device_identifier)
-    .bind(event_type)
-    .bind(reason)
-    .bind(json!({ "source": "downloads_serving" }))
-    .execute(pool)
-    .await?;
-
-    Ok(())
+#[derive(Serialize)]
+struct SyncSummary<'a> {
+    accepted_package_states: usize,
+    accepted_playback_events: usize,
+    revoked_package_ids: &'a [Uuid],
+    expired_package_ids: &'a [Uuid],
+    deleted_package_ids: &'a [Uuid],
 }
 
 async fn record_download_sync_event(
     pool: &sqlx::PgPool,
     user: &AuthenticatedUser,
     device_identifier: &str,
-    accepted_package_states: usize,
-    accepted_playback_events: usize,
-    revoked_package_ids: &[Uuid],
-    expired_package_ids: &[Uuid],
-    deleted_package_ids: &[Uuid],
+    summary: SyncSummary<'_>,
 ) -> Result<(), DownloadError> {
     sqlx::query(
         "INSERT INTO download_events \
@@ -2981,13 +2967,7 @@ async fn record_download_sync_event(
     .bind(user.session_id)
     .bind(device_identifier)
     .bind("mobile reconnect sync")
-    .bind(json!({
-        "accepted_package_states": accepted_package_states,
-        "accepted_playback_events": accepted_playback_events,
-        "revoked_package_ids": revoked_package_ids,
-        "expired_package_ids": expired_package_ids,
-        "deleted_package_ids": deleted_package_ids
-    }))
+    .bind(json!(summary))
     .execute(pool)
     .await?;
 
@@ -2997,6 +2977,28 @@ async fn record_download_sync_event(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sync_summary_preserves_counts_and_distinct_package_dispositions() {
+        let [revoked, expired, deleted] = std::array::from_fn(|_| Uuid::now_v7());
+        let summary = SyncSummary {
+            accepted_package_states: 3,
+            accepted_playback_events: 8,
+            revoked_package_ids: &[revoked],
+            expired_package_ids: &[expired],
+            deleted_package_ids: &[deleted],
+        };
+        assert_eq!(
+            json!(summary),
+            json!({
+                "accepted_package_states": 3,
+                "accepted_playback_events": 8,
+                "revoked_package_ids": [revoked],
+                "expired_package_ids": [expired],
+                "deleted_package_ids": [deleted]
+            })
+        );
+    }
 
     fn source(overrides: impl FnOnce(&mut DownloadSourceCandidate)) -> DownloadSourceCandidate {
         let mut source = DownloadSourceCandidate {

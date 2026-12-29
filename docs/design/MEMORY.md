@@ -128,7 +128,7 @@ CPU management is a separate domain documented in [CPU.md](CPU.md).
 
 ### Decision
 
-Replace the system default allocator (musl on Alpine, ptmalloc on glibc) with **mimalloc v3** via the `mimalloc` crate.
+Use **mimalloc v3** via the `mimalloc` crate for the server executable on non-MSVC targets. The [server manifest](../../server/Cargo.toml) and the allocator declaration use the same target condition. Windows MSVC keeps the default Rust allocator. This scope preserves the allocator actually used before the [Phase 7 quality work](../ci/RUST_SERVER_QUALITY.md).
 
 ```rust
 #[cfg(not(target_env = "msvc"))]

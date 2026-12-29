@@ -18,6 +18,7 @@ import { SOURCE_ROOTS, SOURCE_FILES, qualificationSources } from './source.mjs';
 import { traceCommand, traceSummary, traceSpecification, TRACE_LIMITS } from './diagnostic.mjs';
 import { PRODUCER_CASE, EVENT_CANDIDATE_CASE, REQUIRED_MANAGED_CASES } from './cases.mjs';
 import { RUNTIME_ARTIFACTS } from './attest.mjs';
+import { runServerLint, strictLintPassed } from './server-lint.mjs';
 import { architectureSpec, nativeArchitecture, assertNativeArchitecture, validateImageArchitecture, validateRustHost, validateElfHeader } from './architecture.mjs';
 import { retainKnownDiagnostic } from './diagnostic-runner.mjs';
 
@@ -30,6 +31,23 @@ function elfHeader(machine) {
     header.writeUInt16LE(64, 52);
     return header;
 }
+
+test('Linux qualification requires strict all-target lint with one job and a clean exit', async () => {
+    const lint = await runServerLint('source', 'out', {}, async (command, args, options) => {
+        assert.equal(command, 'cargo');
+        assert.deepEqual(args, ['clippy', '-p', 'duskcue', '--all-targets', '--locked', '-j', '1', '--', '-D', 'warnings']);
+        assert.equal(options.timeoutMs, 1800000);
+        assert.equal(options.bytes, 33554432);
+        return { code: 0, signal: null };
+    });
+    assert.equal(strictLintPassed(lint), true);
+    for (const receipt of [null, undefined, {}, { ...lint, exitCode: 101 }, { ...lint, signal: 'SIGKILL' },
+        { ...lint, jobs: 2 }, { ...lint, error: 'timeout' }, { ...lint, passed: false }, { ...lint, log: '' }]) {
+        assert.equal(strictLintPassed(receipt), false);
+    }
+    const failed = await runServerLint('source', 'out', {}, async () => { throw new Error('timeout'); });
+    assert.equal(strictLintPassed(failed), false);
+});
 
 test('compiler evidence requires actual Cargo execution and complete freshness cases', () => {
     const result = { passed: true, tests: 17, actual_cargo: true, changed_and_reverted_backdated_source: true };

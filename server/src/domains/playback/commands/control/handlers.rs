@@ -24,11 +24,12 @@ use uuid::Uuid;
 async fn body(request: Request, limit: usize) -> Result<Bytes, CommandError> {
     let headers = request.headers();
     if headers.get_all(header::CONTENT_TYPE).iter().count() != 1
-        || !headers
+        || headers
             .get(header::CONTENT_TYPE)
             .and_then(|v| v.to_str().ok())
             .and_then(|v| v.split(';').next())
-            .is_some_and(|v| v.trim() == "application/json")
+            .map(str::trim)
+            != Some("application/json")
     {
         return Err(CommandError::MediaType);
     }
@@ -160,4 +161,36 @@ pub(in crate::domains::playback::commands) async fn read_checkpoint(
     path: Result<Path<Uuid>, PathRejection>,
 ) -> Result<Response, CommandError> {
     json(checkpoint::read(&state, scope(&user, &headers)?, target(path)?).await?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn control_body_requires_one_json_header_and_respects_the_byte_limit() {
+        let request = |values: &[&str]| {
+            let mut request = Request::new(axum::body::Body::from("{}"));
+            for value in values {
+                request
+                    .headers_mut()
+                    .append(header::CONTENT_TYPE, value.parse().unwrap());
+            }
+            request
+        };
+        let json = "application/json";
+        for headers in [&[][..], &["text/plain"], &[json, json]] {
+            assert!(matches!(
+                body(request(headers), 2).await,
+                Err(CommandError::MediaType)
+            ));
+        }
+        assert!(matches!(
+            body(request(&[json]), 1).await,
+            Err(CommandError::TooLarge)
+        ));
+        assert!(
+            matches!(body(request(&["application/json; charset=utf-8"]), 2).await, Ok(data) if data == "{}")
+        );
+    }
 }

@@ -27,6 +27,7 @@ use sqlx::{PgPool, Row};
 use tokio::process::Command;
 use uuid::Uuid;
 
+use crate::domains::downloads::events::DownloadEvent;
 use crate::domains::downloads::service::{
     DownloadJobStatusEventPayload, dispatch_download_job_notification,
     publish_download_job_status_event,
@@ -140,14 +141,8 @@ pub async fn run_download_package_worker(
         };
         stats.claimed += 1;
         metrics::counter!("download_jobs_started_total").increment(1);
-        record_event(
+        job.record_event(
             &state.pool,
-            Some(job.user_id),
-            job.user_session_id,
-            Some(job.id),
-            None,
-            Some(job.media_item_id),
-            Some(&job.device_identifier),
             "job_started",
             None,
             json!({ "task_id": task_id }),
@@ -156,13 +151,15 @@ pub async fn run_download_package_worker(
         publish_worker_status_event(
             state,
             &job,
-            "preparing",
-            5.0,
-            0,
-            None,
-            None,
-            None,
-            Some("download package preparation claimed"),
+            WorkerStatus {
+                status: "preparing",
+                progress_percent: 5.0,
+                bytes_prepared: 0,
+                package_id: None,
+                failure_reason: None,
+                retry_count: None,
+                reason: Some("download package preparation claimed"),
+            },
         );
 
         match process_job(state, &package_root, &job).await {
@@ -183,21 +180,23 @@ pub async fn run_download_package_worker(
                 publish_worker_status_event(
                     state,
                     &job,
-                    if failure_outcome.retried {
-                        "queued"
-                    } else {
-                        "failed"
+                    WorkerStatus {
+                        status: if failure_outcome.retried {
+                            "queued"
+                        } else {
+                            "failed"
+                        },
+                        progress_percent: failure_outcome.progress_percent,
+                        bytes_prepared: failure_outcome.bytes_prepared,
+                        package_id: None,
+                        failure_reason: Some(&failure),
+                        retry_count: Some(failure_outcome.retry_count),
+                        reason: Some(if failure_outcome.retried {
+                            "download package preparation will retry"
+                        } else {
+                            "download package preparation failed"
+                        }),
                     },
-                    failure_outcome.progress_percent,
-                    failure_outcome.bytes_prepared,
-                    None,
-                    Some(&failure),
-                    Some(failure_outcome.retry_count),
-                    Some(if failure_outcome.retried {
-                        "download package preparation will retry"
-                    } else {
-                        "download package preparation failed"
-                    }),
                 );
                 let outcome = if failure_outcome.retried {
                     "retry"
@@ -271,13 +270,15 @@ async fn process_job(
         publish_worker_status_event(
             state,
             job,
-            "cancelled",
-            5.0,
-            0,
-            None,
-            Some("cancelled before package preparation"),
-            None,
-            Some("download job cancelled"),
+            WorkerStatus {
+                status: "cancelled",
+                progress_percent: 5.0,
+                bytes_prepared: 0,
+                package_id: None,
+                failure_reason: Some("cancelled before package preparation"),
+                retry_count: None,
+                reason: Some("download job cancelled"),
+            },
         );
         return Ok(());
     }
@@ -288,13 +289,15 @@ async fn process_job(
     publish_worker_status_event(
         state,
         job,
-        "preparing",
-        10.0,
-        0,
-        None,
-        None,
-        None,
-        Some("download package preparation started"),
+        WorkerStatus {
+            status: "preparing",
+            progress_percent: 10.0,
+            bytes_prepared: 0,
+            package_id: None,
+            failure_reason: None,
+            retry_count: None,
+            reason: Some("download package preparation started"),
+        },
     );
 
     match job.package_strategy.as_str() {
@@ -309,13 +312,15 @@ async fn process_job(
         publish_worker_status_event(
             state,
             job,
-            "cancelled",
-            85.0,
-            package_size(&package_dir).await as i64,
-            None,
-            Some("cancelled after package preparation"),
-            None,
-            Some("download job cancelled"),
+            WorkerStatus {
+                status: "cancelled",
+                progress_percent: 85.0,
+                bytes_prepared: package_size(&package_dir).await as i64,
+                package_id: None,
+                failure_reason: Some("cancelled after package preparation"),
+                retry_count: None,
+                reason: Some("download job cancelled"),
+            },
         );
         let _ = tokio::fs::remove_dir_all(&package_dir).await;
         return Ok(());
@@ -326,13 +331,15 @@ async fn process_job(
     publish_worker_status_event(
         state,
         job,
-        "preparing",
-        85.0,
-        prepared_bytes,
-        None,
-        None,
-        None,
-        Some("download package staged"),
+        WorkerStatus {
+            status: "preparing",
+            progress_percent: 85.0,
+            bytes_prepared: prepared_bytes,
+            package_id: None,
+            failure_reason: None,
+            retry_count: None,
+            reason: Some("download package staged"),
+        },
     );
     write_package_manifest(job, &package_dir).await?;
     let files = collect_package_files(&package_dir)?;
@@ -353,14 +360,8 @@ async fn process_job(
     )
     .await?;
 
-    record_event(
+    job.record_event(
         &state.pool,
-        Some(job.user_id),
-        job.user_session_id,
-        Some(job.id),
-        None,
-        Some(job.media_item_id),
-        Some(&job.device_identifier),
         "job_ready",
         None,
         json!({
@@ -386,13 +387,15 @@ async fn process_job(
     publish_worker_status_event(
         state,
         job,
-        "ready",
-        100.0,
-        total_bytes,
-        Some(package_id),
-        None,
-        None,
-        Some("download package ready"),
+        WorkerStatus {
+            status: "ready",
+            progress_percent: 100.0,
+            bytes_prepared: total_bytes,
+            package_id: Some(package_id),
+            failure_reason: None,
+            retry_count: None,
+            reason: Some("download package ready"),
+        },
     );
     dispatch_download_job_notification(
         state,
@@ -407,17 +410,50 @@ async fn process_job(
     Ok(())
 }
 
-fn publish_worker_status_event(
-    state: &AppState,
-    job: &DownloadJobWork,
-    status: &str,
+impl DownloadJobWork {
+    async fn record_event(
+        &self,
+        pool: &PgPool,
+        event_type: &str,
+        reason: Option<&str>,
+        details: Value,
+    ) -> sqlx::Result<()> {
+        DownloadEvent {
+            user_id: Some(self.user_id),
+            user_session_id: self.user_session_id,
+            download_job_id: Some(self.id),
+            download_package_id: None,
+            media_item_id: Some(self.media_item_id),
+            device_identifier: Some(&self.device_identifier),
+            event_type,
+            reason,
+            details,
+        }
+        .record(pool)
+        .await
+    }
+}
+
+struct WorkerStatus<'a> {
+    status: &'a str,
     progress_percent: f32,
     bytes_prepared: i64,
     package_id: Option<Uuid>,
-    failure_reason: Option<&str>,
+    failure_reason: Option<&'a str>,
     retry_count: Option<i32>,
-    reason: Option<&str>,
-) {
+    reason: Option<&'a str>,
+}
+
+fn publish_worker_status_event(state: &AppState, job: &DownloadJobWork, update: WorkerStatus<'_>) {
+    let WorkerStatus {
+        status,
+        progress_percent,
+        bytes_prepared,
+        package_id,
+        failure_reason,
+        retry_count,
+        reason,
+    } = update;
     publish_download_job_status_event(
         state,
         job.user_id,
@@ -751,14 +787,8 @@ async fn fail_or_retry_job(
     .fetch_one(pool)
     .await?;
 
-    record_event(
+    job.record_event(
         pool,
-        Some(job.user_id),
-        job.user_session_id,
-        Some(job.id),
-        None,
-        Some(job.media_item_id),
-        Some(&job.device_identifier),
         "job_failed",
         Some(failure),
         json!({ "retry": retry, "retry_count": next_retry_count }),
@@ -784,19 +814,8 @@ async fn mark_cancelled(pool: &PgPool, job: &DownloadJobWork, reason: &str) -> a
     .bind(reason)
     .execute(pool)
     .await?;
-    record_event(
-        pool,
-        Some(job.user_id),
-        job.user_session_id,
-        Some(job.id),
-        None,
-        Some(job.media_item_id),
-        Some(&job.device_identifier),
-        "job_cancelled",
-        Some(reason),
-        json!({}),
-    )
-    .await?;
+    job.record_event(pool, "job_cancelled", Some(reason), json!({}))
+        .await?;
     metrics::counter!("download_jobs_cancelled_total").increment(1);
     Ok(())
 }
@@ -879,20 +898,21 @@ async fn cleanup_due_packages(
         .bind(package_id)
         .execute(pool)
         .await?;
-        record_event(
-            pool,
-            row.try_get("user_id").ok(),
-            row.try_get("user_session_id").ok().flatten(),
-            row.try_get("download_job_id").ok(),
-            Some(package_id),
-            row.try_get("media_item_id").ok(),
-            row.try_get::<String, _>("device_identifier")
+        DownloadEvent {
+            user_id: row.try_get("user_id").ok(),
+            user_session_id: row.try_get("user_session_id").ok().flatten(),
+            download_job_id: row.try_get("download_job_id").ok(),
+            download_package_id: Some(package_id),
+            media_item_id: row.try_get("media_item_id").ok(),
+            device_identifier: row
+                .try_get::<String, _>("device_identifier")
                 .ok()
                 .as_deref(),
-            "cleanup",
-            Some("package cleanup completed"),
-            json!({ "storage_key": storage_key }),
-        )
+            event_type: "cleanup",
+            reason: Some("package cleanup completed"),
+            details: json!({ "storage_key": storage_key }),
+        }
+        .record(pool)
         .await?;
         cleaned += 1;
     }
@@ -930,20 +950,21 @@ async fn cleanup_due_job_dirs(pool: &PgPool, package_root: &Path) -> anyhow::Res
         .bind(job_id)
         .execute(pool)
         .await?;
-        record_event(
-            pool,
-            row.try_get("user_id").ok(),
-            row.try_get("user_session_id").ok().flatten(),
-            Some(job_id),
-            None,
-            row.try_get("media_item_id").ok(),
-            row.try_get::<String, _>("device_identifier")
+        DownloadEvent {
+            user_id: row.try_get("user_id").ok(),
+            user_session_id: row.try_get("user_session_id").ok().flatten(),
+            download_job_id: Some(job_id),
+            download_package_id: None,
+            media_item_id: row.try_get("media_item_id").ok(),
+            device_identifier: row
+                .try_get::<String, _>("device_identifier")
                 .ok()
                 .as_deref(),
-            "cleanup",
-            Some("job work directory cleanup completed"),
-            json!({ "job_status": row.get::<String, _>("status") }),
-        )
+            event_type: "cleanup",
+            reason: Some("job work directory cleanup completed"),
+            details: json!({ "job_status": row.get::<String, _>("status") }),
+        }
+        .record(pool)
         .await?;
         cleaned += 1;
     }
@@ -987,18 +1008,18 @@ async fn cleanup_orphaned_package_dirs(pool: &PgPool, package_root: &Path) -> an
         let dir = entry.path();
         if dir.starts_with(package_root) {
             let _ = tokio::fs::remove_dir_all(&dir).await;
-            record_event(
-                pool,
-                None,
-                None,
-                None,
-                None,
-                None,
-                None,
-                "cleanup",
-                Some("orphaned package directory cleanup completed"),
-                json!({ "job_id": job_id }),
-            )
+            DownloadEvent {
+                user_id: None,
+                user_session_id: None,
+                download_job_id: None,
+                download_package_id: None,
+                media_item_id: None,
+                device_identifier: None,
+                event_type: "cleanup",
+                reason: Some("orphaned package directory cleanup completed"),
+                details: json!({ "job_id": job_id }),
+            }
+            .record(pool)
             .await?;
             cleaned += 1;
         }
@@ -1220,9 +1241,7 @@ fn hex_digest(bytes: &[u8]) -> String {
 }
 
 fn file_role_for_path(path: &str) -> String {
-    if path == "manifest.json" {
-        "manifest"
-    } else if path.ends_with(".m3u8") {
+    if path == "manifest.json" || path.ends_with(".m3u8") {
         "manifest"
     } else if path.ends_with(".mp4") && path.starts_with("media.") {
         "mp4"
@@ -1300,38 +1319,6 @@ fn resolution_height(value: &str) -> Option<i32> {
     None
 }
 
-async fn record_event(
-    pool: &PgPool,
-    user_id: Option<Uuid>,
-    user_session_id: Option<Uuid>,
-    download_job_id: Option<Uuid>,
-    download_package_id: Option<Uuid>,
-    media_item_id: Option<Uuid>,
-    device_identifier: Option<&str>,
-    event_type: &str,
-    reason: Option<&str>,
-    details: Value,
-) -> anyhow::Result<()> {
-    sqlx::query(
-        "INSERT INTO download_events \
-         (user_id, user_session_id, download_job_id, download_package_id, media_item_id, \
-          device_identifier, event_type, reason, details) \
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
-    )
-    .bind(user_id)
-    .bind(user_session_id)
-    .bind(download_job_id)
-    .bind(download_package_id)
-    .bind(media_item_id)
-    .bind(device_identifier)
-    .bind(event_type)
-    .bind(reason)
-    .bind(details)
-    .execute(pool)
-    .await?;
-    Ok(())
-}
-
 fn truncate_reason(reason: &str) -> String {
     const MAX_LEN: usize = 512;
     if reason.len() <= MAX_LEN {
@@ -1381,6 +1368,19 @@ fn default_failed_cleanup_hours() -> i64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn manifest_roles_stay_distinct_from_media_and_metadata() {
+        for (path, role) in [
+            ("manifest.json", "manifest"),
+            ("stream/index.m3u8", "manifest"),
+            ("media.mp4", "mp4"),
+            ("init.mp4", "init_segment"),
+            ("other.json", "metadata"),
+        ] {
+            assert_eq!(file_role_for_path(path), role);
+        }
+    }
 
     #[test]
     fn failure_reason_label_is_bounded_and_stable() {

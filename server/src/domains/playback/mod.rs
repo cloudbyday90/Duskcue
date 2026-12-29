@@ -34,6 +34,7 @@ mod range;
 mod recovery;
 mod seek;
 pub mod service;
+mod session_creation;
 mod source_candidates;
 mod source_context;
 mod source_freshness;

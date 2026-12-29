@@ -1334,16 +1334,26 @@ pub fn record_tv_resolve_failure(err: &TvError) {
     record_tv_surface_resolve_failure(err);
 }
 
+#[derive(Clone, Copy, Default)]
+pub struct SurfaceTarget {
+    pub media_item_id: Option<Uuid>,
+    pub series_id: Option<Uuid>,
+    pub library_id: Option<Uuid>,
+}
+
 pub fn publish_tv_surface_changed(
     event_bus: &EventBus,
     user_id: Uuid,
     reason: &str,
     changed_sections: Vec<TvSurfaceSectionType>,
-    media_item_id: Option<Uuid>,
-    series_id: Option<Uuid>,
-    library_id: Option<Uuid>,
+    target: SurfaceTarget,
     debounce_seconds: i64,
 ) -> bool {
+    let SurfaceTarget {
+        media_item_id,
+        series_id,
+        library_id,
+    } = target;
     if changed_sections.is_empty() {
         return false;
     }
@@ -1392,9 +1402,11 @@ pub fn publish_tv_resume_changed(
         user_id,
         "resume_position_changed",
         vec![TvSurfaceSectionType::Continue],
-        media_item_id,
-        None,
-        None,
+        SurfaceTarget {
+            media_item_id,
+            series_id: None,
+            library_id: None,
+        },
         RESUME_EVENT_DEBOUNCE_SECONDS,
     )
 }
@@ -1416,9 +1428,11 @@ pub async fn publish_tv_surface_changed_for_all_users(
             user_id,
             reason,
             changed_sections.clone(),
-            media_item_id,
-            None,
-            library_id,
+            SurfaceTarget {
+                media_item_id,
+                series_id: None,
+                library_id,
+            },
             DEFAULT_EVENT_DEBOUNCE_SECONDS,
         ) {
             published += 1;
@@ -1446,9 +1460,11 @@ pub async fn publish_tv_surface_changed_for_library(
             user_id,
             reason,
             changed_sections.clone(),
-            None,
-            None,
-            Some(library_id),
+            SurfaceTarget {
+                media_item_id: None,
+                series_id: None,
+                library_id: Some(library_id),
+            },
             DEFAULT_EVENT_DEBOUNCE_SECONDS,
         ) {
             published += 1;
@@ -2162,10 +2178,12 @@ mod tests {
             user_id,
             "playback_completed",
             vec![TvSurfaceSectionType::Continue],
-            Some(media_item_id),
-            None,
-            None,
-            0,
+            SurfaceTarget {
+                media_item_id: Some(media_item_id),
+                series_id: None,
+                library_id: None,
+            },
+            0
         ));
 
         let event = rx.try_recv().expect("tv surface event should be emitted");
@@ -2190,20 +2208,24 @@ mod tests {
             user_id,
             "resume_position_changed",
             vec![TvSurfaceSectionType::Continue],
-            Some(media_item_id),
-            None,
-            None,
-            60,
+            SurfaceTarget {
+                media_item_id: Some(media_item_id),
+                series_id: None,
+                library_id: None,
+            },
+            60
         ));
         assert!(!publish_tv_surface_changed(
             &bus,
             user_id,
             "resume_position_changed",
             vec![TvSurfaceSectionType::Continue],
-            Some(media_item_id),
-            None,
-            None,
-            60,
+            SurfaceTarget {
+                media_item_id: Some(media_item_id),
+                series_id: None,
+                library_id: None,
+            },
+            60
         ));
 
         let event = rx.try_recv().expect("first event should be emitted");
@@ -2223,10 +2245,8 @@ mod tests {
             user_id,
             "metadata_changed",
             vec![],
-            None,
-            None,
-            None,
-            0,
+            SurfaceTarget::default(),
+            0
         ));
         assert!(rx.try_recv().is_err());
     }

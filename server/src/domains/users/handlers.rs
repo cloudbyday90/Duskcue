@@ -163,9 +163,7 @@ pub async fn update_user(
             target_user_id,
             "access_changed",
             all_tv_sections(),
-            None,
-            None,
-            None,
+            tv_service::SurfaceTarget::default(),
             0,
         );
     }
@@ -184,9 +182,7 @@ pub async fn delete_user(
         target_user_id,
         "access_changed",
         all_tv_sections(),
-        None,
-        None,
-        None,
+        tv_service::SurfaceTarget::default(),
         0,
     );
 

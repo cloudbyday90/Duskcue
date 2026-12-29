@@ -75,9 +75,7 @@ pub async fn update_tv_settings(
             user.user_id,
             "settings_changed",
             result.changed_sections.clone(),
-            None,
-            None,
-            None,
+            service::SurfaceTarget::default(),
             0,
         );
     }

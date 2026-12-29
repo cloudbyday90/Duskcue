@@ -1855,8 +1855,6 @@ dependencies = [
  "croner",
  "dashmap",
  "dirs",
- "duskcue-db",
- "duskcue-types",
  "flate2",
  "fluent-bundle",
  "fluent-langneg",

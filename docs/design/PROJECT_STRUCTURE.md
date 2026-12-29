@@ -575,13 +575,13 @@ resvg = "0.47"
 ### Dependency Flow
 
 ```
-clients/desktop/src-tauri  →  server (for shared types via crates/types)
-server                     →  crates/types, crates/db
+clients/desktop/src-tauri  →  crates/types
+server                     →  sqlx, rusqlite, platform-specific dependencies
 crates/db                  →  crates/types, sqlx
 crates/types               →  serde, uuid, chrono (no sqlx dependency)
 ```
 
-`crates/types` has zero database dependencies — it only contains serializable DTOs, error code constants, and config struct definitions. This keeps the Tauri desktop crate lightweight.
+`crates/types` and `crates/db` are workspace members reserved for shared code. Their current library entry points are empty. The [Phase 7 server cleanup](../ci/RUST_SERVER_QUALITY.md) removed the unused direct server edges. Existing desktop dependencies and Docker workspace inputs stay intact.
 
 ## Rust Server Module Conventions
 

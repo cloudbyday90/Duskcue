@@ -8,6 +8,7 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { qualificationSources, hashFile } from './source.mjs';
 import { runBounded } from './commands.mjs';
+import { strictLintPassed } from './server-lint.mjs';
 import { docker, metadata, ownedDocker } from './owned.mjs';
 import { REQUIRED_MANAGED_CASES, PRODUCER_CASE, EVENT_CANDIDATE_CASE, selectedUnitCases } from './cases.mjs';
 import { retainKnownDiagnostic } from './diagnostic-runner.mjs';
@@ -132,6 +133,7 @@ async function main() {
         validateRustHost(compiledManifest.toolchain?.rust || '', architecture);
         result.artifacts = compiledManifest.artifacts;
         result.lint = compiledManifest.lint;
+        failed ||= !strictLintPassed(result.lint);
         for (const artifact of Object.values(result.artifacts)) {
             if (!within(directory, resolve(directory, artifact.path)) || await hashFile(join(directory, artifact.path)) !== artifact.sha256) throw new Error('Exported compiler artifact hash mismatched.');
             await verifyElfArchitecture(join(directory, artifact.path), architecture);
@@ -249,7 +251,7 @@ async function main() {
         result.finishedAt = new Date().toISOString();
         await save();
     }
-    console.log(JSON.stringify({ status: result.status, artifactDirectory: directory, strictClippy: result.lint?.passed === true ? 'passed' : 'not-passed' }));
+    console.log(JSON.stringify({ status: result.status, artifactDirectory: directory, strictClippy: strictLintPassed(result.lint) ? 'passed' : 'not-passed' }));
     if (failed || result.status !== 'passed') process.exitCode = 1;
 }
 

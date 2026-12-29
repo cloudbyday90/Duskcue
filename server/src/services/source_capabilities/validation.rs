@@ -41,7 +41,7 @@ pub(super) fn valid_codec(value: &str, codec: &str) -> bool {
             }
             let tier_level = fields[3];
             tier_level.len() >= 2
-                && [b'L', b'H'].contains(&tier_level.as_bytes()[0])
+                && b"LH".contains(&tier_level.as_bytes()[0])
                 && decimal(&tier_level[1..], 1, 255)
                 && fields[4..].iter().all(|value| hex(value, 2, 2))
         }
@@ -60,7 +60,7 @@ pub(super) fn valid_codec(value: &str, codec: &str) -> bool {
             let level = &fields[2][..2];
             let tier = fields[2].as_bytes()[2];
             decimal(level, 0, 23)
-                && [b'M', b'H'].contains(&tier)
+                && b"MH".contains(&tier)
                 && (tier == b'M' || decimal(level, 8, 23))
                 && fields[6..9]
                     .iter()

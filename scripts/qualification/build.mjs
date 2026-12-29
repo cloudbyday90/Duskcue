@@ -6,6 +6,7 @@ import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 import { qualificationSources, hashFile } from './source.mjs';
 import { runBounded } from './commands.mjs';
+import { runServerLint } from './server-lint.mjs';
 import { assertNativeArchitecture, validateRustHost, verifyElfArchitecture } from './architecture.mjs';
 
 const source = '/src';
@@ -51,10 +52,7 @@ async function main() {
     }
     for (const [key, name] of [['bootstrap', 'duskcue-ffmpeg-bootstrap.so'], ['probe', 'duskcue-ffmpeg-probe']]) result.artifacts[key] = { path: `build/${name}`, sha256: await hashFile(join(output, name)) };
     for (const artifact of Object.values(result.artifacts)) await verifyElfArchitecture(join(output, artifact.path.slice('build/'.length)), architecture);
-    try {
-        const lint = await runBounded('cargo', ['clippy', '-p', 'duskcue', '--all-targets', '--locked', '-j', '2', '--', '-D', 'warnings'], { cwd: source, env: environment, log: join(output, 'strict-clippy.log'), timeoutMs: 1800000, bytes: 33554432, forward: true });
-        result.lint = { passed: lint.code === 0 && !lint.signal, exitCode: lint.code, signal: lint.signal, log: 'build/strict-clippy.log' };
-    } catch (error) { result.lint = { passed: false, log: 'build/strict-clippy.log', error: error.message }; }
+    result.lint = await runServerLint(source, output, environment);
     const rust = await checked('rustc', ['-Vv'], { timeoutMs: 30000 });
     validateRustHost(rust.stdout, architecture);
     const cargo = await checked('cargo', ['-V'], { timeoutMs: 30000 });

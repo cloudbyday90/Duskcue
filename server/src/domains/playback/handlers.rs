@@ -137,9 +137,11 @@ pub async fn start_playback(
             user.user_id,
             "playback_started",
             vec![TvSurfaceSectionType::Continue],
-            Some(result.media_item_id),
-            None,
-            None,
+            tv_service::SurfaceTarget {
+                media_item_id: Some(result.media_item_id),
+                series_id: None,
+                library_id: None,
+            },
             5,
         );
     }
@@ -285,9 +287,11 @@ pub async fn stop_playback(
                 TvSurfaceSectionType::NewEpisodes,
                 TvSurfaceSectionType::Recommended,
             ],
-            Some(result.media_item_id),
-            None,
-            None,
+            tv_service::SurfaceTarget {
+                media_item_id: Some(result.media_item_id),
+                series_id: None,
+                library_id: None,
+            },
             0,
         );
     }
@@ -449,9 +453,11 @@ pub async fn update_watch_data(
             TvSurfaceSectionType::Continue,
             TvSurfaceSectionType::Recommended,
         ],
-        Some(result.media_item_id),
-        None,
-        None,
+        tv_service::SurfaceTarget {
+            media_item_id: Some(result.media_item_id),
+            series_id: None,
+            library_id: None,
+        },
         5,
     );
     Ok(Json(result))

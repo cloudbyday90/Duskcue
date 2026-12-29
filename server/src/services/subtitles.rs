@@ -827,10 +827,8 @@ pub async fn compute_oshash(path: &Path) -> Result<String, std::io::Error> {
     file.seek(std::io::SeekFrom::Start(0)).await?;
     file.read_exact(&mut first_chunk).await?;
 
-    for chunk in first_chunk.chunks_exact(8) {
-        let val = u64::from_le_bytes([
-            chunk[0], chunk[1], chunk[2], chunk[3], chunk[4], chunk[5], chunk[6], chunk[7],
-        ]);
+    for chunk in first_chunk.as_chunks::<8>().0 {
+        let val = u64::from_le_bytes(*chunk);
         hash = hash.wrapping_add(val);
     }
 
@@ -839,10 +837,8 @@ pub async fn compute_oshash(path: &Path) -> Result<String, std::io::Error> {
         .await?;
     file.read_exact(&mut last_chunk).await?;
 
-    for chunk in last_chunk.chunks_exact(8) {
-        let val = u64::from_le_bytes([
-            chunk[0], chunk[1], chunk[2], chunk[3], chunk[4], chunk[5], chunk[6], chunk[7],
-        ]);
+    for chunk in last_chunk.as_chunks::<8>().0 {
+        let val = u64::from_le_bytes(*chunk);
         hash = hash.wrapping_add(val);
     }
 
