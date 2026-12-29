@@ -10,11 +10,15 @@ This document defines the implementation sequence for Duskcue. Each phase is dep
 
 Follow the Research → Document → Implement methodology in [CONTEXT.md](CONTEXT.md). Before finalizing a feature or domain design, resolve open decisions through [Design review with grill-me](CONTEXT.md#design-review-with-grill-me). Start with `$grill-me` and the phase or plan to examine, or load the [local skill](.agents/skills/grill-me/SKILL.md) directly. Record the confirmed decisions in that phase's authoritative documents before implementing them. Continue already agreed work without repeating settled questions unless new evidence changes the design.
 
+## December 29 Linux I/O safety, Phase 8A
+
+Completed on main in signed commit `7189182`. The [sandbox acknowledgment reader](docs/security/LINUX_IO_SAFETY.md) uses checked pipe ownership with one five-second deadline. Tokio 1.55.1 and rustix 1.1.7 resolve both I/O warnings. Disabling the unused tar extended-attribute feature removed xattr from the lock. The unfiltered audit returned zero vulnerabilities and 19 warnings. GitHub reported zero open Dependabot alerts. Hosted x64 and ARM64, guarded Windows playback and [native Linux desktop D-Bus](docs/security/DESKTOP_DBUS_SECURITY.md) passed. See [storage maintenance](docs/operations/DEVELOPMENT_STORAGE.md#december-29-rust-phase-8a-maintenance). No release.
+
+**Next goal** — Phase 8B, [Linux desktop dependency safety](docs/security/RUST_DEPENDENCY_ROADMAP.md#phase-8a-outcome-and-phase-8b-recommendation). Qualify compatible Tauri, tao, GTK, WebKit, glib, tray and plugin versions. Remove the two remaining unsoundness warnings, test absent displays, X11, Wayland and isolated D-Bus behavior, then verify desktop packaging. Keep the server gates, zero unfiltered vulnerabilities, zero open alerts and unchanged resource budgets. Production playback attachment and shared caps stay off.
+
 ## December 29 Rust quality gates, Phase 7
 
 Completed on main in signed commits `82f49cb`, `31594e7` and `d27c5ea`. [Strict server Clippy](docs/ci/RUST_SERVER_QUALITY.md) now gates both hosted Linux jobs using one lint job within the existing memory limit. All-target checks passed on Windows, Linux x64 and ARM64. Two unused server dependencies were removed. The three platforms passed playback qualification with the same final source digest. The unfiltered audit returned zero vulnerabilities and the same 21 warning identities. GitHub reported zero open Dependabot alerts. See [development storage](docs/operations/DEVELOPMENT_STORAGE.md#december-29-rust-phase-7-maintenance) for cleanup. No release.
-
-**Next goal** — Phase 8A, [Linux I/O dependency safety](docs/security/RUST_DEPENDENCY_ROADMAP.md#phase-8a-acceptance-criteria). Qualify patched Tokio and rustix across the locked workspace. Preserve FFmpeg acknowledgment ownership and cancellation, test removal of the unused tar extended-attribute feature and check desktop D-Bus behavior. Require the two I/O warnings to disappear, no new warnings, zero unfiltered vulnerabilities, zero open alerts and the Phase 7 gates. Track TV SDK provisioning, iOS metadata and Flutter relay failures separately. Keep production playback attachment and shared caps off.
 
 ## December 29 Rust dependency security, Phase 6
 

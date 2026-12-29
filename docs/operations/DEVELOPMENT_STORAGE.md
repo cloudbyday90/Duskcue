@@ -1,5 +1,13 @@
 # Development storage maintenance
 
+## December 29 Rust Phase 8A maintenance
+
+The [Linux I/O work](../security/LINUX_IO_SAFETY.md) produced 14 managed Windows receipts. Peak process-tree private memory was 7.25 GiB in the PostgreSQL and FFmpeg run. One of three desktop runs stopped before runtime admission when WSL had less than the required 5.5 GiB available. After database cleanup the guard measured 6.28 GiB and the exact-input retry passed. No resource limit changed. The initial Docker storage summary query stalled. Only that read-only client was stopped. Targeted inventories and the final container checks succeeded.
+
+Removed three verified desktop source copies (2,030,168 bytes) and two digest-checked Linux archive downloads (148,655,131 bytes). Removed older desktop-bus test images `19fd3bc46b6b` and `c39ad2ab739c` after checking all 16 container references, image identities, labels and receipts. Three current images share the newest creation timestamp and were retained along with compiler caches, media fixtures, manifests, logs and result summaries. No local managed job or test container remained.
+
+The server development cleanup preview included 19,729 files and 142.6 GiB. The desktop preview included 1,779 files and 1.2 GiB. Both covered reusable output and were left intact. Host free space was 13.89 GiB lower across the interval, including concurrent activity. Logical file removals and shared Docker layers do not measure physical reclamation. No global pruning, application data removal, other-project cleanup, service interruption or WSL compaction occurred.
+
 ## December 29 Rust Phase 7 maintenance
 
 The [server checks](../ci/RUST_SERVER_QUALITY.md) produced 20 managed Windows receipts, including the initial failing lint baseline. The highest process-tree private memory was 8.49 GiB. All three disposable PostgreSQL and FFmpeg runs confirmed cleanup. No active workflow or managed container remained locally. Retained compact receipts, diagnostic logs, source-bound media fixtures and compiler outputs. The final package-scoped Cargo preview covered 17,126 files and 128.0 GiB of reusable build output, so no Cargo cleanup ran.

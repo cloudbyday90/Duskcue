@@ -35,3 +35,30 @@ Astra identified that the previous pipe tests wrote all available bytes before r
 Add valid-checksum parent and absolute paths, hard links and metadata extensions to the [GeoIP archive](../../server/src/workers/geoip_updater/archive.rs) tests alongside valid city data. Require these cases and the existing bounds, duplicate and corruption checks by name on both hosted architectures.
 
 Compare [resolved features](https://doc.rust-lang.org/stable/cargo/reference/features.html) for server and desktop separately. Verify the remaining desktop rustix consumers with the [isolated Linux D-Bus suite](DESKTOP_DBUS_SECURITY.md). Repeat the [Phase 7 gates](../ci/RUST_SERVER_QUALITY.md) under the same resource budgets. Preserve zero unfiltered vulnerabilities and open Dependabot alerts. Require removal of both I/O warnings with no new warnings or suppressions. Production playback attachment and caps stay disabled.
+
+## Implementation and local results
+
+GitHub verified signed commit [7189182](https://github.com/cloudbyday90/Duskcue/commit/7189182e371ede7a1b5472e5010bb31d33243b9b) on main. The tested lockfile and GitHub blob both resolve to `c189e1e49704913483800c996a55ec9460b5dce1`. The [sandbox reader](../../server/src/services/sandbox/descriptors.rs) uses `Receiver::from_owned_fd` and `AsyncReadExt::read` with a bounded offset. The outer timeout still covers the whole exchange, including short reads and interrupted calls. Cancellation drops the pending receiver. The tests verify the kernel pipe is empty after the first fragment, drop the probe, then observe a broken pipe on cancellation and a valid result on a fresh pipe. Astra reviewed the implementation and the test selection.
+
+| Windows-supervised work | Result |
+| --- | --- |
+| Strict all-target server Clippy, ordinary and IPTV feature builds | Both passed, as did the locked server check |
+| Server library | 1,039 passed, 18 ignored. All 23 migration cases also passed under the focused filter |
+| PostgreSQL 18 and FFmpeg 8.1.2 | 23 tests across 12 groups passed, including migration rollback, retained cleanup, HLS authorization, seek, recovery, shutdown and Stop. The disposable database was removed |
+| Desktop Rust | Locked check, strict Clippy and five tests passed. The existing unused desktop manifest dependency warning for `duskcue-types` remains |
+| Tooling and desktop runtime | 63 tooling and nine D-Bus tooling tests passed. The [native amd64 session](DESKTOP_DBUS_SECURITY.md#phase-8a-regression-december-29-2026) passed all six phases on the exact desktop inputs |
+
+The unfiltered audit used 1,709 advisories at `573ad7b` before and after. There were zero vulnerabilities. Only RUSTSEC-2026-0386 and RUSTSEC-2026-0486 disappeared. The 13 unmaintained, four yanked and two remaining unsound package identities matched the baseline. No new lint or audit exceptions were added. GitHub reported zero open Dependabot alerts, no Dependabot branches and no open PR to sample. The [roadmap](RUST_DEPENDENCY_ROADMAP.md) covers the remaining desktop warnings.
+
+## Hosted Linux qualification
+
+The two native builds and the Windows PostgreSQL and FFmpeg run matched the 919-file SHA-256 `a5b92b8dcf4ca9986762c9febb18c6726adad29f7a418b3fc707a78238efd957`. Verified each downloaded archive against GitHub's size and digest, then checked the commit, source, compiler, test, SQL, HTTP and cleanup results inside it. The Rust 1.96.0 library and Stop test compiler logs contained no warning or error diagnostics. Both jobs ran strict all-target lint with one job, unchanged memory and time limits, zero exit status and no signal.
+
+| Job | Exact cases | Descriptor tests | GeoIP archive tests | Strict lint time |
+| --- | --- | --- | --- | --- |
+| [Linux x64](https://github.com/cloudbyday90/Duskcue/actions/runs/52576591925/job/162682271923) | 71 of 71 | 5 | 5 | 4m 54s |
+| [Linux ARM64](https://github.com/cloudbyday90/Duskcue/actions/runs/52576591925/job/162682272057) | 70 of 70 | 5 | 5 | 7m 57s |
+
+Each listed case ran exactly once. Producer, event, PostgreSQL, progressive HTTP, HTTP cleanup and overall cleanup passed on both architectures. Neither compiler was killed for memory use. The separate [Docker runtime smoke test](https://github.com/cloudbyday90/Duskcue/actions/runs/52576591769), shared web checks and [Windows WebView2 journeys](https://github.com/cloudbyday90/Duskcue/actions/runs/52576591925/job/162682272084) passed. See [maintenance](../operations/DEVELOPMENT_STORAGE.md#december-29-rust-phase-8a-maintenance) for retained evidence.
+
+All five jobs in [Tonight Qualification](https://github.com/cloudbyday90/Duskcue/actions/runs/52576591925) passed. The [Chromium media run](https://github.com/cloudbyday90/Duskcue/actions/runs/52576591925/job/162692329979) reported 174 passes and one flaky test. The Live TV management case for restoring a declined household selection and clearing forms reached its 30-second timeout during a click, then passed on retry. The three caption checks and the separate fallback test passed. Copyright Compliance also passed.

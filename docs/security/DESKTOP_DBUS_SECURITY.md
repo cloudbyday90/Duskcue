@@ -1,5 +1,9 @@
 # Linux desktop D-Bus security
 
+## Phase 8A regression, December 29, 2026
+
+The [I/O update](LINUX_IO_SAFETY.md) retained rustix 1.1.7 in the Linux GNU desktop graphs. The native amd64 isolated session passed cold bus loss, keyring, notification delivery, single-instance routing, service loss and live bus loss. The first pass preceded a line-ending correction in the workspace manifest. The first exact-source build completed but WSL lacked the required reserve for runtime admission. That attempt is excluded. After disposable PostgreSQL cleanup the same guard admitted the retry and all six phases passed again. The final 50-file desktop input SHA-256 was `ba975f8369ac273dad5e7a97a01db8539ea537d7cef90442446c0aa376387e23`. The session container was removed. No host bus, user secrets or external display was used. ARM64 desktop coverage is limited to dependency resolution.
+
 ## Decision, December 29, 2026
 
 Phase 5 follows the [Quinn update](QUINN_TRANSPORT_SECURITY.md). At `66dc45d` an unfiltered audit lists two findings. [RUSTSEC-2026-0724](https://rustsec.org/advisories/RUSTSEC-2026-0724.html) concerns connection loss when reading unfamiliar D-Bus headers. Choose zbus 5.19.1, the first fixed 5.x version. Preserve the existing Tauri, notification, single-instance, deep-link and keyring packages. Keep the server, HTTP transport, operator settings and production playback controls unchanged.

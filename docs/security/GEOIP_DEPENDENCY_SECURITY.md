@@ -1,5 +1,9 @@
 # GeoIP dependency security and resilient updates
 
+## Phase 8A archive regression, December 29, 2026
+
+The [Linux I/O update](LINUX_IO_SAFETY.md) disables tar's default xattr feature for the workspace. The updater still reads a single regular City database into memory and never restores filesystem attributes. Test archives use raw names with valid checksums so parent and absolute paths reach the reader. Each disallowed entry accompanies a valid City member. The whole refresh must refuse paths outside the archive, hard links and local or global PAX headers. Retain the existing byte, entry, corruption and duplicate checks. Both Linux architectures now require each archive test by exact name.
+
 ## Decision, December 28, 2026
 
 Phase 3 follows the [JSON, URL and TLS update](RUST_JSON_URL_TLS.md). At `dad19e7`, only the server owns maxminddb 0.28.1. The unfiltered workspace lock reports six RustSec vulnerabilities, including [RUSTSEC-2026-0712](https://rustsec.org/advisories/RUSTSEC-2026-0712.html). The separate compression fixture does not use the reader.

@@ -1,5 +1,13 @@
 # Rust dependency follow-up
 
+## Phase 8A outcome and Phase 8B recommendation
+
+The [Linux I/O change](LINUX_IO_SAFETY.md) at `7189182` removed the Tokio and rustix unsoundness warnings. The unfiltered workspace audit now reports zero vulnerabilities and 19 warnings, including two desktop unsoundness warnings. The maintenance and yank lists below are unchanged.
+
+Next, qualify the Linux desktop dependency graph together. The current lock reaches [tao 0.35.3](https://rustsec.org/advisories/RUSTSEC-2026-0717.html) through tauri-runtime-wry 2.11.4. Twelve immediate dependents of [glib 0.18.5](https://rustsec.org/advisories/RUSTSEC-2024-0429.html) in the Linux x64 desktop graph include GTK, WebKit, JavaScriptCore and libappindicator. A direct dependency addition could leave both old versions reachable.
+
+Evaluate [tauri-runtime-wry 2.14.0](https://docs.rs/crate/tauri-runtime-wry/latest/source/Cargo.toml.orig) as a candidate. Its manifest selects tao 0.38, GTK 0.19 and WebKitGTK bindings 3. [GTK 0.19](https://docs.rs/crate/gtk/latest) selects glib 0.22. Reconcile the tray and plugin constraints, system libraries and minimum compiler before committing to that stack. The wider rebuild is the cost of keeping native bindings compatible. Verify absence of both affected versions in the lock and target graphs. Test missing display, X11, Wayland, tray and notification behavior, keyring isolation, single-instance navigation and cross-platform packaging. Keep the Phase 7 server gates and both Phase 8A I/O fixes in force.
+
 ## Phase 7 review, December 29, 2026
 
 Preserve the [Phase 6](SQLITE_MIGRATION_SECURITY.md) unfiltered baseline while restoring the server quality gates. Treat audit categories separately. An unsoundness warning merits source and platform review even when the vulnerability count is zero. Version requirements below describe upstream fixes. Each change needs a locked build, tests and fresh audit.
