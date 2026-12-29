@@ -1,5 +1,9 @@
 # IPTV saved-feed destination authority
 
+## Public trust maintenance, December 28, 2026
+
+The [Rust dependency security update](RUST_JSON_URL_TLS.md#graph-and-audit-results) refreshes the compiled anchor set and the Rustls verifier. A server with a chain relying on withdrawn trust needs a valid replacement chain. Preserve the approved origin, IP pins and name checks. Private test roots stay confined to qualification. The updated URL serializer encodes a literal caret in a path as `%5E`. Providers that sign request targets should supply their canonical escaped paths.
+
 ## Subsequent management integration - October 26, 2026
 
 The subsequent [management client](../design/IPTV_MANAGEMENT_CLIENT.md) exposes explicit per-feed approval/revocation forms and numbered address choices while keeping origins/IPs write-only. Its scope parser binds the acting session under existing assignment transactions. It adds no DNS discovery, redirect/proxy fallback, TLS bypass or production stream authorization; that client authority owns its qualification outcomes.

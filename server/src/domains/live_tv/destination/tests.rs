@@ -82,6 +82,26 @@ fn address_policy_covers_local_public_special_and_mapped_forms() {
 }
 
 #[test]
+fn approved_feed_keeps_escaped_request_target_and_excludes_blob_origins() {
+    let url = source("https://feed.invalid/a%2Fb/^?id=x%2By+z&part=%26").unwrap();
+    assert_eq!(
+        &url[url::Position::BeforePath..url::Position::AfterQuery],
+        "/a%2Fb/%5E?id=x%2By+z&part=%26"
+    );
+    let pins = ["127.0.0.1".into()];
+    assert!(Approval::new("https://feed.invalid", &pins, &url).is_ok());
+    let nested = "blob:blob:https://feed.invalid/";
+    assert!(matches!(
+        Url::parse(nested).unwrap().origin(),
+        url::Origin::Opaque(_)
+    ));
+    for raw in ["blob:https://feed.invalid/", nested] {
+        assert!(source(raw).is_err());
+        assert!(Approval::new(raw, &pins, &url).is_err());
+    }
+}
+
+#[test]
 fn approval_matches_origin_and_literal_identity_without_resolving() {
     let url = source("https://FEED.invalid:443/private?token=secret").unwrap();
     assert!(Approval::new("https://feed.invalid/", &["127.0.0.1".into()], &url).is_ok());

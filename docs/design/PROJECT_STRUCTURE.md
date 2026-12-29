@@ -515,6 +515,7 @@ nonzero_ext = "0.3"
 rusqlite = { version = "0.32", features = ["bundled"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 tokio-rustls = { version = "0.26", default-features = false, features = ["ring"] }
+webpki-roots = "1.0.12"
 ring = "0.17"
 maxminddb = { version = "0.28", features = ["mmap"] }
 validator = { version = "0.20", features = ["derive"] }
@@ -522,7 +523,7 @@ tokio-process-tools = "0.11"
 landlock = "0.4"
 seccompiler = "0.4"
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+serde_json = "1.0.157"
 serde_with = "3"
 sqlx = { version = "0.9", features = ["postgres", "runtime-tokio", "uuid", "chrono", "json", "migrate", "sqlx-toml"] }
 uuid = { version = "1", features = ["v7", "serde"] }
@@ -547,7 +548,7 @@ ipnet = "2"
 rand = "0.9"
 webauthn-rs = { version = "0.6.3", default-features = false, features = ["danger-allow-state-serialisation", "danger-credential-internals"] }
 dashmap = "5.5"
-url = "2"
+url = "2.5.9"
 base64 = "0.22"
 notify = "8"
 notify-debouncer-full = "0.7"

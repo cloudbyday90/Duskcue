@@ -150,3 +150,40 @@ pub async fn allow_delete(
     }
     Ok(trusted)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{OwnerError, validate_client_context};
+
+    #[test]
+    fn client_context_limits_apply_to_the_original_json_bytes() {
+        let mut context = br#"{"crossOrigin":false,"extension":"ok"}"#.to_vec();
+        context.resize(16 * 1024, b' ');
+        assert!(validate_client_context(&context).is_ok());
+        context.push(b' ');
+        assert!(matches!(
+            validate_client_context(&context),
+            Err(OwnerError::InvalidProof)
+        ));
+    }
+
+    #[test]
+    fn client_context_rejects_invalid_or_cross_origin_evidence() {
+        let nested = format!(r#"{{"extra":{}0{}}}"#, "[".repeat(128), "]".repeat(128));
+        for context in [
+            b"[]".as_slice(),
+            b"{\"field\":\"\xff\"}",
+            br#"{"crossOrigin":"#,
+            br#"{} {}"#,
+            br#"{"crossOrigin":"false"}"#,
+            br#"{"crossOrigin":true}"#,
+            br#"{"topOrigin":null}"#,
+            nested.as_bytes(),
+        ] {
+            assert!(matches!(
+                validate_client_context(context),
+                Err(OwnerError::InvalidProof)
+            ));
+        }
+    }
+}

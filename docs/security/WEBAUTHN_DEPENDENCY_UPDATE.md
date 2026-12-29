@@ -27,6 +27,8 @@ The workspace lock SHA-256 changed from `87f2dca6e1295476eff1a23f8eb1ef4b8d15ec5
 
 ## Audit results
 
+This section records Phase 1. The [JSON, URL and TLS follow-up](RUST_JSON_URL_TLS.md#graph-and-audit-results) accounts for the next six fixes.
+
 After signed commit `d5b9474` reached main, GitHub marked [alert 43](https://github.com/cloudbyday90/Duskcue/security/dependabot/43) fixed at 2026-12-29 00:47:32 UTC (December 28 locally). The alert has no dismissal timestamp. GitHub returned zero open Dependabot alerts. The remote lock blob matched the tested commit.
 
 Cargo Audit 0.22.2 ran against the original lock outside the repository ignore configuration, then against the updated lock with the sole ignore file removed. Using the same 1,695-advisory database, vulnerability entries fell from 15 to 12. RUSTSEC-2023-0071, RUSTSEC-2026-0387 and RUSTSEC-2026-0385 disappeared with the RSA, crypto-bigint and ctutils changes. No new findings appeared. The original 13 unmaintained, four unsound and four yanked warnings remain. **Cargo Audit still exits 1.** GitHub's alert inventory covers a different set of findings.
