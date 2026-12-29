@@ -10,11 +10,17 @@ This document defines the implementation sequence for Duskcue. Each phase is dep
 
 Follow the Research → Document → Implement methodology in [CONTEXT.md](CONTEXT.md). Before finalizing a feature or domain design, resolve open decisions through [Design review with grill-me](CONTEXT.md#design-review-with-grill-me). Start with `$grill-me` and the phase or plan to examine, or load the [local skill](.agents/skills/grill-me/SKILL.md) directly. Record the confirmed decisions in that phase's authoritative documents before implementing them. Continue already agreed work without repeating settled questions unless new evidence changes the design.
 
+## December 29 Rust dependency security, Phase 4
+
+GitHub verified signed commit `ac8d5b5` on main. The [Quinn update](docs/security/QUINN_TRANSPORT_SECURITY.md) changed only two locked versions and their checksums. Unfiltered RustSec findings fell from five to two on one advisory revision. All 32 feature inventories matched, HTTP/3 remained inactive and GitHub reported zero open Dependabot alerts. Windows server, Tauri compilation, owner and TLS checks and Windows and Linux playback passed. Strict Clippy retains existing diagnostics. See [development storage](docs/operations/DEVELOPMENT_STORAGE.md#december-29-rust-phase-4-maintenance) for the interrupted attempts and cleanup. No release.
+
+**Next goal** — Phase 5 should update the Linux desktop [zbus dependency](https://rustsec.org/advisories/RUSTSEC-2026-0724.html) within the fixed 5.x series. Verify notifications, single-instance deep links and Secret Service operation on an isolated D-Bus session, including service failure. Preserve Windows desktop behavior. Target one remaining unfiltered RustSec entry on a common database revision. Handle the bundled SQLite and SQLx compatibility constraints separately. Android ambient controller and resource-failure work remains separate. Production attachment and shared caps remain off.
+
 ## December 28 Rust dependency security, Phase 3
 
 Signed commit `ef8c027` on main upgrades [maxminddb to 0.35.0](docs/security/GEOIP_DEPENDENCY_SECURITY.md). The unfiltered RustSec count fell from six to five with no new findings. GitHub verified the implementation signature and the published lockfile matched. There were zero open Dependabot alerts. [GeoIP qualification](docs/ci/GEOIP_QUALIFICATION.md) passed all 32 focused cases on both Windows and Linux, including bounded decoding, both address families, atomic replacement and retention of working readers. Commit `de46f0f` bounds the inherited Docker volumes in the test runner. See the [maintenance record](docs/operations/DEVELOPMENT_STORAGE.md#december-28-rust-phase-3-maintenance). No release.
 
-**Next goal** — Phase 4 should address the three Quinn transport findings in the lockfile. Verify the dependency paths and actual target features, then test compatible updates for [quinn-proto 0523](https://rustsec.org/advisories/RUSTSEC-2026-0523), [0524](https://rustsec.org/advisories/RUSTSEC-2026-0524.html) and [quinn-udp 0538](https://rustsec.org/advisories/RUSTSEC-2026-0538). Preserve the existing TLS, authentication and playback behavior. Keep HTTP/3 disabled where currently disabled. Reduce the unfiltered count from five to two on one advisory revision with no new findings. Review SQLite and D-Bus separately. Android ambient controller and resource-failure work remains separate. Production attachment and shared caps remain off.
+The [Phase 4 work](#december-29-rust-dependency-security-phase-4) addresses the three Quinn findings.
 
 ## December 28 Rust dependency security, Phase 2
 

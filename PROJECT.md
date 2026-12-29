@@ -544,6 +544,7 @@ Current qualified web security source: `6835c88aeb44adb937db92ef3f64733465d05c37
 
 | Phase | Status | Commit |
 |---|---|---|
+| Rust dependency security, Phase 4 | [Quinn patches](docs/security/QUINN_TRANSPORT_SECURITY.md) reduced unfiltered findings from five to two with unchanged feature selection across 32 comparisons. GitHub reported zero open Dependabot alerts. Windows and Linux playback passed. | `ac8d5b5` |
 | Rust dependency security, Phase 3 | [GeoIP](docs/security/GEOIP_DEPENDENCY_SECURITY.md) upgraded maxminddb to 0.35.0 with bounded City decoding and verified database replacement. Six unfiltered findings fell to five. GitHub reported zero open Dependabot alerts. All 32 [focused tests](docs/ci/GEOIP_QUALIFICATION.md) passed on Windows and Linux. | `ef8c027`, runner `de46f0f` |
 | Rust dependency security, Phase 2 | [JSON, URL and TLS fixes](docs/security/RUST_JSON_URL_TLS.md) reduced the unfiltered RustSec count from 12 to 6. GitHub reported zero open Dependabot alerts. Windows server, Tauri compilation, PostgreSQL, browser WebAuthn, IPTV authority and Linux playback passed. | `e806e3c` |
 | WebAuthn dependency security | [Dependabot 43 fixed](docs/security/WEBAUTHN_DEPENDENCY_UPDATE.md). WebAuthn 0.6.3 resolves one RSA 0.10.0 with the prior feature policy. Stored passkey, browser, Windows desktop and Linux checks passed. The unfiltered RustSec count fell from 15 to 12. | `d5b9474` |

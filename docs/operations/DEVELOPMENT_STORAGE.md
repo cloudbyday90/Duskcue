@@ -1,5 +1,13 @@
 # Development storage maintenance
 
+## December 29 Rust Phase 4 maintenance
+
+The [Quinn update](../security/QUINN_TRANSPORT_SECURITY.md) produced sixteen managed receipts. The Windows process tree peaked at 8.50 GiB private memory during the feed test. A stale sample invalidated the first Clippy warning comparison. The Linux runner had five incomplete attempts before its full pass. Two stale-sample stops needed independent checks of process exit, BuildKit status and destruction events for the exact labeled probes. The remaining cleanup reports passed. No managed marker or test container remained.
+
+Removed all six temporary base-image tags after confirming the pinned image identity and checking container references. Preserved current images, reusable compiler checkpoints, application data and running services. The Cargo preview included 11,109 files totaling 91.8 GiB, including active build outputs needed for reuse. No Cargo cleanup, global prune, WSL compaction or restart was performed.
+
+Automatic approval review rejected removal of the six generated source snapshots as “blocked by policy”. The 5,946 verified duplicate files totaling 49,869,180 logical bytes remain in ignored storage. The private `quinn-phase4-2026-12-29.json` records 1,526,090,907,648 bytes free before and 1,507,427,561,472 after, a net decrease of 17.38 GiB including concurrent host activity. The separate `quinn-graph-2026-12-29.json` retains the feature digests and audit comparison.
+
 ## December 28 Rust Phase 3 maintenance
 
 **Final inventory.** The `geoip-phase3-final-2026-12-28.json` receipt covers twelve managed runs. All five temporary base-image tags were removed after identity and reference checks. No test container or active marker remained. The fourth run hit an [isolation refusal](../ci/GEOIP_QUALIFICATION.md#linux-result-december-28). Two anonymous volumes were created at the same time. Neither had a test ownership label or a mount event linking it to the stopped container. Both were preserved. The corrected run passed with explicit memory-backed mounts.
