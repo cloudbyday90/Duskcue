@@ -1,5 +1,11 @@
 # Rust dependency follow-up
 
+## Phase 8B dependency results and Phase 8C recommendation
+
+[Desktop display safety](DESKTOP_DISPLAY_SAFETY.md) at `48dc205` updates the GTK bindings through a coordinated Tauri upgrade. On the same 1,709-advisory database at `68db7fd`, the unfiltered audit went from 19 to 11 warnings and retained zero vulnerabilities. Neither tao nor glib has an unsoundness warning. Six unmaintained dependencies also left the lock, comprising proc-macro-error 1 and five unic crates. The seven outstanding maintenance warnings and four yanked versions were already present. No advisory filter or lint exception changed.
+
+Next, isolate the [validator_derive 0.20.1 manifest](https://docs.rs/crate/validator_derive/latest/source/Cargo.toml). The current validator 0.20.0 requirement admits it. Its maintained [proc-macro-error3](https://docs.rs/crate/proc-macro-error3/latest) dependency could retire [proc-macro-error2](https://rustsec.org/advisories/RUSTSEC-2026-0173.html) and the E0365 warning without changing the validation API. The tradeoff is adopting another procedural macro implementation. Verify generated validation behavior, nested and invalid inputs, error paths and HTTP response contracts before accepting it. Require a clean [fresh compiler report](https://doc.rust-lang.org/stable/cargo/reference/future-incompat-report.html) for the updated dependencies, unfiltered audits and the existing server gates. Keep the other maintenance and yank changes separate.
+
 ## Phase 8A outcome and Phase 8B recommendation
 
 The [Linux I/O change](LINUX_IO_SAFETY.md) at `7189182` removed the Tokio and rustix unsoundness warnings. The unfiltered workspace audit now reports zero vulnerabilities and 19 warnings, including two desktop unsoundness warnings. The maintenance and yank lists below are unchanged.

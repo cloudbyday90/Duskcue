@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - .github/workflows/client-packaging.yml
+      - scripts/ci/verify-desktop-bundle.ps1
       - clients/desktop/**
       - clients/mobile/**
       - clients/web/**
@@ -16,6 +17,7 @@ on:
     branches: [main]
     paths:
       - .github/workflows/client-packaging.yml
+      - scripts/ci/verify-desktop-bundle.ps1
       - clients/desktop/**
       - clients/mobile/**
       - clients/web/**
@@ -36,7 +38,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        include:
+          - os: ubuntu-latest
+            bundle: deb
+          - os: windows-latest
+            bundle: nsis
+          - os: macos-latest
+            bundle: app
     steps:
       - name: Checkout
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
@@ -80,7 +88,11 @@ jobs:
 
       - name: Build Tauri package smoke
         shell: pwsh
-        run: npm --prefix clients/desktop run tauri -- build --debug
+        run: npm --prefix clients/desktop run tauri -- build --debug --bundles ${{ matrix.bundle }}
+
+      - name: Verify desktop bundle
+        shell: pwsh
+        run: ./scripts/ci/verify-desktop-bundle.ps1 -Kind ${{ matrix.bundle }}
 
       - name: Verify packaged dependency locks
         shell: pwsh

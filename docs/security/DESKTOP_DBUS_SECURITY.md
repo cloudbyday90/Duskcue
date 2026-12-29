@@ -1,5 +1,11 @@
 # Linux desktop D-Bus security
 
+## Phase 8B display integration
+
+The [desktop display fixture](DESKTOP_DISPLAY_SAFETY.md) extends the isolated session to nine ordered checks. The original six checks still use the private keyring, controlled notification receiver and real secondary process. Before unlocking the test keyring, two fresh graphical processes use the existing shell and app_info command. Each must register its own tray on the private bus, expose the five expected menu commands and handle Server Status and Quit. The fixture checks the registration sender, bus owner and Unix PID before activating a menu. The Wayland child cannot fall back to the X11 server.
+
+The public command surface, origin normalization, keyring service name and capability allowlist are unchanged. The loopback page, watcher and probe are isolated test resources. See [storage maintenance](../operations/DEVELOPMENT_STORAGE.md) for disposal of the source copies and test images.
+
 ## Phase 8A regression, December 29, 2026
 
 The [I/O update](LINUX_IO_SAFETY.md) retained rustix 1.1.7 in the Linux GNU desktop graphs. The native amd64 isolated session passed cold bus loss, keyring, notification delivery, single-instance routing, service loss and live bus loss. The first pass preceded a line-ending correction in the workspace manifest. The first exact-source build completed but WSL lacked the required reserve for runtime admission. That attempt is excluded. After disposable PostgreSQL cleanup the same guard admitted the retry and all six phases passed again. The final 50-file desktop input SHA-256 was `ba975f8369ac273dad5e7a97a01db8539ea537d7cef90442446c0aa376387e23`. The session container was removed. No host bus, user secrets or external display was used. ARM64 desktop coverage is limited to dependency resolution.

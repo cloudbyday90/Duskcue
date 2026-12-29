@@ -766,6 +766,8 @@ esolve_streaming_limits implements 3-tier cascade (user overrides -> policy valu
 
 ## Open Questions
 
+Resolved for [Phase 8B](docs/security/DESKTOP_DISPLAY_SAFETY.md). Keep GTK 3 and WebKitGTK 4.1 with the Tauri 2.13 bindings, check Linux display initialization before launching the event loop and keep the existing tray commands. Platform packaging must preserve the tested lockfiles.
+
 Resolved for [Phase 8A](docs/security/LINUX_IO_SAFETY.md). Hold the owned pipe receiver for both acknowledgment stages under the existing deadline. Keep extended-attribute handling disabled for the [in-memory GeoIP reader](docs/security/GEOIP_DEPENDENCY_SECURITY.md). The [Linux desktop](docs/security/DESKTOP_DBUS_SECURITY.md) retains patched rustix independently.
 
 Resolved for [Phase 7](docs/ci/RUST_SERVER_QUALITY.md). Linux qualification requires successful strict lint and runtime evidence. Keep one lint job and two test compilation jobs under the existing limits. Apply the same non-MSVC condition to the [allocator](docs/design/MEMORY.md) and its manifest entry.
