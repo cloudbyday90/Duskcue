@@ -12,7 +12,7 @@ Follow the Research → Document → Implement methodology in [CONTEXT.md](CONTE
 
 ## December 30 GitHub Actions evidence storage
 
-The [storage audit](docs/operations/GITHUB_ACTIONS_STORAGE.md) preserves physical evidence, existing test gates and retention. Verify both Linux uploads, the same-run browser download and caption checks, and native Windows on the exact pushed SHA. The server roadmap continues with Phase 8I below.
+Completed on main in signed commit `00fe576`. The [storage audit and hosted results](docs/operations/GITHUB_ACTIONS_STORAGE.md) show a 32.9% reduction across the four Tonight uploads. Both Linux architectures, the same-run browser download and caption gate, shared checks and Windows WebView2 passed. Keep all 14 days of evidence. Recheck the inventory after turnover. The separate client workflow failures remain open. The server roadmap continues with Phase 8I below.
 
 ## December 30 server SVG rendering, Phase 8H
 

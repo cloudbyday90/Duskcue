@@ -544,7 +544,7 @@ Current qualified web security source: `6835c88aeb44adb937db92ef3f64733465d05c37
 
 | Phase | Status | Commit |
 |---|---|---|
-| GitHub Actions storage | [Verified Linux evidence packaging](docs/operations/GITHUB_ACTIONS_STORAGE.md) preserves physical executables and the 14-day window. Local replay and hosted verification are recorded separately. | Local review |
+| GitHub Actions storage | [Verified Linux evidence packaging](docs/operations/GITHUB_ACTIONS_STORAGE.md) preserved physical executables and 14 days of evidence. Tonight passed all five jobs and used 106.81 MiB compared with 159.10 MiB previously. Separate TV and mobile workflow failures remain open. | `00fe576` |
 | Server SVG rendering, Phase 8H | [Static SVG overlays](docs/security/SVG_RENDERING.md) use resvg and usvg 0.51.0 with harfrust and skrifa. The renderer checks source, nested images and output sizes and refuses external image resolution. All 61 prior overlay checks and eight new tests passed locally. | `80038a7` |
 | GTK field layout, Phase 8G | [GTK field binding](docs/security/GTK_FIELD_LAYOUT.md) qualified field-offset 0.3.8 with a two-label template on X11 and Wayland. All twelve isolated desktop stages passed. The unfiltered audit found zero yanked packages, six maintenance warnings and zero vulnerabilities. | `8595df7` |
 | Server fonts, Phase 8F | [Font compatibility](docs/security/FONT_COMPATIBILITY.md) pairs ab_glyph 0.2.33 with owned_ttf_parser 0.25.3. Both locks passed the same 61 overlay cases. Seven cases are required on Linux x64 and ARM64. The unfiltered audit dropped to seven warnings with zero vulnerabilities. | `53306dc` |

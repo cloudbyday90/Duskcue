@@ -76,4 +76,27 @@ The middle estimate saves 33.7% after turnover. A healthier 30-run window with a
 
 Actionlint 1.7.12 passed. A parsed comparison with `79a36d7` preserved all 41 original steps, job definitions, triggers and pins after accounting for five new steps and the two upload path and compression settings. Nine new tests and all 17 Linux helper tests passed in isolated Linux containers. Windows exercised eight new and 15 existing Linux helper cases, with the symlink privilege case and two Linux-only process tests covered on Linux. Four workflow/transport tests, 36 other qualification cases including six caption tests, 22 native helpers and three copyright tests passed. Client contracts, CI smoke, Android TV and Fire TV wiring checks passed.
 
-Hosted verification is pending. Compare with run `52800391842` including 96 AMD64 and 95 ARM64 recorded cases plus SQL, 37 shared Node and 582 Vitest tests, 175 browser journeys (173 passed and two flaky), three caption passes with no retries, one static fallback and 18 WebView2 checks. Keep retry classifications visible. The existing TV SDK installation failures in `52572399113` and iOS icon metadata and Android relay test failures in `52787501457` predate this change. Check those jobs independently when documentation triggers client workflows.
+### Hosted verification on December 30
+
+Signed commit [`00fe576`](https://github.com/cloudbyday90/Duskcue/commit/00fe57632ec7c9c97e5c77d2e062f6b569a2a692) passed all five [Tonight jobs](https://github.com/cloudbyday90/Duskcue/actions/runs/52855533272) on the first run with no skipped steps. Compare with [the previous successful run](https://github.com/cloudbyday90/Duskcue/actions/runs/52800391842) at `80038a7`. All four names retained the full commit suffix. GitHub reported the expected 14-day expirations on January 13. Every download matched its recorded SHA-256.
+
+| Artifact prefix | Baseline MiB | Hosted MiB | Files | Hosted evidence |
+| --- | ---: | ---: | ---: | --- |
+| `tonight-linux` | 80.39 | 53.22 | 125 | 96 exact cases, SQL and cleanup passed |
+| `tonight-linux-arm64` | 72.24 | 46.67 | 124 | 95 exact cases, SQL and cleanup passed |
+| `tonight-native` | 3.16 | 3.15 | 69 | 22 helpers, 18 checks, 53 screenshots and three memory logs |
+| `tonight-browser` | 3.31 | 3.77 | 64 | 34 screenshots, four ZIP entries, hidden results, HTML and JSON |
+| **All four** | **159.10** | **106.81** | **382** | **52.29 MiB saved, 32.9%** |
+
+Both producers passed nine new packaging tests and 17 Linux helpers. AMD64 also passed all four transport and workflow helpers. Staging took 58 seconds on AMD64 and 55 on ARM64. Upload took two seconds each. The browser retrieved the exact AMD64 artifact in one second and restored it in three. Both Linux archives stored the verified XZ pair with outer ZIP level zero. The pair of uploads was 34.6% smaller than the baseline. Independently deflating the restored trees at level 6 with estimated ZIP framing gave 84,292,757 and 75,753,791 bytes, compared with 55,808,362 and 48,934,594 actual hosted bytes.
+
+Local replay of the hosted downloads verified the source inventory, four ELF identities per architecture, hashes, nine producer files per lane, progressive HTTP evidence and exact ordered case lists. Only the [x86-64 file-operation alias test](../../server/src/services/sandbox/filter_tests.rs) differs by architecture. The unchanged caption validator passed again against the matching clean checkout.
+
+Shared web passed 12 editor checks, 37 Node tests and 582 Vitest tests, matching the baseline. The browser completed 175 journeys with 173 first-attempt passes, two flaky passes and zero skips, plus one static fallback pass. Unlike the baseline, all required scopes passed without retries, including all three caption cases. The retries were the self-household save and target-change cases in `live-tv-management.spec.ts`. Keep both classified as flaky.
+
+[Copyright](https://github.com/cloudbyday90/Duskcue/actions/runs/52855533269) passed. Two other workflows triggered by the CI documentation change reproduced prior failures.
+
+- [Client CI](https://github.com/cloudbyday90/Duskcue/actions/runs/52855533288) matched [the previous SDK failure](https://github.com/cloudbyday90/Duskcue/actions/runs/52572399113). Both TV jobs lacked `sdkmanager`, so conformance and build steps could not run. Both evidence steps ran but had no files. Four dispatch-only jobs were ineligible on push.
+- [Client Packaging](https://github.com/cloudbyday90/Duskcue/actions/runs/52855533207) matched [the previous mobile failures](https://github.com/cloudbyday90/Duskcue/actions/runs/52787501457). All three Tauri jobs passed. The iOS metadata check rejected the icon JSON. Android reported 169 passes and a connection reset in the late-pipelining relay test. The subsequent mobile validation and build steps were blocked. The two client workflows, icon JSON and relay test were unchanged.
+
+The post-run inventory counted 214 artifacts and 3,309,762,382 bytes. All 210 previous artifacts remained. The new run added 112,001,513 bytes. The smaller per-run uploads have been measured. The full-window reduction remains a projection until the older artifacts expire. Recheck after January 13 using actual run volume, outcome mix and raw fallback frequency.

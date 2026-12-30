@@ -1,5 +1,9 @@
 # Development storage maintenance
 
+## December 30 GitHub Actions storage review
+
+The [qualification storage audit](GITHUB_ACTIONS_STORAGE.md) removed 2,256,502,707 logical bytes of local comparison material and 655,055,737 bytes of local hosted replay material. Verified the exact ignored paths, archive digests and clean detached checkout before removal, then confirmed absence. Kept about 200 KiB of private inventory, timing and verification records. Hard links share allocation. Host free space moved from 1,247.67 to 1,230.97 GiB over the whole interval, so these logical totals cannot establish a net disk gain. The 26 Duskcue images and two volumes remained. No remote artifact, cache or application data was deleted.
+
 ## December 30 Rust Phase 8H maintenance
 
 All 11 guarded runs for [SVG rendering](../security/SVG_RENDERING.md) completed with zero memory stops. Peak private process-tree memory reached 7.71 GiB during Windows playback. Both database fixtures confirmed cleanup. No active guard or owned test container remained.
