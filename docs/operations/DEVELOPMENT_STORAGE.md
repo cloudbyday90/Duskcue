@@ -1,5 +1,13 @@
 # Development storage maintenance
 
+## December 29 Rust Phase 8D maintenance
+
+The [pin projection work](../security/PIN_PROJECTION.md) recorded 16 guarded runs and zero memory stops. Peak private process-tree memory reached 7.24 GiB during the full Windows playback repeat. One initial workflow could not unlink its marker after test completion. The normal guard recovered it after owner exit. Both playback runs confirmed database cleanup, and the authenticated SSE and Linux desktop containers were gone. No owned container or active marker remained.
+
+After verifying both hosted archive digests and the compact receipt, removed the two local downloads (148,788,287 bytes). Removed only the isolated desktop source copy after verifying all 53 file hashes and the generated Docker ignore file (685,202 bytes total). Kept the new desktop image `7c138c23991b` and both images tied at the next creation timestamp, `3649f970fe5c` and `c6655289a652`. Retained logs, manifests, playback reproduction fixtures and current compiler outputs. No service interruption, global pruning, volume change or other-project cleanup occurred.
+
+Host free space measured 1,312.63 GiB before work and 1,293.92 GiB after cleanup. The interval includes concurrent activity. The host delta cannot be attributed to one workload or equated with the logical bytes removed.
+
 ## December 29 Rust Phase 8C maintenance
 
 The [validation macro check](../security/VALIDATION_MACROS.md) used an initially absent Cargo target in the ignored workspace cache. After checking its completion receipt, new artifact paths, compiler output and link boundaries, the Cargo dry run and targeted cleanup both reported 6,531 files and 1.7 GiB. Host free space rose from 1,321.28 to 1,322.98 GiB during this cleanup. The ordinary target and historical compiler report remained intact.

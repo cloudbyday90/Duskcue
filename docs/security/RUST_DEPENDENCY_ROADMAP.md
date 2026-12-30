@@ -1,5 +1,13 @@
 # Rust dependency follow-up
 
+## Phase 8D dependency results and Phase 8E recommendation
+
+[Pin projection and cancellation](PIN_PROJECTION.md) at `bb4f4a4` moves pin-project-lite from 0.2.17 to 0.2.19. The eight resolved inventories changed only that version. On the same advisory database the unfiltered warning count dropped from ten to nine, with zero vulnerabilities. Six unmaintained packages remain. The three remaining yanks are async-executor, field-offset and owned_ttf_parser.
+
+Prioritize **async-executor 1.14.1**. The [maintainer's changelog](https://docs.rs/crate/async-executor/latest/source/CHANGELOG.md) identifies a use-after-free fixed in 1.14.1 when a waker runs during executor destruction. RustSec's zero vulnerability count does not rule out defects reported by maintainers. The refreshed index marks 1.14.0 yanked and 1.14.1 available. Only the two Linux desktop targets among these eight select the crate, through zbus 5.19.2 with its optional async-executor dependency enabled. Its 1.11.0 requirement permits the patch.
+
+Check a precise update, the selected features and all target graphs. Require the private Linux desktop session, notification and keyring behavior, single-instance routing and bus-loss shutdown to pass. Include bounded cancellation and teardown checks, the normal server and hosted gates and an unfiltered advisory comparison. Keep GTK layout and font dependency updates separate so any regression can be isolated.
+
 ## Phase 8C dependency results and Phase 8D recommendation
 
 The [validation macro update](VALIDATION_MACROS.md) at `d92be8b` removed proc-macro-error2 and its E0365 diagnostic. Five validation contracts passed on both lockfiles. The same 1,709-advisory audit now reports zero vulnerabilities, six maintenance warnings, four yanked packages and no unsoundness warnings. No new advisory or exclusion appeared.

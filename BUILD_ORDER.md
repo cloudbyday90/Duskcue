@@ -10,13 +10,17 @@ This document defines the implementation sequence for Duskcue. Each phase is dep
 
 Follow the Research → Document → Implement methodology in [CONTEXT.md](CONTEXT.md). Before finalizing a feature or domain design, resolve open decisions through [Design review with grill-me](CONTEXT.md#design-review-with-grill-me). Start with `$grill-me` and the phase or plan to examine, or load the [local skill](.agents/skills/grill-me/SKILL.md) directly. Record the confirmed decisions in that phase's authoritative documents before implementing them. Continue already agreed work without repeating settled questions unless new evidence changes the design.
 
+## December 29 pin projection and cancellation, Phase 8D
+
+Completed on main in signed commit `bb4f4a4`. The [pin projection checks](docs/security/PIN_PROJECTION.md) cover in-place destruction, cancellation during a timer wait, HTTP shutdown ownership, interrupted reads and SSE wakeup. Only pin-project-lite changed, from 0.2.17 to 0.2.19. All eight inventories matched apart from this version. The unfiltered audit found zero vulnerabilities and nine existing warnings. Windows playback passed the full repeat, both hosted Linux architectures passed and desktop checks passed. Keep the [zero-row pruning observation](docs/security/PIN_PROJECTION.md#windows-playback-reliability) and the two browser retries visible for reliability follow-up. See [storage maintenance](docs/operations/DEVELOPMENT_STORAGE.md#december-29-rust-phase-8d-maintenance). No release.
+
+**Next goal** — Phase 8E, [async-executor teardown](docs/security/RUST_DEPENDENCY_ROADMAP.md#phase-8d-dependency-results-and-phase-8e-recommendation). Qualify 1.14.1 against the Linux desktop zbus feature graph. Verify bounded cancellation, shutdown, bus loss, alerts and the existing regression gates. Keep resource limits unchanged, production playback attachment and shared caps off.
+
 ## December 29 validation macro compatibility, Phase 8C
 
 Completed on main in signed commit `d92be8b`. The [validation contract tests](docs/security/VALIDATION_MACROS.md) cover the existing device token, invitation, household passkey, nested playback and heartbeat rules. The new lock removes proc-macro-error2. Cargo reported zero dependencies with future-incompatible warnings in a clean build. The unfiltered audit returned zero vulnerabilities and ten existing warnings. Both hosted Linux architectures and the full Windows playback run passed. Keep the [earlier Windows failure evidence](docs/security/VALIDATION_MACROS.md#guarded-windows-playback) for a separate reliability investigation. See [storage maintenance](docs/operations/DEVELOPMENT_STORAGE.md#december-29-rust-phase-8c-maintenance). No release.
 
 Signed [D-Bus follow-up](docs/security/DESKTOP_DBUS_SECURITY.md#december-29-phase-8c-security-follow-up) `7ed2bfe` fixed two Linux desktop vulnerabilities published during verification. The updated unfiltered audit, Windows playback, private Linux desktop session and [final hosted checks](docs/security/VALIDATION_MACROS.md#final-workspace-lock) passed.
-
-**Next goal** — Phase 8D, [pin-project-lite compatibility](docs/security/RUST_DEPENDENCY_ROADMAP.md#phase-8c-dependency-results-and-phase-8d-recommendation). Replace the yanked 0.2.17 release with a verified compatible fix. Check cancellation, pinned destruction, shutdown and desktop behavior across supported targets. Keep all security, resource and regression gates. Production playback attachment and shared caps stay off.
 
 ## December 29 desktop display safety, Phase 8B
 
