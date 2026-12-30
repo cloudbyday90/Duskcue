@@ -1,5 +1,11 @@
 # Development storage maintenance
 
+## December 30 client CI maintenance
+
+For the [client workflow repair](CLIENT_CI_RESULTS.md), six of seven managed local runs passed. One repeat stopped on a 10,276 ms telemetry sample against the 10,000 ms freshness limit. The next full run passed all 172 tests under the same limits. Peak private process-tree memory across the runs was 1.11 GiB. No active guard remained.
+
+Verified the two downloaded TV archives and removed those exact ignored copies totaling 33,198,439 bytes. Confirmed absence and kept the compact test logs, inventory, hashes and suite counts. Both remote artifacts retain their 14-day window. The 26 Duskcue images and two volumes remained. Free space on the shared drive moved from 1,230.98 to 1,228.73 GiB over the interval. Concurrent activity prevents attributing this change to the tests.
+
 ## December 30 GitHub Actions storage review
 
 The [qualification storage audit](GITHUB_ACTIONS_STORAGE.md) removed 2,256,502,707 logical bytes of local comparison material and 655,055,737 bytes of local hosted replay material. Verified the exact ignored paths, archive digests and clean detached checkout before removal, then confirmed absence. Kept about 200 KiB of private inventory, timing and verification records. Hard links share allocation. Host free space moved from 1,247.67 to 1,230.97 GiB over the whole interval, so these logical totals cannot establish a net disk gain. The 26 Duskcue images and two volumes remained. No remote artifact, cache or application data was deleted.

@@ -10,9 +10,13 @@ This document defines the implementation sequence for Duskcue. Each phase is dep
 
 Follow the Research → Document → Implement methodology in [CONTEXT.md](CONTEXT.md). Before finalizing a feature or domain design, resolve open decisions through [Design review with grill-me](CONTEXT.md#design-review-with-grill-me). Start with `$grill-me` and the phase or plan to examine, or load the [local skill](.agents/skills/grill-me/SKILL.md) directly. Record the confirmed decisions in that phase's authoritative documents before implementing them. Continue already agreed work without repeating settled questions unless new evidence changes the design.
 
+## December 30 client CI repair
+
+Signed commits `15a66da` and `24fa166` restored SDK discovery, icon validation, relay refusal and TLS checks, and Android emulator packaging. [Both client push workflows](docs/operations/CLIENT_CI_RESULTS.md) passed on `24fa166`. The TV archives contain all 92 passing tests, debug APKs and lint reports. Native iOS packaging still needs a Runner target. No release. Continue with Phase 8I below.
+
 ## December 30 GitHub Actions evidence storage
 
-Completed on main in signed commit `00fe576`. The [storage audit and hosted results](docs/operations/GITHUB_ACTIONS_STORAGE.md) show a 32.9% reduction across the four Tonight uploads. Both Linux architectures, the same-run browser download and caption gate, shared checks and Windows WebView2 passed. Keep all 14 days of evidence. Recheck the inventory after turnover. The separate client workflow failures remain open. The server roadmap continues with Phase 8I below.
+Completed on main in signed commit `00fe576`. The [storage audit and hosted results](docs/operations/GITHUB_ACTIONS_STORAGE.md) show a 32.9% reduction across the four Tonight uploads. Both Linux architectures, the same-run browser download and caption gate, shared checks and Windows WebView2 passed. Keep all 14 days of evidence. Recheck the inventory after turnover.
 
 ## December 30 server SVG rendering, Phase 8H
 
