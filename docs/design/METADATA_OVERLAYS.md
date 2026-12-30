@@ -1,5 +1,11 @@
 # Metadata Overlays
 
+## SVG input and rendering
+
+The [server SVG contract](../security/SVG_RENDERING.md) covers static image overlays. Use embedded JPEG, PNG, GIF or WebP data and internal SVG references. External image paths and URLs are ignored. Convert text to outlines for portable SVG artwork. The separate text overlay type still uses the configured font registry.
+
+The SVG reader checks source size before loading an entire file. The renderer validates compressed input, XML, embedded images and raster dimensions before allocating the output. Width alone or height alone preserves aspect ratio. Supplying both requests that exact output size. Leaving both unset uses the natural dimensions. The final encoded artwork limit applies independently.
+
 ## Overview
 
 The overlay engine composites badges, text, and visual indicators onto poster artwork — replacing static "default" posters with a fully customizable, dynamic visual layer. Every poster in the library passes through the overlay pipeline, which evaluates configured overlay definitions against each media item's metadata and composites the applicable ones onto the source artwork.
@@ -299,7 +305,8 @@ Logical operators `and` / `or` nest rules for complex conditions.
 |---|---|---|---|
 | `image` | 0.25 | Core image I/O, resizing, `imageops::overlay()` | De facto standard; built-in alpha compositing; PNG/JPEG/WebP |
 | `ab_glyph` | 0.2 | Text rendering with TTF/OTF fonts | Pure Rust; no system font dependency; glyph rasterization |
-| `resvg` | 0.47 | SVG overlay template rendering | When overlay images are SVG-based; re-exports `usvg` + `tiny-skia`; pure Rust |
+| `resvg` | 0.51 | Static SVG rendering | [Bounded inputs and resolver policy](../security/SVG_RENDERING.md) |
+| `gif` | 0.14 | GIF frame dimensions | Checks embedded GIF headers before rendering |
 
 All crates are pure Rust with no system dependencies — consistent with our Alpine Docker + cross-platform requirements.
 

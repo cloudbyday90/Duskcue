@@ -80,6 +80,7 @@ image.workspace = true
 webp.workspace = true
 ab_glyph.workspace = true
 resvg.workspace = true
+gif.workspace = true
 fluent-templates.workspace = true
 fluent-bundle.workspace = true
 fluent-langneg.workspace = true

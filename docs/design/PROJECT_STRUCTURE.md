@@ -567,8 +567,11 @@ chromaprint-next = "0.1"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
 webp = { version = "0.3", default-features = false }
 ab_glyph = "0.2"
-resvg = "0.47"
+resvg = { version = "0.51", default-features = false, features = ["text", "raster-images"] }
+gif = "0.14"
 ```
+
+The [SVG renderer](../../server/src/services/overlays/svg.rs) separates [input and reference checks](../../server/src/services/overlays/svg/input.rs), [raster metadata](../../server/src/services/overlays/svg/images.rs) and [rendering bounds](../../server/src/services/overlays/svg/bounds.rs). The direct GIF declaration uses the version already resolved by resvg. See [SVG rendering](../security/SVG_RENDERING.md).
 
 **TLS backend note:** `rustls`, `tokio-rustls`, and `reqwest` use the `ring` crypto backend instead of the default `aws-lc-rs`. The `aws-lc-sys` crate requires NASM and CMake on Windows, which are not present in standard development environments. `ring` is pure Rust + precompiled assembly, builds everywhere, and is the same library used by `ring` 0.17 for HMAC signing. This is a workspace-level decision that applies to all workspace members.
 

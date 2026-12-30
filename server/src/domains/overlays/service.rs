@@ -1103,7 +1103,7 @@ fn row_to_resolved(
     let (image_bytes, image_is_svg) = if overlay_type == OverlayType::Image {
         if let Some(ref path) = row.image_path {
             let is_svg = path.to_ascii_lowercase().ends_with(".svg");
-            match std::fs::read(path) {
+            match overlay_svc::read_asset(path.as_ref(), is_svg) {
                 Ok(bytes) => (Some(bytes), is_svg),
                 Err(e) => {
                     tracing::warn!(slug = %row.slug, error = %e, "failed to load overlay image, skipping bytes");

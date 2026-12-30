@@ -44,7 +44,7 @@
 //!
 //! ## SVG support
 //!
-//! Image overlays may be PNG or SVG. SVG rendering uses [`resvg`] 0.47 (pure
+//! Image overlays may be PNG or SVG. SVG rendering uses [`resvg`] (pure
 //! Rust via `tiny-skia`). The resulting premultiplied `tiny_skia::Pixmap` is
 //! converted to non-premultiplied `RgbaImage` before alpha-blending onto the
 //! canvas.
@@ -65,6 +65,12 @@ use image::imageops::{FilterType, overlay, resize};
 use image::{GenericImage, ImageBuffer, Rgba, RgbaImage};
 use thiserror::Error;
 use uuid::Uuid;
+
+mod svg;
+#[cfg(test)]
+use svg::pixmap_to_rgba;
+pub(crate) use svg::read_asset;
+use svg::render as render_svg;
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -729,72 +735,6 @@ fn fill_rounded_rect_buffer(w: u32, h: u32, radius: u32, color: Rgba<u8>) -> Rgb
 
 fn is_in_corner_region(x: i32, y: i32, w: i32, h: i32, r: i32) -> bool {
     (x < r || x > w - 1 - r) && (y < r || y > h - 1 - r)
-}
-
-// ---------------------------------------------------------------------------
-// SVG rendering
-// ---------------------------------------------------------------------------
-
-fn render_svg(
-    svg_bytes: &[u8],
-    target_w: u32,
-    target_h: u32,
-) -> Result<RgbaImage, OverlayPipelineError> {
-    let tree = resvg::usvg::Tree::from_data(svg_bytes, &Default::default())
-        .map_err(|e| OverlayPipelineError::SvgParse(e.to_string()))?;
-
-    let svg_size = tree.size();
-    let svg_w = svg_size.width();
-    let svg_h = svg_size.height();
-    let (render_w, render_h) = if target_w > 0 && target_h > 0 {
-        (target_w, target_h)
-    } else if target_w > 0 {
-        let scale = target_w as f32 / svg_w;
-        (target_w, (svg_h * scale).round().max(1.0) as u32)
-    } else if target_h > 0 {
-        let scale = target_h as f32 / svg_h;
-        ((svg_w * scale).round().max(1.0) as u32, target_h)
-    } else {
-        (svg_w.round().max(1.0) as u32, svg_h.round().max(1.0) as u32)
-    };
-
-    let mut pixmap = resvg::tiny_skia::Pixmap::new(render_w, render_h)
-        .ok_or_else(|| OverlayPipelineError::SvgParse("failed to allocate pixmap".into()))?;
-
-    let scale_x = render_w as f32 / svg_w;
-    let scale_y = render_h as f32 / svg_h;
-    let transform = resvg::tiny_skia::Transform::from_scale(scale_x, scale_y);
-    resvg::render(&tree, transform, &mut pixmap.as_mut());
-
-    Ok(pixmap_to_rgba(&pixmap))
-}
-
-fn pixmap_to_rgba(pixmap: &resvg::tiny_skia::Pixmap) -> RgbaImage {
-    let w = pixmap.width();
-    let h = pixmap.height();
-    let data = pixmap.data();
-    let mut buf = ImageBuffer::new(w, h);
-    for y in 0..h {
-        for x in 0..w {
-            let idx = ((y * w + x) * 4) as usize;
-            let (r, g, b, a) = if idx + 3 < data.len() {
-                let pa = data[idx + 3];
-                if pa == 0 {
-                    (0u8, 0u8, 0u8, 0u8)
-                } else {
-                    let pf = pa as u32;
-                    let r = (data[idx] as u32 * 255 / pf).min(255) as u8;
-                    let g = (data[idx + 1] as u32 * 255 / pf).min(255) as u8;
-                    let b = (data[idx + 2] as u32 * 255 / pf).min(255) as u8;
-                    (r, g, b, pa)
-                }
-            } else {
-                (0, 0, 0, 0)
-            };
-            buf.put_pixel(x, y, Rgba([r, g, b, a]));
-        }
-    }
-    buf
 }
 
 // ---------------------------------------------------------------------------

@@ -88,7 +88,8 @@ chromaprint-next = "0.1"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
 webp = { version = "0.3", default-features = false }
 ab_glyph = "0.2"
-resvg = "0.47"
+resvg = { version = "0.51", default-features = false, features = ["text", "raster-images"] }
+gif = "0.14"
 fluent-templates = "0.14"
 fluent-bundle = "0.16"
 fluent-langneg = "0.13"
