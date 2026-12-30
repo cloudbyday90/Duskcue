@@ -10,7 +10,8 @@ import { PRESETS } from './presets.mjs';
 
 const phases = [
     'executor-teardown',
-    'display-unavailable', 'cold-loss', 'x11-shell', 'wayland-shell',
+    'display-unavailable', 'cold-loss',
+    'x11-layout', 'x11-shell', 'wayland-layout', 'wayland-shell',
     'keyring', 'notifications', 'single-instance', 'service-loss', 'bus-loss',
 ];
 const proof = { code: 0, signal: null, stdout: phases.map((name) => 'PASS ' + name).join('\n') };
@@ -59,6 +60,8 @@ test('guard owns the desktop build and only desktop inputs enter the snapshot', 
     assert.ok(paths.includes('clients/desktop/src-tauri/src/desktop_bus_tests.rs'));
     assert.ok(paths.includes('clients/desktop/src-tauri/src/desktop_bus_tests/executor.rs'));
     assert.ok(paths.includes('clients/desktop/src-tauri/src/desktop_display_tests.rs'));
+    assert.ok(paths.includes('clients/desktop/src-tauri/src/desktop_display_tests/layout.rs'));
+    assert.ok(paths.includes('clients/desktop/src-tauri/src/desktop_display_tests/layout.ui'));
     assert.ok(paths.includes('docker/desktop-bus/display.py'));
     assert.ok(paths.includes('docker/desktop-bus/indicator.py'));
     assert.ok(paths.includes('docker/desktop-bus/session.py'));

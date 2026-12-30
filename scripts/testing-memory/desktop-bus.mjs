@@ -11,6 +11,7 @@ const desktop = 'clients/desktop/src-tauri';
 const inputs = [
     'Cargo.toml', 'Cargo.lock', 'server/Cargo.toml', 'server/build.rs', 'server/src/main.rs',
     'crates/db/Cargo.toml', 'crates/db/src/lib.rs', 'crates/types/Cargo.toml', 'vendor/plist-1.9.0/Cargo.toml',
+    desktop + '/src/desktop_display_tests/layout.ui',
     ...['Cargo.toml', 'build.rs', 'tauri.conf.json', 'capabilities/default.json',
         'icons/icon.png', 'icons/32x32.png', 'icons/64x64.png', 'icons/128x128.png',
         'icons/128x128@2x.png', 'icons/icon.icns', 'icons/icon.ico'].map((name) => desktop + '/' + name),
@@ -60,7 +61,8 @@ export function desktopImage(image, digest) {
 
 const phases = [
     'executor-teardown',
-    'display-unavailable', 'cold-loss', 'x11-shell', 'wayland-shell',
+    'display-unavailable', 'cold-loss',
+    'x11-layout', 'x11-shell', 'wayland-layout', 'wayland-shell',
     'keyring', 'notifications', 'single-instance', 'service-loss', 'bus-loss',
 ];
 

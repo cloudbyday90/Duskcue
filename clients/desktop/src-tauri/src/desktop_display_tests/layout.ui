@@ -1,0 +1,14 @@
+<interface>
+  <template class="DuskcueLayoutFixture" parent="GtkBox">
+    <child>
+      <object class="GtkLabel" id="title">
+        <property name="label">Library</property>
+      </object>
+    </child>
+    <child>
+      <object class="GtkLabel" id="status">
+        <property name="label">Ready</property>
+      </object>
+    </child>
+  </template>
+</interface>

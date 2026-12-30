@@ -101,12 +101,14 @@ def exercise(bus, backend, start, wait, completed):
         child = own(start(["/opt/check", "--ignored", "--exact", "desktop_display_tests::private_display",
                            "--nocapture"], env=env))
         wait(Path("/tmp", backend + ".page").exists, backend + " WebKit IPC", child)
+        require(Path("/tmp", backend + ".layout").is_file(), backend + " GTK layout")
         wait(registration.exists, backend + " tray registration", child)
         activate = tray_menu(bus, registration, child)
         activate("Server Status")
         wait(Path("/tmp", backend + ".status").exists, backend + " tray action", child)
         activate("Quit")
         completed(child, backend)
+    print("PASS " + backend + "-layout")
     print("PASS " + backend + "-shell")
 
 

@@ -9,6 +9,8 @@ use serde_json::{Value, json};
 use std::{env, fs, path::Path, sync::mpsc};
 use tauri::{Listener, WebviewWindowBuilder};
 
+mod layout;
+
 fn check_strings() {
     let values = ["Duskcue", "café", "東京", "🎞", "Ω"].to_variant();
     let mut strings = values.array_iter_str().unwrap();
@@ -54,6 +56,8 @@ fn private_display() {
     };
     check_strings();
     gtk::init().unwrap();
+    layout::verify();
+    marker(phase, "layout");
     let mut context = tauri::generate_context!();
     context.config_mut().build.dev_url = Some("http://127.0.0.1:5173".parse().unwrap());
     let main = context.config_mut().app.windows.remove(0);
