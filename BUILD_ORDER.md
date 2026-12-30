@@ -10,6 +10,10 @@ This document defines the implementation sequence for Duskcue. Each phase is dep
 
 Follow the Research → Document → Implement methodology in [CONTEXT.md](CONTEXT.md). Before finalizing a feature or domain design, resolve open decisions through [Design review with grill-me](CONTEXT.md#design-review-with-grill-me). Start with `$grill-me` and the phase or plan to examine, or load the [local skill](.agents/skills/grill-me/SKILL.md) directly. Record the confirmed decisions in that phase's authoritative documents before implementing them. Continue already agreed work without repeating settled questions unless new evidence changes the design.
 
+## December 30 GitHub Actions evidence storage
+
+The [storage audit](docs/operations/GITHUB_ACTIONS_STORAGE.md) preserves physical evidence, existing test gates and retention. Verify both Linux uploads, the same-run browser download and caption checks, and native Windows on the exact pushed SHA. The server roadmap continues with Phase 8I below.
+
 ## December 30 server SVG rendering, Phase 8H
 
 Completed on main in signed commit `80038a7`. [Static SVG rendering](docs/security/SVG_RENDERING.md) uses resvg and usvg 0.51.0, removes rustybuzz, restricts external references and bounds input and drawing work. All 69 overlay tests, Windows playback and both Linux architectures passed. Keep the [two Chromium retries](docs/security/SVG_RENDERING.md#browser-and-security-outcome) visible for separate follow-up. The audit found five maintenance warnings, zero yanks and zero vulnerabilities. See [storage maintenance](docs/operations/DEVELOPMENT_STORAGE.md#december-30-rust-phase-8h-maintenance). No release.

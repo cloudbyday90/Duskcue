@@ -91,15 +91,26 @@ jobs:
         run: node --max-old-space-size=64 --test --test-concurrency=1 scripts/qualification/qualification.test.mjs
       - name: Verify Live TV qualification proof and ownership helpers
         run: node --max-old-space-size=128 --test --test-concurrency=1 scripts/testing-memory/live-transport-proof.test.mjs scripts/testing-memory/workflow-evidence.test.mjs
+      - name: Check evidence packaging and restoration
+        run: python3 -I -B scripts/qualification/linux_evidence_test.py
       - name: Compile and qualify owned Linux artifacts
         id: qualify
         run: node --max-old-space-size=128 scripts/qualification/linux.mjs --commit "$GITHUB_SHA" --output "$RUNNER_TEMP/tonight-linux"
+      - name: Stage verified Linux evidence or retain originals
+        id: pack
+        if: ${{ !cancelled() && steps.qualify.outputs.artifact_dir != '' }}
+        timeout-minutes: 4
+        continue-on-error: true
+        env:
+          SOURCE: ${{ steps.qualify.outputs.artifact_dir }}
+        run: python3 -I -B scripts/qualification/linux_evidence.py pack "$SOURCE" amd64 "$GITHUB_SHA" --stage "$RUNNER_TEMP/tonight-packed"
       - name: Retain Linux qualification evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: tonight-linux-${{ github.sha }}
-          path: ${{ steps.qualify.outputs.artifact_dir || format('{0}/tonight-linux', runner.temp) }}
+          path: ${{ steps.pack.outcome == 'success' && format('{0}/tonight-packed', runner.temp) || steps.qualify.outputs.artifact_dir || format('{0}/tonight-linux', runner.temp) }}
+          compression-level: ${{ steps.pack.outcome == 'success' && '0' || '6' }}
           include-hidden-files: true
           if-no-files-found: warn
           retention-days: 14
@@ -118,15 +129,26 @@ jobs:
           node-version: '24'
       - name: Verify native ARM64 ownership and process-group helpers
         run: node --max-old-space-size=64 --test --test-concurrency=1 scripts/qualification/qualification.test.mjs
+      - name: Check evidence packaging and restoration
+        run: python3 -I -B scripts/qualification/linux_evidence_test.py
       - name: Compile and qualify owned native ARM64 artifacts
         id: qualify
         run: node --max-old-space-size=128 scripts/qualification/linux.mjs --commit "$GITHUB_SHA" --output "$RUNNER_TEMP/tonight-linux-arm64"
+      - name: Stage verified Linux evidence or retain originals
+        id: pack
+        if: ${{ !cancelled() && steps.qualify.outputs.artifact_dir != '' }}
+        timeout-minutes: 4
+        continue-on-error: true
+        env:
+          SOURCE: ${{ steps.qualify.outputs.artifact_dir }}
+        run: python3 -I -B scripts/qualification/linux_evidence.py pack "$SOURCE" arm64 "$GITHUB_SHA" --stage "$RUNNER_TEMP/tonight-packed"
       - name: Retain ARM64 qualification evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: tonight-linux-arm64-${{ github.sha }}
-          path: ${{ steps.qualify.outputs.artifact_dir || format('{0}/tonight-linux-arm64', runner.temp) }}
+          path: ${{ steps.pack.outcome == 'success' && format('{0}/tonight-packed', runner.temp) || steps.qualify.outputs.artifact_dir || format('{0}/tonight-linux-arm64', runner.temp) }}
+          compression-level: ${{ steps.pack.outcome == 'success' && '0' || '6' }}
           include-hidden-files: true
           if-no-files-found: warn
           retention-days: 14
@@ -159,6 +181,9 @@ jobs:
         with:
           name: tonight-linux-${{ github.sha }}
           path: ${{ runner.temp }}/tonight-linux
+      - name: Restore and verify exact Linux test executables
+        timeout-minutes: 2
+        run: python3 -I -B scripts/qualification/linux_evidence.py restore "$RUNNER_TEMP/tonight-linux" amd64 "$GITHUB_SHA"
       - name: Validate producer and enable all caption cases
         run: node --max-old-space-size=128 scripts/qualification/web-captions.mjs artifact "$RUNNER_TEMP/tonight-linux"
       - name: Run all current browser journeys

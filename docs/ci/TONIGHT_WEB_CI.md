@@ -54,7 +54,7 @@ The hosted Linux job invokes `node --max-old-space-size=128 scripts/qualificatio
 
 Download that artifact from the same workflow run into a new directory. `web-captions.mjs artifact` verifies the unchanged committed web checkout against the driver's complete source inventory, checks all required case/producer identities and paired amd64 ELF files, and reads only bounded regular SHA256-matched assets. The consumer never executes a downloaded binary or starts Docker/Cargo. It appends the validated caption directory to `GITHUB_ENV` for the following browser step. A dated ignored path, an old compiled executable or a manually copied local caption tree is not a valid substitute.
 
-Run these commands from the repository root, with the artifact-root placeholder replaced by the fresh downloaded directory:
+Run these commands from the repository root with the fresh AMD64 download in `DOWNLOADED_LINUX_ARTIFACT_ROOT`. The [evidence restoration step](../operations/GITHUB_ACTIONS_STORAGE.md) accepts a complete raw pair or verifies and expands the two XZ files before the mandatory caption gate. Use the matching clean checkout and never run the downloaded binaries.
 
 ```bash
 npm ci --prefix clients/web
@@ -63,6 +63,7 @@ node --max-old-space-size=64 --test --test-concurrency=1 scripts/qualification/w
 NODE_OPTIONS=--max-old-space-size=3072 npm --prefix clients/web run check
 NODE_OPTIONS=--max-old-space-size=1536 npm --prefix clients/web run test:unit -- --run --maxWorkers=1
 NODE_OPTIONS=--max-old-space-size=3072 npm --prefix clients/web run build
+python3 -I -B scripts/qualification/linux_evidence.py restore "$DOWNLOADED_LINUX_ARTIFACT_ROOT" amd64 "$(git rev-parse HEAD)"
 node --max-old-space-size=128 scripts/qualification/web-captions.mjs artifact "$DOWNLOADED_LINUX_ARTIFACT_ROOT"
 ```
 
