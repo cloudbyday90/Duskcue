@@ -107,20 +107,33 @@ async fn cancellation_discards_full_output_and_remains_eof_with_sender_alive() {
     );
 }
 
-#[tokio::test]
-async fn output_cancellation_wakes_an_idle_body_independently_of_producer_drop() {
+#[test]
+fn output_cancellation_wakes_an_idle_body_independently_of_producer_drop() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::task::Wake;
+
+    struct WakeFlag(AtomicBool);
+    impl Wake for WakeFlag {
+        fn wake(self: Arc<Self>) {
+            self.0.store(true, Ordering::Release);
+        }
+    }
+
     let stop = CancellationToken::new();
     let (tx, rx) = mpsc::channel(1);
     let mut out = Output::new(rx, stop.clone());
-    let body = tokio::spawn(async move { out.next().await.is_none() });
-    tokio::task::yield_now().await;
+    let flag = Arc::new(WakeFlag(AtomicBool::new(false)));
+    let waker = Waker::from(flag.clone());
+    let mut cx = Context::from_waker(&waker);
+    assert!(Pin::new(&mut out).poll_next(&mut cx).is_pending());
+    assert!(!flag.0.load(Ordering::Acquire));
     stop.cancel();
-    assert!(
-        tokio::time::timeout(Duration::from_secs(1), body)
-            .await
-            .unwrap()
-            .unwrap()
-    );
+    assert!(flag.0.load(Ordering::Acquire));
+    assert!(!tx.is_closed());
+    assert!(matches!(
+        Pin::new(&mut out).poll_next(&mut cx),
+        Poll::Ready(None)
+    ));
     assert!(tx.is_closed());
 }
 

@@ -3,6 +3,8 @@
 // Licensed under AGPL-3.0. See LICENSE for details.
 
 mod http;
+#[cfg(test)]
+mod pin_tests;
 mod signals;
 pub use http::HttpServer;
 pub use signals::Signals;
