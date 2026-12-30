@@ -1,5 +1,13 @@
 # Development storage maintenance
 
+## December 29 Rust Phase 8C maintenance
+
+The [validation macro check](../security/VALIDATION_MACROS.md) used an initially absent Cargo target in the ignored workspace cache. After checking its completion receipt, new artifact paths, compiler output and link boundaries, the Cargo dry run and targeted cleanup both reported 6,531 files and 1.7 GiB. Host free space rose from 1,321.28 to 1,322.98 GiB during this cleanup. The ordinary target and historical compiler report remained intact.
+
+Automatic approval review blocked a combined download and archive inspection command under policy, without a more specific reason. Read-only GitHub queries and separate file checks verified both hosted archives. Retained the compact manifest and logs, then removed only the two new copies after repeating the hash and path checks (148,290,175 bytes). Earlier artifacts, compiler caches, media fixtures, third-party containers, project images and application volumes were preserved. No service was stopped or global cache pruned.
+
+The initial 17 managed Windows runs recorded one completion each and no memory stops. The peak recorded private process tree reached 7.25 GiB in the successful full playback run. Two logs included trailing samples after the completion event, so verification located the unique finished record by event type. The eight playback receipts confirmed cleanup. No guarded marker or owned database container remained. Host free space moved from 1,329.44 to 1,313.61 GiB across the interval, including concurrent unrelated activity. The change cannot be assigned to this build alone.
+
 ## December 29 Rust Phase 8B maintenance
 
 The [desktop display checks](../security/DESKTOP_DISPLAY_SAFETY.md) use dedicated build images. Checked image IDs, tags, labels, run receipts and all 19 container references before removing five older desktop-bus images with no parent pruning. Removed `45c8ed83249e`, `b343b5757cb3`, `5be68f024905`, `b0e892558bfb` and `b420c3c1410a`. Kept the two newest images `f70a7f7fb4e1` and `99e0e2af7084`, shared layers, compiler outputs, fixtures and test evidence.

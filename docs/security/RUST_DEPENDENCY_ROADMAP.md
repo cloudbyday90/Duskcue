@@ -1,5 +1,15 @@
 # Rust dependency follow-up
 
+## Phase 8C dependency results and Phase 8D recommendation
+
+The [validation macro update](VALIDATION_MACROS.md) at `d92be8b` removed proc-macro-error2 and its E0365 diagnostic. Five validation contracts passed on both lockfiles. The same 1,709-advisory audit now reports zero vulnerabilities, six maintenance warnings, four yanked packages and no unsoundness warnings. No new advisory or exclusion appeared.
+
+Next qualify pin-project-lite separately. The [maintainer's changelog](https://github.com/taiki-e/pin-project-lite/blob/main/CHANGELOG.md) marks both the locked 0.2.17 and 0.2.18 as yanked. Release 0.2.19 rejects previously accepted macro combinations involving pinned destruction and replacement. A [locked dependency can still build after a yank](https://doc.rust-lang.org/cargo/commands/cargo-yank.html). The advisory count alone cannot establish that affected expansions are unreachable.
+
+Verify registry status and compare the target graphs before selecting 0.2.19 or a later compatible fix. Trace the affected uses in the server and desktop. A precise update limits unrelated dependency movement but invalidates many async build artifacts. Test cancellation and destruction of pinned work, Tokio I/O, SSE and HTTP shutdown, playback cleanup and desktop D-Bus, then repeat the compiler and unfiltered security checks. Keep font, GTK, D-Bus and time dependency changes separate.
+
+The subsequent [D-Bus patch](DESKTOP_DBUS_SECURITY.md#december-29-phase-8c-security-follow-up) cleared both new vulnerabilities when the closing audit database grew to 1,711 advisories. The ten remaining warnings refer to the same advisory and package names as before that patch.
+
 ## Phase 8B dependency results and Phase 8C recommendation
 
 [Desktop display safety](DESKTOP_DISPLAY_SAFETY.md) at `48dc205` updates the GTK bindings through a coordinated Tauri upgrade. On the same 1,709-advisory database at `68db7fd`, the unfiltered audit went from 19 to 11 warnings and retained zero vulnerabilities. Neither tao nor glib has an unsoundness warning. Six unmaintained dependencies also left the lock, comprising proc-macro-error 1 and five unic crates. The seven outstanding maintenance warnings and four yanked versions were already present. No advisory filter or lint exception changed.

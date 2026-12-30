@@ -1,5 +1,15 @@
 # Linux desktop D-Bus security
 
+## December 29 Phase 8C security follow-up
+
+The closing audit for [validation compatibility](VALIDATION_MACROS.md) fetched RustSec revision `55fbfd2` with two additional advisories. Neither package changed in the validation update. RUSTSEC-2026-0740 covers [zbus message and connection handling](https://github.com/z-galaxy/zbus/pull/2272), and RUSTSEC-2026-0741 covers [zvariant allocation and conversion failures](https://github.com/z-galaxy/zbus/pull/2273). The new inventory reports both as vulnerabilities in the prior desktop lock.
+
+Use the compatible 5.x patches. The targeted Cargo preview selects zbus and zbus_macros 5.19.2, zvariant 5.15.2 and zvariant_utils 4.2.1. A major-version migration would also require evaluating plugin APIs and the replacement of standalone bindings. Retain the maintenance notices pending that separate work. Require an unfiltered audit on the new database, compare server and desktop package features, verify temporary bus loss, notifications, tray, keyring and single-instance behavior with the existing private Linux fixture, and repeat the hosted checks. Keep the native sandbox, resource limits, production interfaces and advisory policy unchanged.
+
+The [new RustSec revision](https://github.com/rustsec/advisory-db/commit/55fbfd28e673c42dbf029e5ad0271f8b8c68d22f) contains 1,711 entries. The unfiltered audit at `d92be8b` reported two vulnerabilities against that revision. The four-patch candidate restored zero and retained the same six unmaintained and four yanked package names. The existing zvariant maintenance notice applies to the patched version too.
+
+Cargo's initial resolution also moved seventeen unrelated dependency edges. Restored the prior windows-sys, windows-link and getrandom selections and checked the lock with Cargo. The final diff contains only four version and checksum pairs. All four downloaded crates matched those checksums. Sorted package and feature sets remained identical for the Windows MSVC and GNU servers, Linux musl x64 and ARM64 servers, Windows MSVC desktop and Apple Silicon desktop. Both Linux GNU desktop graphs changed only the four patch versions. The final lock blob is `bacb89ac51ebc0b3a0eb31398c74b3ed3e7d3522`.
+
 ## Phase 8B display integration
 
 The [desktop display fixture](DESKTOP_DISPLAY_SAFETY.md) extends the isolated session to nine ordered checks. The original six checks still use the private keyring, controlled notification receiver and real secondary process. Before unlocking the test keyring, two fresh graphical processes use the existing shell and app_info command. Each must register its own tray on the private bus, expose the five expected menu commands and handle Server Status and Quit. The fixture checks the registration sender, bus owner and Unix PID before activating a menu. The Wayland child cannot fall back to the X11 server.

@@ -34,3 +34,43 @@ Windows MSVC and GNU and Linux musl x64 and ARM64 resolve the same chain through
 | [Household security](../../server/src/domains/household_security/handlers/validation_tests.rs) | The shape validator accepts an object. An array produces invalid_credential. The body validator and problem response adapter return 400 and OWNER_005 without the supplied marker. This checks the mapping independently of authentication and real passkey verification. |
 
 All five tests passed under both locks. The [Linux selectors](../../scripts/qualification/cases.mjs) require every named case on both native architectures. The baseline Windows check reproduced E0365 on proc-macro-error2's private proc_macro re-export. Comparing the same 1,709-advisory RustSec database at `68db7fd` removed RUSTSEC-2026-0173 alone. The candidate has zero unfiltered vulnerabilities, six unmaintained entries and four yanked versions.
+
+## Verification results
+
+GitHub verified signed [implementation d92be8b](https://github.com/cloudbyday90/Duskcue/commit/d92be8bd3b390adbb995a85d6ad69536050fd172) on main. The Cargo.lock blob is `afc36104b3dc535c88b151f95a71fa719dd34ecf`. The 923-file server input SHA-256 is `309b6bcff5b774df91c5b8d82c1b6a63c8aa918e42129fe8b9b403925b4b49a0`.
+
+On Windows with Rust 1.100.1 the managed all-target check ran locked and offline with `--future-incompat-report --message-format=json` and an empty dedicated target. The server, validator, validator_derive and both new diagnostic packages all produced artifacts there with `fresh: false`. Cargo reported a successful build, zero compiler warnings or errors and zero dependencies with future-incompatible warnings. There was no new incompatibility report file. Historical report 1 in the ordinary target still identifies the old E0365.
+
+Strict all-target Clippy passed both normally and with playback-qualification. The library passed 1,044 tests with 18 ignored. The focused migration run passed 23 tests. The qualification tooling passed 63 tests with two platform skips. [Shared web checks](https://github.com/cloudbyday90/Duskcue/actions/runs/52628397607/job/162860250634) and [Windows WebView2 journeys](https://github.com/cloudbyday90/Duskcue/actions/runs/52628397607/job/162860251042) passed.
+
+The [full hosted run](https://github.com/cloudbyday90/Duskcue/actions/runs/52628397607) passed all five jobs. Both archives matched GitHub's byte counts, SHA-256, commit and server input digest. Both native receipts showed strict single-job Clippy exit zero without a signal, successful compiler exit without OOM, successful producer, event, PostgreSQL and progressive HTTP checks and confirmed cleanup. Each required test ran once. The individual logs showed one passing test for each of the five new selectors.
+
+| Native Rust 1.96.0 job | Cases | Verification |
+| --- | ---: | --- |
+| [Linux x64](https://github.com/cloudbyday90/Duskcue/actions/runs/52628397607/job/162860250976) | 76 | 5 validation cases passed |
+| [Linux ARM64](https://github.com/cloudbyday90/Duskcue/actions/runs/52628397607/job/162860250836) | 75 | 5 validation cases passed |
+
+The shared web suite passed 582 tests, with zero Svelte errors or warnings. [Chromium](https://github.com/cloudbyday90/Duskcue/actions/runs/52628397607/job/162869148111) reported 174 passes and one flaky result. The Live TV target-change case passed on retry. All three caption checks and the separate static fallback check passed. [Docker Validation](https://github.com/cloudbyday90/Duskcue/actions/runs/52628397670) and [Copyright Compliance](https://github.com/cloudbyday90/Duskcue/actions/runs/52628397833) passed.
+
+### Guarded Windows playback
+
+The first six full runs against the same signed source failed at different points. Each recorded database cleanup with no OOM kill.
+
+| Run prefix | Last observation |
+| --- | --- |
+| `3fc44237` | Readiness returned 503 after a household lock wait of 530 ms |
+| `c5ceb690` | The quota fixture counted 64, 64, 0 and 64 deletions. The four-pass assertion expected 256 |
+| `c7a1c434` | A current-output check and monitor reached the outer transaction deadline |
+| `50f5dfc4` | Retirement status logged an acquisition I/O failure and returned 503 |
+| `42777746` | A Start after the credential revocation case returned VOD_COMMAND_006 |
+| `4b668e9d` | A monitor reported a 534 ms lock wait. The configuration assertion observed 412 where it expected 503 |
+
+[Receipt pruning](../../server/src/services/playback_admission/vod/revisions/retention.rs) can skip a locked household. The zero-count pass alone does not establish which condition it encountered. Other builds ran intermittently on the host. The results do not establish a workload or dependency as the cause. Investigate connection acquisition, lock ownership and the zero-count branch in a separate playback diagnostics change. Preserve [the current limits](../design/VOD_HOUSEHOLD_WAITS.md) and all assertions.
+
+The reconfiguration-only diagnostic `23ed6f7e-0bfb-458a-9f87-f4715081e82a` passed, including four 64-row pruning batches. The subsequent full run `d7ee7238-71b3-42fe-9d72-f17c16a0e1d5` independently passed all 23 tests in 12 groups on PostgreSQL 18 and FFmpeg 8.1.2. The four pruning passes removed 64 rows each in 69, 56, 151 and 162 ms. Both runs used the hosted source digest and confirmed database cleanup with no OOM kill. No guard or assertion changed. A passing run leaves the prior intermittent failures unexplained.
+
+The [D-Bus security follow-up](DESKTOP_DBUS_SECURITY.md#december-29-phase-8c-security-follow-up) addresses two later advisories before closing Phase 8C. Its desktop-only lock changes alter the combined source digest. The Windows and hosted results above refer to the exact initial source. The follow-up records its own input and outcomes.
+
+## Outcome
+
+Keep the updated lock and the five required tests. Production playback attachment and shared caps remain off. No release was created. See the [maintenance record](../operations/DEVELOPMENT_STORAGE.md#december-29-rust-phase-8c-maintenance) and [next dependency goal](RUST_DEPENDENCY_ROADMAP.md#phase-8c-dependency-results-and-phase-8d-recommendation).
