@@ -8,6 +8,10 @@ Automatic approval review blocked a combined download and archive inspection com
 
 The initial 17 managed Windows runs recorded one completion each and no memory stops. The peak recorded private process tree reached 7.25 GiB in the successful full playback run. Two logs included trailing samples after the completion event, so verification located the unique finished record by event type. The eight playback receipts confirmed cleanup. No guarded marker or owned database container remained. Host free space moved from 1,329.44 to 1,313.61 GiB across the interval, including concurrent unrelated activity. The change cannot be assigned to this build alone.
 
+The [D-Bus follow-up](../security/DESKTOP_DBUS_SECURITY.md#december-29-phase-8c-security-follow-up) brought the phase total to 27 managed Windows runs with zero memory stops and the same 7.25 GiB peak. Two attempts failed the WSL telemetry deadline. Kept their compact evidence and the successful run's inputs. After verifying the final archive hashes, paths and saved manifest, removed the two additional local ZIP copies (148,290,516 bytes).
+
+Checked all 18 running and stopped container references, image IDs, Duskcue source labels, creation times and test receipts. Removed the two superseded desktop-bus test images `f70a7f7fb4e1` and `99e0e2af7084` without parent pruning. Verified the newest pair `c6655289a652` and `3649f970fe5c` remained. Host free space measured 1,312.85 GiB after cleanup. Shared Docker layers and concurrent activity prevent attributing the disk delta to any single job.
+
 ## December 29 Rust Phase 8B maintenance
 
 The [desktop display checks](../security/DESKTOP_DISPLAY_SAFETY.md) use dedicated build images. Checked image IDs, tags, labels, run receipts and all 19 container references before removing five older desktop-bus images with no parent pruning. Removed `45c8ed83249e`, `b343b5757cb3`, `5be68f024905`, `b0e892558bfb` and `b420c3c1410a`. Kept the two newest images `f70a7f7fb4e1` and `99e0e2af7084`, shared layers, compiler outputs, fixtures and test evidence.

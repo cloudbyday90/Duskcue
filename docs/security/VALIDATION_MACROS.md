@@ -71,6 +71,16 @@ The reconfiguration-only diagnostic `23ed6f7e-0bfb-458a-9f87-f4715081e82a` passe
 
 The [D-Bus security follow-up](DESKTOP_DBUS_SECURITY.md#december-29-phase-8c-security-follow-up) addresses two later advisories before closing Phase 8C. Its desktop-only lock changes alter the combined source digest. The Windows and hosted results above refer to the exact initial source. The follow-up records its own input and outcomes.
 
+### Final workspace lock
+
+The D-Bus patch at `7ed2bfe` produces the 923-file server input SHA-256 `0304b9868466d736630fe5cf92727624d783c5dc4f557d77a532dcd64e4bde31`. The Windows all-target check again reported zero future-incompatible dependencies. All 1,044 library tests and the 23 migration checks passed again with the same 18 ignored library tests. Both all-target Clippy configurations passed. The isolated compiler run above covers the same server package versions and features.
+
+Windows playback run `65504890-3211-4c79-adfd-be377fcec38c` passed all 23 tests across 12 groups with that input digest. The database was removed and the receipt recorded no OOM kill. The earlier intermittent failures remain open for diagnosis.
+
+All five jobs in the [final hosted run](https://github.com/cloudbyday90/Duskcue/actions/runs/52647395495) passed. The Linux x64 and ARM64 archives matched their GitHub byte counts, SHA-256 values, commit and final server input. The 76 x64 cases and 75 ARM64 cases each included all five validation tests. Both architectures passed strict Clippy and confirmed cleanup. Windows WebView2 passed. Shared web passed 582 tests with zero Svelte errors or warnings. Chromium passed all 175 journeys with no flaky results, including all three caption checks. The separate static fallback test, [Docker validation](https://github.com/cloudbyday90/Duskcue/actions/runs/52647395493) and [copyright check](https://github.com/cloudbyday90/Duskcue/actions/runs/52647395527) passed.
+
+The final unfiltered audit against [1,711 advisories](https://github.com/rustsec/advisory-db/commit/55fbfd28e673c42dbf029e5ad0271f8b8c68d22f) reported zero vulnerabilities, six existing unmaintained packages and four existing yanks. No advisory, platform or severity filters were applied. GitHub showed zero open Dependabot alerts, no open pull requests and no Dependabot branches to update.
+
 ## Outcome
 
 Keep the updated lock and the five required tests. Production playback attachment and shared caps remain off. No release was created. See the [maintenance record](../operations/DEVELOPMENT_STORAGE.md#december-29-rust-phase-8c-maintenance) and [next dependency goal](RUST_DEPENDENCY_ROADMAP.md#phase-8c-dependency-results-and-phase-8d-recommendation).

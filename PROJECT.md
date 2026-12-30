@@ -544,6 +544,7 @@ Current qualified web security source: `6835c88aeb44adb937db92ef3f64733465d05c37
 
 | Phase | Status | Commit |
 |---|---|---|
+| Linux desktop security, Phase 8C | [D-Bus patch verification](docs/security/DESKTOP_DBUS_SECURITY.md#december-29-phase-8c-security-follow-up) cleared two newly reported vulnerabilities. The updated lock passed the nine desktop checks and repeated server and hosted gates. | `7ed2bfe` |
 | Rust validation macros, Phase 8C | [Validation compatibility](docs/security/VALIDATION_MACROS.md) removed proc-macro-error2. The clean all-target build reported zero future-incompatible dependencies. Five request contracts passed with both locks and on both hosted architectures. Zero unfiltered vulnerabilities and ten remaining warnings. | `d92be8b` |
 | Rust desktop display safety, Phase 8B | [Desktop qualification](docs/security/DESKTOP_DISPLAY_SAFETY.md) aligned Tauri 2.13.1, tao 0.38 and glib 0.22.11. Zero unfiltered vulnerabilities or unsoundness warnings. All nine Linux checks, WebView2 and all three desktop debug bundles passed. [Regression results](docs/security/DESKTOP_DISPLAY_SAFETY.md#regression-evidence) track server and client checks separately. | `48dc205`, `7a6a544`, `c8061ac` |
 | Rust Linux I/O safety, Phase 8A | [Checked FFmpeg acknowledgment and reduced archive dependencies](docs/security/LINUX_IO_SAFETY.md). Windows, hosted Linux x64 and ARM64 and native amd64 desktop D-Bus passed. Zero unfiltered vulnerabilities, zero open Dependabot alerts and two fewer unsoundness warnings. | `7189182` |

@@ -14,6 +14,8 @@ Follow the Research → Document → Implement methodology in [CONTEXT.md](CONTE
 
 Completed on main in signed commit `d92be8b`. The [validation contract tests](docs/security/VALIDATION_MACROS.md) cover the existing device token, invitation, household passkey, nested playback and heartbeat rules. The new lock removes proc-macro-error2. Cargo reported zero dependencies with future-incompatible warnings in a clean build. The unfiltered audit returned zero vulnerabilities and ten existing warnings. Both hosted Linux architectures and the full Windows playback run passed. Keep the [earlier Windows failure evidence](docs/security/VALIDATION_MACROS.md#guarded-windows-playback) for a separate reliability investigation. See [storage maintenance](docs/operations/DEVELOPMENT_STORAGE.md#december-29-rust-phase-8c-maintenance). No release.
 
+Signed [D-Bus follow-up](docs/security/DESKTOP_DBUS_SECURITY.md#december-29-phase-8c-security-follow-up) `7ed2bfe` fixed two Linux desktop vulnerabilities published during verification. The updated unfiltered audit, Windows playback, private Linux desktop session and [final hosted checks](docs/security/VALIDATION_MACROS.md#final-workspace-lock) passed.
+
 **Next goal** — Phase 8D, [pin-project-lite compatibility](docs/security/RUST_DEPENDENCY_ROADMAP.md#phase-8c-dependency-results-and-phase-8d-recommendation). Replace the yanked 0.2.17 release with a verified compatible fix. Check cancellation, pinned destruction, shutdown and desktop behavior across supported targets. Keep all security, resource and regression gates. Production playback attachment and shared caps stay off.
 
 ## December 29 desktop display safety, Phase 8B
