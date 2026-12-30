@@ -10,11 +10,15 @@ This document defines the implementation sequence for Duskcue. Each phase is dep
 
 Follow the Research → Document → Implement methodology in [CONTEXT.md](CONTEXT.md). Before finalizing a feature or domain design, resolve open decisions through [Design review with grill-me](CONTEXT.md#design-review-with-grill-me). Start with `$grill-me` and the phase or plan to examine, or load the [local skill](.agents/skills/grill-me/SKILL.md) directly. Record the confirmed decisions in that phase's authoritative documents before implementing them. Continue already agreed work without repeating settled questions unless new evidence changes the design.
 
+## December 30 server SVG rendering, Phase 8H
+
+Completed on main in signed commit `80038a7`. [Static SVG rendering](docs/security/SVG_RENDERING.md) uses resvg and usvg 0.51.0, removes rustybuzz, restricts external references and bounds input and drawing work. All 69 overlay tests, Windows playback and both Linux architectures passed. Keep the [two Chromium retries](docs/security/SVG_RENDERING.md#browser-and-security-outcome) visible for separate follow-up. The audit found five maintenance warnings, zero yanks and zero vulnerabilities. See [storage maintenance](docs/operations/DEVELOPMENT_STORAGE.md#december-30-rust-phase-8h-maintenance). No release.
+
+**Next goal** — Phase 8I, [server text overlays](docs/security/RUST_DEPENDENCY_ROADMAP.md#phase-8h-dependency-results-and-phase-8i-recommendation). Capture the ab_glyph baseline, then qualify skrifa and tiny-skia for the remaining text path. Preserve font handling, layout, stroke and compositing. Verify removal of ttf-parser across all graphs and repeat the playback, caption and security checks. Target four maintenance warnings, zero yanks, zero vulnerabilities and no open Dependabot alerts. Keep current resource limits, production playback attachment and shared caps unchanged.
+
 ## December 30 Linux GTK field layout, Phase 8G
 
 Completed on main in signed commit `8595df7`. [GTK layout checks](docs/security/GTK_FIELD_LAYOUT.md) qualify field-offset 0.3.8 on Linux x64 under X11 and Wayland. All twelve desktop stages, all three desktop packages and both hosted Linux server targets passed. Windows playback passed on a complete repeat. Track the [retention deadline and browser seek retry](docs/security/GTK_FIELD_LAYOUT.md#playback-regression-evidence) and the [two existing mobile failures](docs/security/GTK_FIELD_LAYOUT.md#packaging-and-server-checks) separately. The audit found zero yanks, six maintenance warnings and zero vulnerabilities. See [storage maintenance](docs/operations/DEVELOPMENT_STORAGE.md#december-30-rust-phase-8g-maintenance). No release.
-
-**Next goal** — Phase 8H, [server SVG shaping](docs/security/RUST_DEPENDENCY_ROADMAP.md#phase-8g-dependency-results-and-phase-8h-recommendation). Compare compatible resvg and usvg upgrades that remove rustybuzz. Qualify rendering, external resource handling and input bounds. Repeat the regression and security gates under unchanged limits. Target five maintenance warnings, zero yanks, zero vulnerabilities and no open Dependabot alerts. Keep production playback attachment and shared caps off.
 
 ## December 30 server font compatibility, Phase 8F
 

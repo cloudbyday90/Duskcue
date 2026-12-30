@@ -1,5 +1,9 @@
 # Server font compatibility
 
+## Phase 8H boundary
+
+The [SVG renderer](SVG_RENDERING.md) now uses harfrust and skrifa. The separate text overlay registry still uses ab_glyph, which retains ttf-parser through owned_ttf_parser. Keep these checks as the baseline for the [Phase 8I text migration](RUST_DEPENDENCY_ROADMAP.md#phase-8h-dependency-results-and-phase-8i-recommendation).
+
 ## Phase 8F decision, December 30, 2026
 
 Qualify ab_glyph 0.2.33 and owned_ttf_parser 0.25.3 together. The [parser changelog](https://github.com/alexheretic/owned-ttf-parser/blob/main/CHANGELOG.md) records the yank of 0.25.1. Moving its public face field could leave subtables unsafe to use. The replacement API allows a borrow or consumes the owner. The locked glyph library read the old field to expose its bytes. The [updated caller](https://github.com/alexheretic/ab-glyph/blob/main/glyph/CHANGELOG.md) requires 0.25.3.

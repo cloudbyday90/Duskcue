@@ -1,5 +1,15 @@
 # Rust dependency follow-up
 
+## Phase 8H dependency results and Phase 8I recommendation
+
+The [SVG migration](SVG_RENDERING.md) at `80038a7` removes rustybuzz. The remaining five maintenance warnings cover ttf-parser, chrono, zvariant, zvariant_derive and zbus_names. No yanked packages or vulnerabilities appeared in the unfiltered candidate audit.
+
+Prioritize the separate **server text overlay** path. The only remaining locked path to ttf-parser is Duskcue → ab_glyph → owned_ttf_parser → ttf-parser. In contrast, chrono has nine direct callers in the lock and zbus has five. Keep the time and D-Bus migrations separate.
+
+[RustSec recommends skrifa](https://rustsec.org/advisories/RUSTSEC-2026-0192), already resolved at 0.50.0 through usvg. Compare [font metrics](https://docs.rs/skrifa/latest/skrifa/metrics/index.html) and [outline drawing](https://docs.rs/skrifa/latest/skrifa/outline/index.html) with the existing [font pipeline](FONT_COMPATIBILITY.md). Using skrifa with tiny-skia can remove the last font maintenance warning but requires explicit layout and coverage handling. Keeping ab_glyph avoids raster changes and retains the warning.
+
+First capture the current glyph positions, baseline, advance, bounds, stroke edge and alpha coverage against known fonts. Qualify TTF and OTF loading, malformed or missing fonts, missing glyphs, placement and backdrop behavior on both implementations. Preserve font registry ownership and avoid host font discovery. Remove ab_glyph only after those checks pass. Repeat the graph, server, playback and caption gates under the same limits. Aim for four maintenance warnings, zero yanks, zero vulnerabilities and no open Dependabot alerts.
+
 ## Phase 8G dependency results and Phase 8H recommendation
 
 The [GTK update](GTK_FIELD_LAYOUT.md) at `8595df7` clears the final yanked package. The six remaining warnings are maintenance notices for rustybuzz, ttf-parser, chrono, zvariant, zvariant_derive and zbus_names. The unfiltered audit found zero vulnerabilities.

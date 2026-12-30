@@ -1,5 +1,13 @@
 # Development storage maintenance
 
+## December 30 Rust Phase 8H maintenance
+
+All 11 guarded runs for [SVG rendering](../security/SVG_RENDERING.md) completed with zero memory stops. Peak private process-tree memory reached 7.71 GiB during Windows playback. Both database fixtures confirmed cleanup. No active guard or owned test container remained.
+
+The SVG upgrade removed rustybuzz from the workspace graph. Used the retired package's own locked manifest with Duskcue's explicit target directory to preview Cargo cleanup. Matched all 32 unique paths against the isolated rustybuzz build directory before Cargo removed its 22 files (27,069,331 bytes). Verified both hosted Linux archives against GitHub metadata and saved compact evidence before removing the two downloads (160,045,545 bytes).
+
+Kept the current compiler outputs, playback fixtures, graph comparisons, hashes and receipts. The Duskcue image inventory stayed unchanged. No service restart, volume deletion or global prune occurred. Host free space declined from 1,266.94 to 1,247.89 GiB during the full interval, including the dependency rebuilds and concurrent activity.
+
 ## December 30 Rust Phase 8G maintenance
 
 The [GTK layout work](../security/GTK_FIELD_LAYOUT.md) produced 13 finished guard records with no memory stops. The peak private process-tree allocation was 0.82 GiB, excluding the Docker VM. One additional preflight blocked on a CIM sampling error. The first Windows playback run hit a retention deadline and the repeat passed. Both released their databases. Desktop and SSE cleanup passed. No active guard or owned test container remained.
