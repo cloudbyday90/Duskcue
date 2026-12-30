@@ -208,10 +208,10 @@ void main() {
     'SDK HTTP parser uses verified TLS; default trust and wrong name refuse',
     () async {
       final serverContext = SecurityContext()
-        ..useCertificateChain('test/fixtures/relay-localhost-cert.pem')
+        ..useCertificateChain('test/fixtures/relay-server.pem')
         ..usePrivateKey('test/fixtures/relay-localhost-key.pem');
       final trust = SecurityContext(withTrustedRoots: false)
-        ..setTrustedCertificates('test/fixtures/relay-localhost-cert.pem');
+        ..setTrustedCertificates('test/fixtures/relay-ca.pem');
       final server = await HttpServer.bindSecure(
         InternetAddress.loopbackIPv4,
         0,
