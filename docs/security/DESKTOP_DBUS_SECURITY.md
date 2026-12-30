@@ -1,5 +1,9 @@
 # Linux desktop D-Bus security
 
+## December 30 Phase 8G widget layout
+
+The [GTK field layout tests](GTK_FIELD_LAYOUT.md) add two checks to the private session. The X11 and Wayland processes each create a separate completion file after verifying layout and child release. The host requires `x11-layout` immediately before `x11-shell` and `wayland-layout` immediately before `wayland-shell`. All twelve stages must pass. The template and its Rust fixture are part of the source digest. No new D-Bus endpoint, GTK permission or timeout was added.
+
 ## December 30 Phase 8E executor lifecycle
 
 The [Linux desktop executor check](ASYNC_EXECUTOR.md) adds a tenth required stage to the private session. It exercises cancellation and executor destruction before the existing display, bus and service tests. The runner requires the Rust completion file and a single ordered `executor-teardown` success marker. The 105-second session budget and isolation rules still apply. The Linux test dependency exercises the version already selected by zbus. Production D-Bus permissions, keyring behavior and notification content are unchanged.

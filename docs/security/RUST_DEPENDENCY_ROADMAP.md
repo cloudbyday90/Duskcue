@@ -1,5 +1,13 @@
 # Rust dependency follow-up
 
+## Phase 8G dependency results and Phase 8H recommendation
+
+The [GTK update](GTK_FIELD_LAYOUT.md) at `8595df7` clears the final yanked package. The six remaining warnings are maintenance notices for rustybuzz, ttf-parser, chrono, zvariant, zvariant_derive and zbus_names. The unfiltered audit found zero vulnerabilities.
+
+Prioritize the **server SVG renderer** next. Only usvg 0.47.0 brings in rustybuzz in the lock. [RustSec recommends a maintained shaping library](https://rustsec.org/advisories/RUSTSEC-2026-0206). The [resvg changelog](https://github.com/linebender/resvg/blob/main/CHANGELOG.md) records a switch to harfrust and skrifa in 0.48. Compare 0.48.1, which limits unrelated rendering changes, with 0.51.0, which also changes resolvers and filter processing and fixes rendering panics. Prefer the current compatible release after confirming compiler support, resource bounds, feature parity and actual output. A direct rustybuzz substitution cannot update usvg's implementation.
+
+Trace the [overlay renderer](../../server/src/services/overlays.rs) and the resolved graph before selecting the upgrade. Keep text and raster support. Exercise text shaping with explicitly supplied test font data, embedded images, transforms, clipping, filters and malformed or oversized input. Verify that external references cannot trigger unintended file or network access. Keep resource limits and the existing real playback and caption gates. Aim for five unfiltered warnings, zero yanks, zero vulnerabilities and zero open Dependabot alerts. The separate ttf-parser notice remains through ab_glyph. Assess the time and D-Bus dependencies independently.
+
 ## Phase 8F dependency results and Phase 8G recommendation
 
 The [server font update](FONT_COMPATIBILITY.md) at `53306dc` pairs ab_glyph 0.2.33 and owned_ttf_parser 0.25.3. All four desktop inventories stayed unchanged. The four server inventories changed only these two versions. The unfiltered audit dropped from eight to seven warnings with no vulnerabilities. The ttf-parser maintenance notice remains separate.

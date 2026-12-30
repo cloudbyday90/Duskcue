@@ -27,3 +27,34 @@ Compared the original lock at `38e9741` with lock blob `a8a63acfef7491d9c60d0c0e
 The [layout fixture](../../clients/desktop/src-tauri/src/desktop_display_tests/layout.rs) uses GTK's public re-export to compare a padded record and the actual widget's two fields with the standard library. An aligned write must leave both neighbors intact. The [GTK template](../../clients/desktop/src-tauri/src/desktop_display_tests/layout.ui) binds two labels. The fixture checks object and parent identity, changes one label, verifies the other and the separator, then verifies that weak references expire. It runs after GTK initialization and before the existing WebKit and tray journey. This is dedicated test coverage of a GTK binding path. Production code and permissions are unchanged.
 
 The [display runner](../../docker/desktop-bus/display.py) checks the per-display layout file and successful child completion. The [host verifier](../../scripts/testing-memory/desktop-bus.mjs) requires all twelve stages once in order. The initial Windows memory sampler returned a CIM error before launching tooling. A new guarded attempt passed all nine harness tests. Linux x64 session `749222a5-a40f-4088-b387-c7506583eb07` compiled field-offset 0.3.8 and passed both layout stages and the ten prior desktop checks. The 56-file digest was `207d25ec35fdbb61626285399d00189a3a48f087d955bce19db2669fcb8fb89c`. The container was removed. The prior AppIndicator deprecation warning remains. Windows desktop passed five tests and strict Clippy.
+
+## Packaging and server checks
+
+All three desktop jobs built and verified debug packages against the [signed implementation](https://github.com/cloudbyday90/Duskcue/commit/8595df72935f5a530fa63991584c8a6b6fcbf613). The [Debian package](https://github.com/cloudbyday90/Duskcue/actions/runs/52787501457/job/163391886536), [Windows NSIS installer](https://github.com/cloudbyday90/Duskcue/actions/runs/52787501457/job/163391886752) and [macOS app](https://github.com/cloudbyday90/Duskcue/actions/runs/52787501457/job/163391886699) all passed bundle and packaged lock checks. GTK runtime coverage applies to Linux x64. The ARM64 desktop evidence covers dependency resolution only. No installer distribution, release signing or notarization was attempted.
+
+The [combined packaging workflow](https://github.com/cloudbyday90/Duskcue/actions/runs/52787501457) failed in two separate mobile jobs. [iOS metadata](https://github.com/cloudbyday90/Duskcue/actions/runs/52787501457/job/163391886289) passed Info.plist and failed at the plutil check of icon JSON. [Android](https://github.com/cloudbyday90/Duskcue/actions/runs/52787501457/job/163391886911) passed 169 tests and failed the relay header and pipelining test with a double completion in rawFetch. Both issues match [Phase 8E](ASYNC_EXECUTOR.md#hosted-packaging). The mobile tree, SDK selection script and workflow are unchanged from `0e0b980`.
+
+The Windows all-target check found zero future-incompatible dependencies. Both strict server Clippy configurations passed. The library passed 1,048 tests with 18 ignored and the separate migration run passed all 23 tests. Tooling passed 63 tests with two Linux-only skips. The PostgreSQL and TCP SSE test emitted exactly one successful result for guard identity `44ef2be8`, including authenticated admission, no-store and retained cleanup.
+
+## Playback regression evidence
+
+The first Windows run (`c7a693be`) passed commands and configuration, then reported a deadline in the [retention suite](../../server/tests/playback_retention.rs) after the household cleanup backlog passed and before the ownership fault group completed. The [fault checks](../../server/tests/support/retention_ownership.rs) contain multiple deadlines. The log does not identify the exact wait or cause. PostgreSQL cleanup succeeded with no OOM kill. Keep this result visible. If it recurs, add stage names to the timeout errors before changing any test or deadline.
+
+The complete Windows repeat (`8a32183f`) passed all 23 tests across twelve groups under the same limits. These included the ownership and pruning faults, long-running viewer renewal, HLS delivery, root shutdown and Stop. Both attempts used the same inputs and confirmed database cleanup.
+
+The [shared web tests](https://github.com/cloudbyday90/Duskcue/actions/runs/52787501424/job/163391887992) passed 582 tests with no Svelte errors or warnings. [Windows WebView2](https://github.com/cloudbyday90/Duskcue/actions/runs/52787501424/job/163391888387), [runtime image smoke](https://github.com/cloudbyday90/Duskcue/actions/runs/52787501354) and [copyright compliance](https://github.com/cloudbyday90/Duskcue/actions/runs/52787501487) passed.
+
+The [browser job](https://github.com/cloudbyday90/Duskcue/actions/runs/52787501424/job/163401958167) reported 174 passes, one flaky test and a separate static pass. All three caption cases and the other required media cases passed without retries. The [HLS seek test](../../clients/web/tests/e2e/playback-annotations.spec.ts) expected 500 ms and recorded 800 ms on the first attempt. Its retry passed. Investigate the slider value at key dispatch during active playback before changing the position assertion. The web client was unchanged.
+
+Verified the hosted archive lengths and SHA-256 digests against GitHub's artifact metadata. Each archive matched `8595df7` and the 929-file Windows source digest `0d299a5924bc823931f000769b8aa2d2ce16c96ae5b14319080cf5e18d5f136d`. Both Linux server jobs passed strict Clippy, the seven overlay and five pinning checks, playback, progressive HTTP and cleanup.
+
+| Server target | Cases passed | Archive SHA-256 |
+| --- | ---: | --- |
+| [Linux x64](https://github.com/cloudbyday90/Duskcue/actions/runs/52787501424/job/163391888135) | 88 | `fa81a2cb100d3cf9227ed62bfd17cd0c7fb320e8a0a1fa72bba98b22ce15a31f` |
+| [Linux ARM64](https://github.com/cloudbyday90/Duskcue/actions/runs/52787501424/job/163391887510) | 87 | `f5ad3e9b88a992c93b68ca91f66f9e3e7b7e253ce0b7a26a6bce82fe233b41f3` |
+
+## Decision and remaining work
+
+Keep field-offset 0.3.8. The baseline, candidate and closing unfiltered audits used 1,712 RustSec advisories at `3231c6234257742c4c9db43aa07cf9eaad7f9279`. The last yank disappeared. All six maintenance warnings remained and the vulnerability count stayed at zero. GitHub reported zero open Dependabot alerts, no open pull requests and no Dependabot branches.
+
+Keep production playback attachment and shared caps off. No release was created. See [artifact cleanup](../operations/DEVELOPMENT_STORAGE.md#december-30-rust-phase-8g-maintenance) and the [Phase 8H SVG recommendation](RUST_DEPENDENCY_ROADMAP.md#phase-8g-dependency-results-and-phase-8h-recommendation).

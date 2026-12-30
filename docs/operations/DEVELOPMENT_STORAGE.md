@@ -1,5 +1,13 @@
 # Development storage maintenance
 
+## December 30 Rust Phase 8G maintenance
+
+The [GTK layout work](../security/GTK_FIELD_LAYOUT.md) produced 13 finished guard records with no memory stops. The peak private process-tree allocation was 0.82 GiB, excluding the Docker VM. One additional preflight blocked on a CIM sampling error. The first Windows playback run hit a retention deadline and the repeat passed. Both released their databases. Desktop and SSE cleanup passed. No active guard or owned test container remained.
+
+Verified 56 source hashes and the generated ignore file against the desktop run before removing the isolated copy (692,165 bytes). Recorded the Linux results and checked both GitHub archive digests before deleting the local downloads (148,840,827 bytes). Kept the receipts, manifests, failure logs, compiler outputs and media fixtures.
+
+Checked running and stopped container references. Retained the current desktop image `1c7aa5225772` and both images tied for the second newest timestamp, `47a8a369b5a3` and `563d0cc1d63d`. No global prune, volume change or service restart occurred. Host free space moved from 1,268.30 to 1,267.34 GiB over the full build and cleanup interval, including concurrent host activity.
+
 ## December 30 Rust Phase 8F maintenance
 
 All 15 guarded runs for [server font compatibility](../security/FONT_COMPATIBILITY.md) completed without a memory stop. The peak process-tree private allocation was 7.22 GiB during Windows playback. The private desktop, SSE and playback checks released their containers. No active guard or owned test container remained.

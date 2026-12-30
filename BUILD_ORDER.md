@@ -10,11 +10,15 @@ This document defines the implementation sequence for Duskcue. Each phase is dep
 
 Follow the Research → Document → Implement methodology in [CONTEXT.md](CONTEXT.md). Before finalizing a feature or domain design, resolve open decisions through [Design review with grill-me](CONTEXT.md#design-review-with-grill-me). Start with `$grill-me` and the phase or plan to examine, or load the [local skill](.agents/skills/grill-me/SKILL.md) directly. Record the confirmed decisions in that phase's authoritative documents before implementing them. Continue already agreed work without repeating settled questions unless new evidence changes the design.
 
+## December 30 Linux GTK field layout, Phase 8G
+
+Completed on main in signed commit `8595df7`. [GTK layout checks](docs/security/GTK_FIELD_LAYOUT.md) qualify field-offset 0.3.8 on Linux x64 under X11 and Wayland. All twelve desktop stages, all three desktop packages and both hosted Linux server targets passed. Windows playback passed on a complete repeat. Track the [retention deadline and browser seek retry](docs/security/GTK_FIELD_LAYOUT.md#playback-regression-evidence) and the [two existing mobile failures](docs/security/GTK_FIELD_LAYOUT.md#packaging-and-server-checks) separately. The audit found zero yanks, six maintenance warnings and zero vulnerabilities. See [storage maintenance](docs/operations/DEVELOPMENT_STORAGE.md#december-30-rust-phase-8g-maintenance). No release.
+
+**Next goal** — Phase 8H, [server SVG shaping](docs/security/RUST_DEPENDENCY_ROADMAP.md#phase-8g-dependency-results-and-phase-8h-recommendation). Compare compatible resvg and usvg upgrades that remove rustybuzz. Qualify rendering, external resource handling and input bounds. Repeat the regression and security gates under unchanged limits. Target five maintenance warnings, zero yanks, zero vulnerabilities and no open Dependabot alerts. Keep production playback attachment and shared caps off.
+
 ## December 30 server font compatibility, Phase 8F
 
 Completed on main in signed commit `53306dc`. The [font compatibility checks](docs/security/FONT_COMPATIBILITY.md) qualify ab_glyph 0.2.33 with owned_ttf_parser 0.25.3. Only these two server dependencies changed. The same 61 overlay tests passed under both locks. Windows playback and both hosted Linux architectures passed. Three real caption tests passed without retries. Keep the [Live TV form retry](docs/security/FONT_COMPATIBILITY.md#browser-captions-and-outcome) visible for separate investigation. The unfiltered audit found zero vulnerabilities and seven warnings. See [storage maintenance](docs/operations/DEVELOPMENT_STORAGE.md#december-30-rust-phase-8f-maintenance). No release.
-
-**Next goal** — Phase 8G, [GTK field layout](docs/security/RUST_DEPENDENCY_ROADMAP.md#phase-8f-dependency-results-and-phase-8g-recommendation). Qualify field-offset 0.3.8, the replacement for the last yanked package. Verify widget layout, alignment, desktop integration, packaging and the existing regression gates. Target six maintenance warnings and zero vulnerabilities. Preserve resource limits and keep production playback attachment and shared caps off.
 
 ## December 30 Linux desktop executor teardown, Phase 8E
 
