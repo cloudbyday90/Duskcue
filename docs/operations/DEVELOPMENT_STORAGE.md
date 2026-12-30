@@ -1,5 +1,13 @@
 # Development storage maintenance
 
+## December 30 Rust Phase 8E maintenance
+
+[Linux desktop executor work](../security/ASYNC_EXECUTOR.md) produced 16 guarded run records with zero memory stops. Peak private process-tree memory was 0.99 GiB. This excludes the Docker VM. The guard stopped one desktop attempt on a telemetry deadline. The repeat passed. All four Windows playback attempts confirmed database cleanup. The desktop, SSE and playback containers and the active marker were gone at close.
+
+Verified the two hosted archive digests and retained their compact results before removing the local downloads (148,788,271 bytes). Removed two isolated desktop copies (1,376,600 bytes) after verifying each of the 54 source hashes, the generated Docker ignore file and container cleanup. Checked all running and stopped container references and removed unreferenced desktop test images `c6655289a652` and `3649f970fe5c`. Kept the two newest images `563d0cc1d63d` and `7c138c23991b`, compiler outputs, fixtures, manifests, failure logs and test receipts.
+
+Free space on the host measured 1,287.20 GiB before work and 1,284.63 GiB after cleanup. Other jobs ran concurrently. These readings do not measure physical Docker savings. No service restart, global prune, volume change or other-project cleanup occurred.
+
 ## December 29 Rust Phase 8D maintenance
 
 The [pin projection work](../security/PIN_PROJECTION.md) recorded 16 guarded runs and zero memory stops. Peak private process-tree memory reached 7.24 GiB during the full Windows playback repeat. One initial workflow could not unlink its marker after test completion. The normal guard recovered it after owner exit. Both playback runs confirmed database cleanup, and the authenticated SSE and Linux desktop containers were gone. No owned container or active marker remained.

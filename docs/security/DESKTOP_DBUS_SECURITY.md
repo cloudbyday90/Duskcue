@@ -1,5 +1,9 @@
 # Linux desktop D-Bus security
 
+## December 30 Phase 8E executor lifecycle
+
+The [Linux desktop executor check](ASYNC_EXECUTOR.md) adds a tenth required stage to the private session. It exercises cancellation and executor destruction before the existing display, bus and service tests. The runner requires the Rust completion file and a single ordered `executor-teardown` success marker. The 105-second session budget and isolation rules still apply. The Linux test dependency exercises the version already selected by zbus. Production D-Bus permissions, keyring behavior and notification content are unchanged.
+
 ## December 29 Phase 8C security follow-up
 
 The closing audit for [validation compatibility](VALIDATION_MACROS.md) fetched RustSec revision `55fbfd2` with two additional advisories. Neither package changed in the validation update. RUSTSEC-2026-0740 covers [zbus message and connection handling](https://github.com/z-galaxy/zbus/pull/2272), and RUSTSEC-2026-0741 covers [zvariant allocation and conversion failures](https://github.com/z-galaxy/zbus/pull/2273). The new inventory reports both as vulnerabilities in the prior desktop lock.

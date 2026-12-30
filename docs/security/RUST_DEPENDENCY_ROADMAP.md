@@ -1,5 +1,13 @@
 # Rust dependency follow-up
 
+## Phase 8E dependency results and Phase 8F recommendation
+
+[Linux executor teardown](ASYNC_EXECUTOR.md) at `0e0b980` replaces yanked async-executor 1.14.0 with 1.14.1. Only the Linux desktop inventories changed. The unfiltered audit fell from nine to eight warnings, with zero vulnerabilities. The remaining yanks are field-offset 0.3.6 and owned_ttf_parser 0.25.1.
+
+Next, qualify **ab_glyph 0.2.33 and owned_ttf_parser 0.25.3 together**. The [parser changelog](https://github.com/alexheretic/owned-ttf-parser/blob/main/CHANGELOG.md) explains why 0.25.2 removed the public face field. Moving the face could leave subtables unsafe to use. Version 0.25.3 adds an accessor. The locked ab_glyph 0.2.32 reads the old field directly in `src/ttfp.rs`. [Version 0.2.33](https://github.com/alexheretic/ab-glyph/blob/main/glyph/CHANGELOG.md) requires the new parser. Updating the parser alone risks breaking that caller.
+
+Limit changes to the pair and check the four server and four desktop inventories before and after. Test [overlay rendering](../../server/src/services/overlays.rs) with the bundled font, missing glyphs, strokes and malformed input. Verify caption display in real playback, then repeat the locked builds, cleanup and security gates. Target seven unfiltered warnings, no new advisory or exclusion, zero vulnerabilities and zero open alerts. Keep the separate ttf-parser maintenance notice visible. Leave the GTK field-offset change for independent layout and desktop qualification.
+
 ## Phase 8D dependency results and Phase 8E recommendation
 
 [Pin projection and cancellation](PIN_PROJECTION.md) at `bb4f4a4` moves pin-project-lite from 0.2.17 to 0.2.19. The eight resolved inventories changed only that version. On the same advisory database the unfiltered warning count dropped from ten to nine, with zero vulnerabilities. Six unmaintained packages remain. The three remaining yanks are async-executor, field-offset and owned_ttf_parser.

@@ -10,11 +10,15 @@ This document defines the implementation sequence for Duskcue. Each phase is dep
 
 Follow the Research → Document → Implement methodology in [CONTEXT.md](CONTEXT.md). Before finalizing a feature or domain design, resolve open decisions through [Design review with grill-me](CONTEXT.md#design-review-with-grill-me). Start with `$grill-me` and the phase or plan to examine, or load the [local skill](.agents/skills/grill-me/SKILL.md) directly. Record the confirmed decisions in that phase's authoritative documents before implementing them. Continue already agreed work without repeating settled questions unless new evidence changes the design.
 
+## December 30 Linux desktop executor teardown, Phase 8E
+
+Completed on main in signed commit `0e0b980`. [Executor teardown](docs/security/ASYNC_EXECUTOR.md) replaces yanked async-executor 1.14.0 with 1.14.1 and verifies pending cancellation, destruction and reuse in the private desktop session. Ten Linux desktop checks and all three Tauri packages passed. The unfiltered audit found zero vulnerabilities and eight warnings. Hosted playback passed on both Linux architectures. The full Windows run passed after [three readiness failures](docs/security/ASYNC_EXECUTOR.md#windows-playback). Keep those observations and the [two existing mobile failures](docs/security/ASYNC_EXECUTOR.md#hosted-packaging) visible. See [storage maintenance](docs/operations/DEVELOPMENT_STORAGE.md#december-30-rust-phase-8e-maintenance). No release.
+
+**Next goal** — Phase 8F, [server font compatibility](docs/security/RUST_DEPENDENCY_ROADMAP.md#phase-8e-dependency-results-and-phase-8f-recommendation). Qualify ab_glyph 0.2.33 with owned_ttf_parser 0.25.3. Verify overlay and caption rendering, compare target graphs and repeat the unfiltered audit and regression gates. Target seven warnings and zero vulnerabilities. Keep resource limits unchanged, production playback attachment and shared caps off.
+
 ## December 29 pin projection and cancellation, Phase 8D
 
 Completed on main in signed commit `bb4f4a4`. The [pin projection checks](docs/security/PIN_PROJECTION.md) cover in-place destruction, cancellation during a timer wait, HTTP shutdown ownership, interrupted reads and SSE wakeup. Only pin-project-lite changed, from 0.2.17 to 0.2.19. All eight inventories matched apart from this version. The unfiltered audit found zero vulnerabilities and nine existing warnings. Windows playback passed the full repeat, both hosted Linux architectures passed and desktop checks passed. Keep the [zero-row pruning observation](docs/security/PIN_PROJECTION.md#windows-playback-reliability) and the two browser retries visible for reliability follow-up. See [storage maintenance](docs/operations/DEVELOPMENT_STORAGE.md#december-29-rust-phase-8d-maintenance). No release.
-
-**Next goal** — Phase 8E, [async-executor teardown](docs/security/RUST_DEPENDENCY_ROADMAP.md#phase-8d-dependency-results-and-phase-8e-recommendation). Qualify 1.14.1 against the Linux desktop zbus feature graph. Verify bounded cancellation, shutdown, bus loss, alerts and the existing regression gates. Keep resource limits unchanged, production playback attachment and shared caps off.
 
 ## December 29 validation macro compatibility, Phase 8C
 
