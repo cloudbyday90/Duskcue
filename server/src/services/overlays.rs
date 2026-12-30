@@ -1011,6 +1011,10 @@ fn estimate_overlay_width(o: &ResolvedOverlay) -> u32 {
 mod tests {
     use super::*;
 
+    mod fonts;
+
+    const INTER: &[u8] = include_bytes!("../../assets/fonts/Inter-Regular.ttf");
+
     fn make_blank(w: u32, h: u32, color: Rgba<u8>) -> RgbaImage {
         ImageBuffer::from_pixel(w, h, color)
     }
@@ -1908,33 +1912,6 @@ mod tests {
         assert_eq!(glyphs.len(), 3);
     }
 
-    // ---- FontRegistry::scan_dir ----
-
-    #[test]
-    fn scan_dir_loads_ttf_files() {
-        let dir = std::env::temp_dir().join("duskcue_overlay_font_test");
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        let font_bytes = include_test_font();
-        std::fs::write(dir.join("TestFont.ttf"), font_bytes).unwrap();
-        let registry = FontRegistry::scan_dir(&dir);
-        assert_eq!(registry.len(), 1);
-        assert!(registry.resolve("testfont").is_some());
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn scan_dir_ignores_non_font_files() {
-        let dir = std::env::temp_dir().join("duskcue_overlay_font_ignore_test");
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        std::fs::write(dir.join("readme.txt"), b"not a font").unwrap();
-        std::fs::write(dir.join("image.png"), b"not a font either").unwrap();
-        let registry = FontRegistry::scan_dir(&dir);
-        assert!(registry.is_empty());
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
     #[test]
     fn scan_dir_missing_directory_returns_empty() {
         let registry = FontRegistry::scan_dir(Path::new("/nonexistent/path/that/does/not/exist"));
@@ -1944,11 +1921,6 @@ mod tests {
     // ---- Test font ----
 
     fn include_test_font() -> Vec<u8> {
-        minimal_ttf_bytes()
-    }
-
-    fn minimal_ttf_bytes() -> Vec<u8> {
-        let font_data = include_bytes!("../../assets/fonts/Inter-Regular.ttf");
-        font_data.to_vec()
+        INTER.to_vec()
     }
 }

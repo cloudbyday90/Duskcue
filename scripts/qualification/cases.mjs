@@ -16,6 +16,13 @@ export const REQUIRED_MANAGED_CASES = Object.freeze([
 
 export const PRODUCER_CASE = 'services::transcoding::arguments::tests::real_audio_first_default_description_and_selected_srt_decode_through_production_arguments';
 export const REQUIRED_UNIT_CASES = Object.freeze([
+    'services::overlays::tests::fonts::owned_font_round_trip_preserves_outlines_and_stroke',
+    'services::overlays::tests::fonts::scan_dir_skips_malformed_fonts_and_keeps_valid_family',
+    'services::overlays::tests::composite_text_overlay_renders_pixels',
+    'services::overlays::tests::composite_text_overlay_with_backdrop',
+    'services::overlays::tests::composite_text_overlay_without_font_errors',
+    'services::overlays::tests::render_svg_basic',
+    'services::overlays::tests::render_svg_invalid_returns_error',
     'services::runtime::pin_tests::joined_result_survives_in_place_destruction',
     'services::runtime::pin_tests::failed_join_drops_pending_work_and_preserves_http_and_io_ownership',
     'services::scheduler::cancellation_tests::cancellation_after_pending_timer_releases_handler_once',
