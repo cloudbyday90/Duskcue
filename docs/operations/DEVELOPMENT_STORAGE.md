@@ -1,5 +1,13 @@
 # Development storage maintenance
 
+## December 30 Rust Phase 8F maintenance
+
+All 15 guarded runs for [server font compatibility](../security/FONT_COMPATIBILITY.md) completed without a memory stop. The peak process-tree private allocation was 7.22 GiB during Windows playback. The private desktop, SSE and playback checks released their containers. No active guard or owned test container remained.
+
+Verified the hosted digests and saved compact results before removing the two local archives (148,839,604 bytes). Removed the isolated desktop source copy (688,300 bytes) after checking its 54 file hashes, generated ignore file and cleanup receipt. Checked running and stopped containers before removing the older unreferenced desktop image `7c138c23991b`. Retained the two newest distinct images `47a8a369b5a3` and `563d0cc1d63d`.
+
+The package-scoped Cargo preview covered 32,724 files and 218.2 GiB including reusable compiler outputs. Retained these, media fixtures, logs and manifests. No service restart, global prune or volume change occurred. Free host space moved from 1,284.59 to 1,268.28 GiB across the interval. This includes rebuilds and concurrent activity and does not measure Docker reclamation.
+
 ## December 30 Rust Phase 8E maintenance
 
 [Linux desktop executor work](../security/ASYNC_EXECUTOR.md) produced 16 guarded run records with zero memory stops. Peak private process-tree memory was 0.99 GiB. This excludes the Docker VM. The guard stopped one desktop attempt on a telemetry deadline. The repeat passed. All four Windows playback attempts confirmed database cleanup. The desktop, SSE and playback containers and the active marker were gone at close.

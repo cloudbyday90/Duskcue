@@ -10,11 +10,15 @@ This document defines the implementation sequence for Duskcue. Each phase is dep
 
 Follow the Research → Document → Implement methodology in [CONTEXT.md](CONTEXT.md). Before finalizing a feature or domain design, resolve open decisions through [Design review with grill-me](CONTEXT.md#design-review-with-grill-me). Start with `$grill-me` and the phase or plan to examine, or load the [local skill](.agents/skills/grill-me/SKILL.md) directly. Record the confirmed decisions in that phase's authoritative documents before implementing them. Continue already agreed work without repeating settled questions unless new evidence changes the design.
 
+## December 30 server font compatibility, Phase 8F
+
+Completed on main in signed commit `53306dc`. The [font compatibility checks](docs/security/FONT_COMPATIBILITY.md) qualify ab_glyph 0.2.33 with owned_ttf_parser 0.25.3. Only these two server dependencies changed. The same 61 overlay tests passed under both locks. Windows playback and both hosted Linux architectures passed. Three real caption tests passed without retries. Keep the [Live TV form retry](docs/security/FONT_COMPATIBILITY.md#browser-captions-and-outcome) visible for separate investigation. The unfiltered audit found zero vulnerabilities and seven warnings. See [storage maintenance](docs/operations/DEVELOPMENT_STORAGE.md#december-30-rust-phase-8f-maintenance). No release.
+
+**Next goal** — Phase 8G, [GTK field layout](docs/security/RUST_DEPENDENCY_ROADMAP.md#phase-8f-dependency-results-and-phase-8g-recommendation). Qualify field-offset 0.3.8, the replacement for the last yanked package. Verify widget layout, alignment, desktop integration, packaging and the existing regression gates. Target six maintenance warnings and zero vulnerabilities. Preserve resource limits and keep production playback attachment and shared caps off.
+
 ## December 30 Linux desktop executor teardown, Phase 8E
 
 Completed on main in signed commit `0e0b980`. [Executor teardown](docs/security/ASYNC_EXECUTOR.md) replaces yanked async-executor 1.14.0 with 1.14.1 and verifies pending cancellation, destruction and reuse in the private desktop session. Ten Linux desktop checks and all three Tauri packages passed. The unfiltered audit found zero vulnerabilities and eight warnings. Hosted playback passed on both Linux architectures. The full Windows run passed after [three readiness failures](docs/security/ASYNC_EXECUTOR.md#windows-playback). Keep those observations and the [two existing mobile failures](docs/security/ASYNC_EXECUTOR.md#hosted-packaging) visible. See [storage maintenance](docs/operations/DEVELOPMENT_STORAGE.md#december-30-rust-phase-8e-maintenance). No release.
-
-**Next goal** — Phase 8F, [server font compatibility](docs/security/RUST_DEPENDENCY_ROADMAP.md#phase-8e-dependency-results-and-phase-8f-recommendation). Qualify ab_glyph 0.2.33 with owned_ttf_parser 0.25.3. Verify overlay and caption rendering, compare target graphs and repeat the unfiltered audit and regression gates. Target seven warnings and zero vulnerabilities. Keep resource limits unchanged, production playback attachment and shared caps off.
 
 ## December 29 pin projection and cancellation, Phase 8D
 

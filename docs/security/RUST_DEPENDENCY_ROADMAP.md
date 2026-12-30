@@ -1,5 +1,15 @@
 # Rust dependency follow-up
 
+## Phase 8F dependency results and Phase 8G recommendation
+
+The [server font update](FONT_COMPATIBILITY.md) at `53306dc` pairs ab_glyph 0.2.33 and owned_ttf_parser 0.25.3. All four desktop inventories stayed unchanged. The four server inventories changed only these two versions. The unfiltered audit dropped from eight to seven warnings with no vulnerabilities. The ttf-parser maintenance notice remains separate.
+
+Next qualify **field-offset 0.3.8**. The Cargo index marks 0.3.6 and 0.3.7 yanked. Version 0.3.8 is available and requires Rust 1.87. Only the Linux GNU desktop graphs resolve it through GTK 0.19.0. GTK uses field offsets in widget subclass template binding. The [maintainer's API documentation](https://docs.rs/field-offset/latest/field_offset/struct.FieldOffset.html) describes alignment checks before forming references.
+
+Use a precise update after refreshing the index. Review the removed build dependency on rustc_version and any resulting graph changes. Check field alignment and round-trip access through the public API on an ordinary aligned structure. Exercise the existing GTK display, tray and D-Bus fixtures, verify the desktop packages and repeat the security and playback gates. A focused update limits the scope of any layout regression. Replacing the GTK stack would change multiple client dependencies and the native window integration.
+
+Target zero yanked packages, six remaining maintenance warnings and no vulnerabilities or open Dependabot alerts. Keep the resource budgets and production playback settings intact. Review the remaining maintenance notices individually after the last yank clears.
+
 ## Phase 8E dependency results and Phase 8F recommendation
 
 [Linux executor teardown](ASYNC_EXECUTOR.md) at `0e0b980` replaces yanked async-executor 1.14.0 with 1.14.1. Only the Linux desktop inventories changed. The unfiltered audit fell from nine to eight warnings, with zero vulnerabilities. The remaining yanks are field-offset 0.3.6 and owned_ttf_parser 0.25.1.

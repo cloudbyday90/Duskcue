@@ -42,3 +42,26 @@ The [Linux inventory](../../scripts/qualification/cases.mjs) requires seven exac
 On Windows the original lock and candidate each passed the same 61 distinct overlay tests, including the seven required Linux selectors. The test tooling passed 63 cases with two Linux-only skips, and all nine desktop harness checks passed. Windows desktop passed five tests and strict Clippy. The [private Linux x64 desktop session](DESKTOP_DBUS_SECURITY.md) passed all ten stages on the changed workspace lock and removed its container. Its 54-file input digest was `86b865d34086b56e70bcbc574b848d4980f4eac766451072561a28ed968f9c6f` and the run ID was `bf4e5ccf-cd90-4c8c-8756-e437b3d65c3a`.
 
 On the same 1,712-advisory RustSec database at `3231c623`, the unfiltered audit reported zero vulnerabilities before and after. The warnings fell from eight to seven. Only the owned_ttf_parser yank disappeared. Six unmaintained packages and the field-offset yank remain.
+
+## Server regression results
+
+The [signed implementation](https://github.com/cloudbyday90/Duskcue/commit/53306dc02d3762252efd15d2316692ac21091e94) passed the Windows all-target check with zero future-incompatible dependencies. Normal and playback-qualification Clippy passed with warnings denied. The server library passed 1,048 tests with 18 ignored. All 23 migration tests passed in the separate run. SSE emitted exactly one positive result for guard identity `d528c6d4`, confirming authenticated TCP, no-store and retained cleanup against PostgreSQL.
+
+Windows playback run `647ff25f-6849-4fe2-9af5-da26226f8ca0` passed all 23 tests in 12 groups on the first attempt with PostgreSQL 18 and FFmpeg 8.1.2. This covers commands, recovery, retention, direct and HLS delivery, worker termination, shutdown and Stop. Database cleanup completed with no OOM kill. This run did not reproduce the [earlier lock timeouts](ASYNC_EXECUTOR.md#windows-playback). The reliability investigation remains separate.
+
+Both hosted Linux musl archives matched the exact implementation commit, the GitHub archive digests and the Windows 927-file server digest `60c9b093ee27df95ae7193e8e3ef4b2f68e3c8cce220d6a08bdd59196ff02680`. Verified Rust 1.96.0, strict lint, media production, progressive HTTP, SQL and cleanup. Each archive contained separate passing logs for all seven overlay cases and the five prior cancellation checks. The result counts include these cases.
+
+| Platform | Verified cases | Archive SHA-256 |
+| --- | ---: | --- |
+| [Linux x64](https://github.com/cloudbyday90/Duskcue/actions/runs/52765703980/job/163317415941) | 88 | `f9847f0ef3dfacababc0eb9f83d755ae846b62e375767b34bc9e09bcf782b8de` |
+| [Linux ARM64](https://github.com/cloudbyday90/Duskcue/actions/runs/52765703980/job/163317415882) | 87 | `63c330d28a95a5ffbcfe46e76fc9a789a6dad9cb76f5c7fbaaaf9a223bb1d5fa` |
+
+## Browser captions and outcome
+
+All five [hosted playback jobs](https://github.com/cloudbyday90/Duskcue/actions/runs/52765703980) passed. This includes Windows WebView2 and 582 shared web tests with zero Svelte errors or warnings. [Chromium](https://github.com/cloudbyday90/Duskcue/actions/runs/52765703980/job/163329223005) verified the actual burned caption band with transport controls and disclosures, on short screens, and beneath Up next through Cancel. All three caption cases passed with zero skips or retries. The separate keyboard navigation check for the compiled desktop fallback passed.
+
+Chromium reported 174 passes and one flaky case. The [Live TV target-change test](../../clients/web/tests/e2e/live-tv-management.spec.ts) timed out after 30 seconds waiting for Discard changes in the review dialog. It passed on the first retry in 1.8 seconds. Investigate dialog state after Escape and selection clearing separately. The web client and its tests were unchanged.
+
+[Docker validation](https://github.com/cloudbyday90/Duskcue/actions/runs/52765704182) and [copyright compliance](https://github.com/cloudbyday90/Duskcue/actions/runs/52765704043) passed. Client packaging was outside this server change's workflow paths. The prior [mobile packaging failures](ASYNC_EXECUTOR.md#hosted-packaging) remain separate.
+
+Keep the paired update. The closing unfiltered audit reproduced all seven candidate warnings and zero vulnerabilities. GitHub reported no open Dependabot alerts, open pull requests or Dependabot branches. Production playback attachment and shared caps stayed off. No release was created. See [artifact cleanup](../operations/DEVELOPMENT_STORAGE.md#december-30-rust-phase-8f-maintenance) and the [next dependency goal](RUST_DEPENDENCY_ROADMAP.md#phase-8f-dependency-results-and-phase-8g-recommendation).
