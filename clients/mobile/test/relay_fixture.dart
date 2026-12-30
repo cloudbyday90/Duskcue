@@ -22,27 +22,41 @@ Future<void> eventually(bool Function() predicate) async {
   }
 }
 
+bool isHeaderRejection(Object error, int sent, int received) {
+  if (sent <= 8192 || received != 0 || error is! SocketException) return false;
+  final code = error.osError?.errorCode;
+  return (Platform.isLinux && code == 104) ||
+      (Platform.isMacOS && code == 54) ||
+      (Platform.isWindows && code == 10054);
+}
+
 Future<String> rawFetch(
   Uri uri, {
   String? request,
+  bool oversizedHeader = false,
   Duration timeout = const Duration(seconds: 15),
 }) async {
+  final bytes = ascii.encode(
+    request ??
+        'GET ${uri.path} HTTP/1.1\r\nHost: ${uri.host}:${uri.port}\r\n\r\n',
+  );
   final socket = await Socket.connect(uri.host, uri.port);
   final result = <int>[];
-  final done = Completer<void>();
-  socket.listen(
-    result.addAll,
-    onDone: done.complete,
-    onError: done.completeError,
-  );
-  socket.add(
-    ascii.encode(
-      request ??
-          'GET ${uri.path} HTTP/1.1\r\nHost: ${uri.host}:${uri.port}\r\n\r\n',
-    ),
-  );
+  final failures = <(Object, StackTrace)>[];
+  void record(Object error, StackTrace stack) => failures.add((error, stack));
+  final writes = socket.done.then<void>((_) {}, onError: record);
+  final reads = socket.handleError(record).forEach(result.addAll);
   try {
-    await done.future.timeout(timeout);
+    socket.add(bytes);
+    await reads.timeout(timeout);
+    await socket.close().then<void>((_) {}, onError: record);
+    await writes;
+    for (final (error, stack) in failures) {
+      if (!oversizedHeader ||
+          !isHeaderRejection(error, bytes.length, result.length)) {
+        Error.throwWithStackTrace(error, stack);
+      }
+    }
     return latin1.decode(result);
   } finally {
     socket.destroy();

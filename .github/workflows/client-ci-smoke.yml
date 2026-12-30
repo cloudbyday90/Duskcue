@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - .github/workflows/client-ci-smoke.yml
+      - scripts/ci/android-sdk.sh
+      - scripts/ci/android-sdk.test.sh
       - docker-compose.yml
       - docs/api/**
       - docs/branding/assets/store/android-tv/**
@@ -41,6 +43,8 @@ on:
     branches: [main]
     paths:
       - .github/workflows/client-ci-smoke.yml
+      - scripts/ci/android-sdk.sh
+      - scripts/ci/android-sdk.test.sh
       - docker-compose.yml
       - docs/api/**
       - docs/branding/assets/store/android-tv/**
@@ -108,6 +112,9 @@ jobs:
 
       - name: Verify shared client contracts
         run: node scripts/verify-client-contracts.mjs
+
+      - name: Verify SDK discovery and error handling
+        run: bash scripts/ci/android-sdk.test.sh
 
       - name: Verify binding generation readiness
         run: node scripts/verify-client-bindings.mjs
@@ -200,9 +207,7 @@ jobs:
           java-version: '17'
 
       - name: Install Android SDK packages
-        run: |
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager "platforms;android-36" "build-tools;36.0.0"
+        run: bash scripts/ci/android-sdk.sh
 
       - name: Verify Android TV contract and conformance fixtures
         run: |
@@ -224,7 +229,7 @@ jobs:
       - name: Run Android TV unit, lint, and debug build checks
         working-directory: clients/tv/android
         run: |
-          chmod +x gradlew
+          chmod +x gradlew ../../mobile/android/gradlew
           ./gradlew --no-daemon --max-workers=2 --stacktrace :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
 
       - name: Upload Android TV debug evidence
@@ -256,14 +261,12 @@ jobs:
           java-version: '17'
 
       - name: Install Android SDK packages
-        run: |
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager "platforms;android-36" "build-tools;36.0.0"
+        run: bash scripts/ci/android-sdk.sh
 
       - name: Build Android TV debug APK
         working-directory: clients/tv/android
         run: |
-          chmod +x gradlew
+          chmod +x gradlew ../../mobile/android/gradlew
           ./gradlew --no-daemon --max-workers=2 --stacktrace :app:assembleDebug
 
       - name: Enable emulator virtualization
@@ -296,9 +299,7 @@ jobs:
           java-version: '17'
 
       - name: Install Android SDK packages
-        run: |
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager "platforms;android-36" "build-tools;36.0.0"
+        run: bash scripts/ci/android-sdk.sh
 
       - name: Verify Fire TV target isolation
         run: node scripts/verify-fire-tv-target.mjs
@@ -306,7 +307,7 @@ jobs:
       - name: Run Fire TV unit, lint, and debug build checks
         working-directory: clients/tv/fire
         run: |
-          chmod +x gradlew
+          chmod +x gradlew ../../mobile/android/gradlew
           ./gradlew --no-daemon --max-workers=2 --stacktrace :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
 
       - name: Upload Fire TV debug evidence

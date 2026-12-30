@@ -36,6 +36,14 @@ Workflow security posture:
 - Flutter SDK installed from Flutter's official release manifests instead of an unpinned setup action
 - No signing secrets, keystores, provisioning profiles, notarization credentials, Firebase credentials, APNs keys, or store API tokens are used in PR packaging smoke
 
+## December 30 client CI repair
+
+The [baseline Android and iOS jobs](https://github.com/cloudbyday90/Duskcue/actions/runs/52855533207) exposed two separate fixture problems. All three desktop builds passed. Retain the [existing test and TV gates](CLIENT_CI_SMOKE_HARNESS.md), permission boundaries, dependency pins and job deadlines.
+
+- Keep property-list lint on Info.plist. Validate [Apple's app icon JSON](https://developer.apple.com/library/archive/documentation/Xcode/Reference/xcode_ref-Asset_Catalog_Format/AppIconType.html) with the existing Node runtime. Check metadata, unique slots and required scaffold entries. This catches structural errors beyond syntax. The catalog still has no image files, and the project lacks a native Runner target. Simulator, artwork and signing qualification remain separate.
+- The [relay tests](ANDROID_RELAY_QUALIFICATION.md) exercise a deliberate disconnect beyond 8 KiB. On Linux, a peer closing with unread bytes can reset the connection. Dart can report [stream errors followed by completion](https://api.dart.dev/dart-async/Stream/listen.html). Observe the input and output errors without completing a future twice. Permit a reset only for the oversized refusal with no received bytes. Retain assertions on upstream dispatch and late pipelining. Normal, partial, timeout and other failures stay visible. Production relay code and deadlines stay unchanged.
+- [Flutter integration tests](https://docs.flutter.dev/testing/integration-tests) need an actual target. Use a single disposable Android device on the [accelerated hosted Linux runner](https://docs.github.com/en/actions/reference/runners/github-hosted-runners), using the existing [pinned emulator action](https://github.com/ReactiveCircus/android-emulator-runner/blob/c9c93e6ba9c4194322e114c40970d5983d9a07cc/action.yml). The extra boot and image download cost buys real production-flavor startup evidence before the separate debug and release build checks. No new publishing privileges, automatic test retries or device credentials.
+
 ## Desktop Packaging
 
 Current package identity:

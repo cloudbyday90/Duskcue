@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - .github/workflows/client-packaging.yml
+      - scripts/ci/app-icons.test.mjs
       - scripts/ci/verify-desktop-bundle.ps1
       - clients/desktop/**
       - clients/mobile/**
@@ -17,6 +18,7 @@ on:
     branches: [main]
     paths:
       - .github/workflows/client-packaging.yml
+      - scripts/ci/app-icons.test.mjs
       - scripts/ci/verify-desktop-bundle.ps1
       - clients/desktop/**
       - clients/mobile/**
@@ -134,9 +136,26 @@ jobs:
         working-directory: clients/mobile
         run: flutter test
 
+      - name: Enable runner group access to hardware acceleration
+        run: |
+          test -c /dev/kvm
+          if [[ ! -r /dev/kvm || ! -w /dev/kvm ]]; then
+            sudo chgrp "$(id -gn)" /dev/kvm
+            sudo chmod g+rw /dev/kvm
+          fi
+
       - name: Run mobile integration smoke test
-        working-directory: clients/mobile
-        run: flutter test integration_test/app_smoke_test.dart --flavor production
+        uses: ReactiveCircus/android-emulator-runner@c9c93e6ba9c4194322e114c40970d5983d9a07cc
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          cores: 2
+          ram-size: 2560M
+          emulator-port: 5554
+          disable-animations: true
+          working-directory: clients/mobile
+          script: flutter test integration_test/app_smoke_test.dart --flavor production -d emulator-5554
 
       - name: Build Android debug APK
         working-directory: clients/mobile
@@ -173,7 +192,7 @@ jobs:
       - name: Validate iOS metadata
         run: |
           plutil -lint clients/mobile/ios/Runner/Info.plist
-          plutil -lint clients/mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/Contents.json
+          node --max-old-space-size=64 --test --test-concurrency=1 scripts/ci/app-icons.test.mjs
 
       - name: Resolve Flutter dependencies
         working-directory: clients/mobile

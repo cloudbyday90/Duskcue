@@ -23,6 +23,12 @@ node scripts/client-smoke-harness.mjs --run
 
 The run mode creates deterministic representative media under `media/`, starts `docker compose up -d` with `DUSKCUE_HOST_BIND=127.0.0.1` and `DUSKCUE_PORT=48027`, waits for `/health/ready`, probes `/health/live` and `/api/v1/events`, runs the shared Phase 16d contract/conformance verifiers, and tears the compose deployment down unless `--keep` is passed.
 
+## December 30 Android SDK discovery
+
+Both TV conformance jobs in [run 52855533288](https://github.com/cloudbyday90/Duskcue/actions/runs/52855533288) failed before Gradle with exit 127. The [actual hosted image](https://github.com/actions/runner-images/blob/ubuntu26/20261214.36/images/ubuntu/Ubuntu2604-Readme.md) includes the SDK. Its [provisioning script](https://github.com/actions/runner-images/blob/ubuntu26/20261214.36/images/ubuntu/scripts/build/install-android-sdk.sh) uses the absolute command-line tools path. The project launchers also delegate to the shared mobile Gradle wrapper, which Git checks out without execute permission.
+
+Use one Bash setup step on the two TV lanes and the optional TV emulator lane. Resolve the [Android SDK root](https://developer.android.com/tools/variables?authuser=0000), require agreement when both variables are set, and run the installed [sdkmanager](https://developer.android.com/tools/sdkmanager?authuser=111) with that explicit root. Keep license failures visible even when the input producer exits on a closed pipe. Verify API 36 and Build Tools 36.0.0 and enable the delegated wrapper before running the existing Gradle checks. This avoids a new SDK installer and tool download trust path. A missing or inconsistent SDK must fail setup. Keep the two worker ceiling, evidence paths, manual triggers and 14-day retention.
+
 ## CI Lanes
 
 [client-ci-smoke.yml](../../.github/workflows/client-ci-smoke.yml) provides the shared lanes:

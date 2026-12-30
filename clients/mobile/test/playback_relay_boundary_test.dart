@@ -120,6 +120,43 @@ void main() {
     },
   );
 
+  test('only a zero-byte reset beyond the header limit is a refusal', () {
+    final code = Platform.isLinux ? 104 : (Platform.isMacOS ? 54 : 10054);
+    final reset = SocketException('reset', osError: OSError('reset', code));
+    expect(isHeaderRejection(reset, 8193, 0), isTrue);
+    expect(isHeaderRejection(reset, 8192, 0), isFalse);
+    expect(isHeaderRejection(reset, 8193, 1), isFalse);
+    expect(isHeaderRejection(const SocketException('other'), 8193, 0), isFalse);
+    expect(isHeaderRejection(TimeoutException('late'), 8193, 0), isFalse);
+  });
+
+  test(
+    'the last admissible header dispatches and one extra byte does not',
+    () async {
+      final f = await RelayFixture.create();
+      try {
+        final uri = f.relay.uri;
+        final start =
+            'GET ${uri.path} HTTP/1.1\r\nHost: ${uri.host}:${uri.port}\r\nX: ';
+        String header(int size) =>
+            '$start${'a' * (size - start.length - 4)}\r\n\r\n';
+        expect(
+          await rawFetch(uri, request: header(8192)),
+          startsWith('HTTP/1.1 200'),
+        );
+        expect(f.requests, hasLength(1));
+        expect(
+          await rawFetch(uri, request: header(8193), oversizedHeader: true),
+          isEmpty,
+        );
+        await eventually(() => f.relay.sockets == 0);
+        expect(f.requests, hasLength(1));
+      } finally {
+        await f.close();
+      }
+    },
+  );
+
   test(
     'header byte bound and late pipelining cannot dispatch another request',
     () async {
@@ -131,6 +168,7 @@ void main() {
           await rawFetch(
             f.relay.uri,
             request: '${base}X: ${'a' * 8192}\r\n\r\n',
+            oversizedHeader: true,
           ),
           isEmpty,
         );
