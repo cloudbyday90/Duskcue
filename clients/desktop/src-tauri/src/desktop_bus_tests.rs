@@ -2,6 +2,8 @@
 // Copyright (C) 2026-2026 Duskcue Contributors
 // Licensed under AGPL-3.0. See LICENSE for details.
 
+mod executor;
+
 use super::{commands, desktop_builder};
 use serde_json::json;
 use std::{
@@ -150,6 +152,7 @@ fn private_session() {
     );
     let phase = env::var("DUSKCUE_FIXTURE_PHASE").unwrap();
     match phase.as_str() {
+        "executor" => executor::verify(),
         "cold" => unavailable(),
         "reader" => read_back(),
         "primary" => primary(),

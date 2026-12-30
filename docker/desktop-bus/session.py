@@ -87,6 +87,9 @@ def session():
         Path(directory).mkdir(mode=0o700)
     os.environ["DBUS_SESSION_BUS_ADDRESS"] = "unix:path=/tmp/runtime/bus"
     Path("/tmp/session.conf").write_text(CONFIG)
+    with check("executor") as executor:
+        completed(executor, "executor")
+    print("PASS executor-teardown")
     unavailable()
     with check("cold") as cold:
         completed(cold, "cold")

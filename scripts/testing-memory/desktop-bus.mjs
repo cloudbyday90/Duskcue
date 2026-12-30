@@ -59,6 +59,7 @@ export function desktopImage(image, digest) {
 }
 
 const phases = [
+    'executor-teardown',
     'display-unavailable', 'cold-loss', 'x11-shell', 'wayland-shell',
     'keyring', 'notifications', 'single-instance', 'service-loss', 'bus-loss',
 ];

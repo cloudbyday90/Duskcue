@@ -9,6 +9,7 @@ import { desktopImage, desktopProof, desktopSources } from './desktop-bus.mjs';
 import { PRESETS } from './presets.mjs';
 
 const phases = [
+    'executor-teardown',
     'display-unavailable', 'cold-loss', 'x11-shell', 'wayland-shell',
     'keyring', 'notifications', 'single-instance', 'service-loss', 'bus-loss',
 ];
@@ -56,6 +57,7 @@ test('guard owns the desktop build and only desktop inputs enter the snapshot', 
     const paths = files.map(({ path }) => path);
     assert.ok(paths.includes('Cargo.lock'));
     assert.ok(paths.includes('clients/desktop/src-tauri/src/desktop_bus_tests.rs'));
+    assert.ok(paths.includes('clients/desktop/src-tauri/src/desktop_bus_tests/executor.rs'));
     assert.ok(paths.includes('clients/desktop/src-tauri/src/desktop_display_tests.rs'));
     assert.ok(paths.includes('docker/desktop-bus/display.py'));
     assert.ok(paths.includes('docker/desktop-bus/indicator.py'));
