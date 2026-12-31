@@ -23,7 +23,7 @@ test('a localized sign-in return preserves the exact query and language', async 
 
 test('a stale notification closes without navigating or losing keyboard focus', async ({ page, api }) => {
     await page.route(/\/api\/v1\/notifications(?:\?|$)/, (route) => route.fulfill({
-        json: { items: [{ id: 'old', title: 'Old notification', message: 'Stale', is_read: true, link: '/removed-page' }], has_more: false },
+        json: { items: [{ id: 'old', user_id: api.user.id, title: 'Old notification', body: 'Stale', is_read: true, link: '/removed-page' }], has_more: false },
     }));
     await page.goto('/dashboard');
     const bell = page.getByRole('button', { name: 'Notifications', exact: true });
