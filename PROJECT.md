@@ -544,7 +544,7 @@ Current qualified web security source: `6835c88aeb44adb937db92ef3f64733465d05c37
 
 | Phase | Status | Commit |
 |---|---|---|
-| Native Live TV management, Phase 8O | [WebView2 review and server isolation](docs/design/LIVE_TV_NATIVE_REVIEW.md) passed on both selected origins, with keyboard reselection, delayed status, cancellation during navigation, exact keyring checks and zero unexpected writes. | `b2afa7f` |
+| Native Live TV management, Phase 8O | [WebView2 review and server isolation](docs/design/LIVE_TV_NATIVE_REVIEW.md) passed locally and on hosted Windows for both selected origins, with keyboard reselection, delayed status, cancellation during navigation, exact keyring checks and zero unexpected writes. | `b2afa7f`, `e76f27d` |
 | Live TV household selection, Phase 8N | [Review lifecycle](docs/design/LIVE_TV_DIALOG_LIFECYCLE.md) isolates questions and preserves drafts across status reads. Escape restores the selector. Explicit discard clears forms without a write. Five complete Chromium passes with retries disabled. | `b709b5a` |
 | Android smoke startup, Phase 8M | [Bounded Flutter supervision](docs/ci/ANDROID_SMOKE_STARTUP.md) with redacted milestones and explicit teardown. [Two clean hosted runs](BUILD_ORDER.md#december-31-android-smoke-startup-phase-8m) reached the passing assertion within 4.4 seconds of install return. | `20035dd` |
 | Windows playback reliability, Phase 8L | [Correlated monitor and SQL failures](docs/ci/WINDOWS_PLAYBACK_RELIABILITY.md). Reuse acknowledged transactions and shorten lock holds. Both full Windows passes cleared all 23 tests with existing limits. | `df4b7e0` |
