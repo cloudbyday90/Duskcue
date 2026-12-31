@@ -6,6 +6,8 @@ on:
     paths:
       - .github/workflows/client-packaging.yml
       - scripts/ci/app-icons.test.mjs
+      - scripts/ci/android-smoke/**
+      - scripts/qualification/commands.mjs
       - scripts/ci/verify-desktop-bundle.ps1
       - clients/desktop/**
       - clients/mobile/**
@@ -19,6 +21,8 @@ on:
     paths:
       - .github/workflows/client-packaging.yml
       - scripts/ci/app-icons.test.mjs
+      - scripts/ci/android-smoke/**
+      - scripts/qualification/commands.mjs
       - scripts/ci/verify-desktop-bundle.ps1
       - clients/desktop/**
       - clients/mobile/**
@@ -143,6 +147,9 @@ jobs:
         working-directory: clients/mobile
         run: flutter test
 
+      - name: Check Android integration supervision
+        run: node --max-old-space-size=64 --test --test-concurrency=1 scripts/ci/android-smoke/smoke.test.mjs
+
       - name: Enable runner group access to hardware acceleration
         run: |
           test -c /dev/kvm
@@ -152,6 +159,8 @@ jobs:
           fi
 
       - name: Run mobile integration smoke test
+        id: android_smoke
+        timeout-minutes: 25
         uses: ReactiveCircus/android-emulator-runner@c9c93e6ba9c4194322e114c40970d5983d9a07cc
         with:
           api-level: 36
@@ -162,7 +171,12 @@ jobs:
           emulator-port: 5554
           disable-animations: true
           working-directory: clients/mobile
-          script: flutter test integration_test/app_smoke_test.dart --flavor production -d emulator-5554
+          script: node --max-old-space-size=64 ../../scripts/ci/android-smoke/main.mjs test
+
+      - name: Confirm Android smoke emulator shutdown
+        if: ${{ always() && steps.android_smoke.outcome != 'skipped' && steps.android_smoke.outcome != '' }}
+        timeout-minutes: 1
+        run: node --max-old-space-size=64 scripts/ci/android-smoke/main.mjs shutdown
 
       - name: Build Android debug APK
         working-directory: clients/mobile
