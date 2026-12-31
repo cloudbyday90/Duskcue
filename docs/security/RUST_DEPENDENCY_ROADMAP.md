@@ -1,5 +1,13 @@
 # Rust dependency follow-up
 
+## Phase 8K results and migration criteria
+
+The [chrono assessment](TEMPORAL_COMPATIBILITY.md) at `6b24909` reduced the root lock from nine chrono callers to seven. The server still selects four. All four simulated locks retained the warning. Four maintenance warnings remain in total with zero yanks and zero vulnerabilities.
+
+Revisit the root lock when serde_with can resolve without chrono across Tauri and WebAuthn, or a compatible upstream change removes those paths. Check croner with defaults disabled and only Jiff enabled. A future migration must reproduce the [wire, date, database and UTC schedule results](TEMPORAL_COMPATIBILITY.md#measurements-and-migration-path) before removing the production chrono paths. Keep the [desktop D-Bus gates](DESKTOP_DBUS_COMPATIBILITY.md) independent. Recheck both paths on dependency updates.
+
+Meanwhile, prioritize the [Windows playback reliability work](TEXT_OVERLAY_RENDERING.md#windows-playback-attempts). Collect one correlated timeline per failed command, configuration change or retirement. Include pool waits, PostgreSQL lock waits, readiness and lease decisions and host CPU pressure. Redact credentials and playback payloads. Require repeatable evidence under the existing guards before attributing a cause or changing behavior.
+
 ## Phase 8J dependency results and Phase 8K recommendation
 
 The [Linux desktop review](DESKTOP_DBUS_COMPATIBILITY.md) at `61fd869` retains zbus 5.19.2. The two Tauri plugins still require 5.x and the current keyring line selects store 1.x. Updating notify-rust in isolation left four callers on 5.x and one on 6.x. Revisit when both plugins and the keyring chain can use the same maintained stack. Require a reviewed update to the build check, one selected runtime, removal of all three standalone crates from the lock, the target matrix, a clean vulnerability and yank audit, and the full isolated session before accepting migration.

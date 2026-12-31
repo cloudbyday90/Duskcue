@@ -1,5 +1,13 @@
 # Development storage maintenance
 
+## December 31 Rust Phase 8K maintenance
+
+The [timestamp assessment](../security/TEMPORAL_COMPATIBILITY.md) used 18 guarded runs. All finished successfully without a memory stop. Peak Windows process-tree private memory was 7.20 GiB. The four registered PostgreSQL 18 fixtures were absent by exact name after teardown. No active workflow marker remained.
+
+After verifying the workspace path, ignored scratch root, inventory, hashes and absence of reparse points, removed the 59-file resolution copy (695,694 bytes), the comparison build and its isolated target (386,290,401 bytes) and 115 intermediate graph, lock and index files (4,141,502 bytes). Verified absence of all 391,127,597 logical bytes. Kept compact comparisons, checksums, logs, memory receipts and the reusable workspace Cargo cache.
+
+Host free space changed from 1,214.97 to 1,202.16 GiB over the full series. This host-wide measurement includes concurrent activity and retained builds. It cannot measure the space reclaimed from the scratch files. Duskcue image and volume counts remained 26 and two. No images, volumes, services or unrelated project files were removed.
+
 ## December 31 Rust Phase 8J maintenance
 
 The [desktop compatibility review](../security/DESKTOP_DBUS_COMPATIBILITY.md) recorded six managed attempts. Five passed. Linux build `ed450386` completed compilation and graph checks, but WSL memory fell below the 5.5 GiB threshold before session admission. A separate headroom sample timed out while waiting. Two later samples passed before run `67842e74` completed all twelve private desktop checks. Peak Windows process-tree private memory was 0.89 GiB. The Linux reserve check remains separate from that Windows measurement. No guard or owned test container remained.

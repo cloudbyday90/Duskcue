@@ -10,11 +10,15 @@ This document defines the implementation sequence for Duskcue. Each phase is dep
 
 Follow the Research → Document → Implement methodology in [CONTEXT.md](CONTEXT.md). Before finalizing a feature or domain design, resolve open decisions through [Design review with grill-me](CONTEXT.md#design-review-with-grill-me). Start with `$grill-me` and the phase or plan to examine, or load the [local skill](.agents/skills/grill-me/SKILL.md) directly. Record the confirmed decisions in that phase's authoritative documents before implementing them. Continue already agreed work without repeating settled questions unless new evidence changes the design.
 
+## December 31 timestamp compatibility, Phase 8K
+
+Completed the [chrono assessment](docs/security/TEMPORAL_COMPATIBILITY.md) in signed commit `6b24909`. Removed all unused dependencies from the two shared placeholders. All 32 target comparisons passed. The server and desktop graphs stayed identical. Both candidates matched PostgreSQL binary precision, but migration needs explicit wire and parser adapters. Even the Jiff-only cron experiment retained chrono through serde_with. Four maintenance warnings remain, with zero vulnerabilities or yanks. See [storage and cleanup](docs/operations/DEVELOPMENT_STORAGE.md#december-31-rust-phase-8k-maintenance). No release.
+
+**Next goal** — investigate the [intermittent Windows playback failures](docs/security/TEXT_OVERLAY_RENDERING.md#windows-playback-attempts). Correlate server and PostgreSQL waits, lease expiry and host contention in isolated runs. Preserve each attempt and the existing deadlines. Keep [dependency migration](docs/security/RUST_DEPENDENCY_ROADMAP.md#phase-8k-results-and-migration-criteria) gated on a compatible graph.
+
 ## December 31 Linux desktop D-Bus compatibility, Phase 8J
 
 Completed the [compatibility review](docs/security/DESKTOP_DBUS_COMPATIBILITY.md) in signed commit `61fd869`. The published Tauri and keyring constraints prevent convergence on zbus 6. Retained the patched 5.19.2 stack. All 16 target comparisons matched and all twelve isolated Linux stages passed, including the stricter notification privacy check. The target of one remaining maintenance warning is deferred. See the [storage record](docs/operations/DEVELOPMENT_STORAGE.md#december-31-rust-phase-8j-maintenance). No release.
-
-**Next dependency goal** — Phase 8K, [chrono compatibility assessment](docs/security/RUST_DEPENDENCY_ROADMAP.md#phase-8j-dependency-results-and-phase-8k-recommendation). Map the selected dependencies and capture timestamp, database and scheduling behavior before changing versions. Keep the [Windows playback reliability investigation](docs/security/TEXT_OVERLAY_RENDERING.md#windows-playback-attempts) independent.
 
 ## December 30 server text rendering, Phase 8I
 
