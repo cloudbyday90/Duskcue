@@ -56,4 +56,6 @@ GitHub verified [signed commit `61fd869`](https://github.com/cloudbyday90/Duskcu
 
 [Hosted qualification](https://github.com/cloudbyday90/Duskcue/actions/runs/52936723303) passed shared web checks, [Windows WebView2](https://github.com/cloudbyday90/Duskcue/actions/runs/52936723303/job/163892602638) media and 400% zoom, and both x64 and ARM64 Linux server playback jobs with strict Clippy. Chromium reported 173 passes and two cases that passed on retry. In [Live TV management](../../clients/web/tests/e2e/live-tv-management.spec.ts), the self-household save test initially timed out waiting for the household route. The rotation and replacement test observed zero writes where it expected one after closing the dialog. Track both independently. The static fallback and all three caption checks passed without retries.
 
+[Phase 8N](../design/LIVE_TV_DIALOG_LIFECYCLE.md) captured another self-household navigation timeout and now waits for a confirmed save before navigation. The rotation and replacement journey passed five local repetitions. The earlier zero-write observation remains unattributed.
+
 See [storage maintenance](../operations/DEVELOPMENT_STORAGE.md#december-31-rust-phase-8j-maintenance) for cleanup and the [dependency roadmap](RUST_DEPENDENCY_ROADMAP.md#phase-8j-dependency-results-and-phase-8k-recommendation) for migration prerequisites.

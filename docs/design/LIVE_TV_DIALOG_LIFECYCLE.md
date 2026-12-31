@@ -52,3 +52,11 @@ node --max-old-space-size=128 scripts/testing-memory/run.mjs web-e2e live-tv-man
 ```
 
 The deterministic test fixes event ordering for diagnosis. It does not measure how frequently real users encounter that ordering. The observed native behavior is Chromium-specific evidence. The management API fixture records requests and writes, without testing server authorization or touching a real household. Dedicated native WebView2, other browser engines and assistive technology remain separate checks.
+
+## Hosted outcome
+
+Signed implementation [`b709b5a`](https://github.com/cloudbyday90/Duskcue/commit/b709b5aabf39197f2c901361b1c478737e358600) passed the [hosted browser job](https://github.com/cloudbyday90/Duskcue/actions/runs/52999458745/job/164111371907) on its first workflow attempt. The list report recorded 179 passes in 6.2 minutes, with no flaky cases. All 17 Live TV management cases ran once. The original target change took 996 ms, keyboard discard took 1.2 s, immediate reselection took 1.0 s, chained replacement took 994 ms and late status took 1.1 s. Static fallback passed separately. The existing retry configuration was unchanged.
+
+The [Windows WebView2 job](https://github.com/cloudbyday90/Duskcue/actions/runs/52999458745/job/164101719352) passed both selected-server management journeys. Its [existing native check](../../clients/web/tests/native/qualification-live-tv-management.mjs) exercises Escape on destination revocation. The new household reselection and late-status checks run in Chromium. Extend those checks to the two native server contexts next. The earlier [rotation write-count observation](../security/DESKTOP_DBUS_COMPATIBILITY.md) did not recur and remains unattributed.
+
+The [phase record](../../BUILD_ORDER.md#december-31-live-tv-household-selection-phase-8n) links the remaining jobs and [storage record](../operations/DEVELOPMENT_STORAGE.md#december-31-live-tv-phase-8n-maintenance).

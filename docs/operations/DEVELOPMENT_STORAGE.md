@@ -1,5 +1,11 @@
 # Development storage maintenance
 
+## December 31 Live TV Phase 8N maintenance
+
+[Household selection and dialog qualification](../design/LIVE_TV_DIALOG_LIFECYCLE.md) used twelve local guarded runs. Eight completed successfully. Four recorded the two initial regressions, a navigation readiness failure, intermittent draft loss and the controlled late-status reproduction. All twelve have completion receipts. No memory guard fired. Peak process-tree private memory reached 2.64 GiB.
+
+After guard completion and listener shutdown, cleanup checked the six ignored Playwright output folders for ownership, paths, unexpected files and reparse points. It removed 24 disposable files totaling 357,110 bytes, including synthetic screenshots, failure contexts and last-run markers. Fifteen local files totaling 154,995 bytes retain inventories, logs and cleanup evidence alongside the separate guard receipts. The current web build remains available. Host-wide free space changed from 1,206.20 to 1,205.34 GiB and includes unrelated activity. There were 16 containers, 26 Duskcue image references and two Duskcue volumes before and after. No service, image, volume or remote artifact was removed.
+
 ## December 31 Android Phase 8M maintenance
 
 [Android startup qualification](../ci/ANDROID_SMOKE_STARTUP.md) used three local guarded tooling runs. The first exposed a syntax error in the new test fixture. Both corrected runs passed 11 checks with one Linux-only skip. No guard stopped for memory. Peak process-tree private memory rounded to 0.09 GiB. The two inventories and three compact logs totaled 6,398 bytes. No local emulator or database was created. No local workflow marker remained. Free space measured 1,206.69 GiB before and 1,206.24 GiB afterward across the host. No unrelated cleanup was performed.
