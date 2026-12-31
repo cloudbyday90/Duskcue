@@ -10,13 +10,23 @@ This document defines the implementation sequence for Duskcue. Each phase is dep
 
 Follow the Research → Document → Implement methodology in [CONTEXT.md](CONTEXT.md). Before finalizing a feature or domain design, resolve open decisions through [Design review with grill-me](CONTEXT.md#design-review-with-grill-me). Start with `$grill-me` and the phase or plan to examine, or load the [local skill](.agents/skills/grill-me/SKILL.md) directly. Record the confirmed decisions in that phase's authoritative documents before implementing them. Continue already agreed work without repeating settled questions unless new evidence changes the design.
 
+## December 31 notification session isolation, Phase 8S
+
+Completed [notification session isolation](docs/design/NOTIFICATION_SESSION_ISOLATION.md) in signed commit [`2557e1c`](https://github.com/cloudbyday90/Duskcue/commit/2557e1c951b128f22da0baabc7b20d2b4f39e4ea). The shell retires the feed with its verified session. A new owner starts empty with one subscription and one poll timer. Old reads, writes, clicks, cursors and errors cannot update the next view. Bulk operations keep their server-side account scope. The client never replays a write.
+
+Chromium reproduced a previous account's message during the next login. The new browser cases passed and a [return-link fixture correction](https://github.com/cloudbyday90/Duskcue/commit/7fa9c183fd67dda44ee69d9847dab5c9e0853624) aligned the older keyboard test with the server's response. [Cleanup](docs/operations/DEVELOPMENT_STORAGE.md#december-31-notification-session-isolation-phase-8s) removed eight owned browser directories.
+
+[Hosted verification](docs/design/NOTIFICATION_SESSION_ISOLATION.md#hosted-verification) passed 192 Chromium journeys and 19 Windows WebView2 groups. All four workflows passed after one Android-only retry.
+
+**Next goal, Phase 8T** — protect other open tabs during ordinary sign-in, account replacement, sign-out and sign-out everywhere. Trace shared-cookie changes outside owner rotation. Retire old streams, notification work and profile state before another request can act for the wrong account. Use the server session context to verify the result. Test two actual tabs with held replies, missed or duplicated notices, and a newer sign-in during logout. Prevent stale cleanup from clearing a new account's cache. Keep credentials out of messages and never replay a mutation. Keep [dependency migrations](docs/security/RUST_DEPENDENCY_ROADMAP.md#phase-8k-results-and-migration-criteria) gated on compatible graphs.
+
 ## December 31 browser startup verification, Phase 8R
 
 Completed [browser startup during cookie rotation](docs/design/EVENT_STARTUP_VERIFICATION.md) in signed commit [`4580f69`](https://github.com/cloudbyday90/Duskcue/commit/4580f69600ea39eb6b5583402df1598810df41e1). A peer notice cancels the initial cookie check. Startup waits for that check to settle before reading the current session. Stale success and expiry cannot authenticate the tab or erase a different account's cache entry. The first stream requires current authentication and a ready profile. Existing proof, keyring, retry, deadline and redaction rules remain in place.
 
 A local Chromium/WebAuthn journey held a real server response across rotation and separately held the profile list. Neither hold admitted a stream. Exactly one opened afterward. [Cleanup](docs/operations/DEVELOPMENT_STORAGE.md#december-31-browser-startup-verification-phase-8r) removed five owned browser directories. [Hosted verification](docs/design/EVENT_STARTUP_VERIFICATION.md#hosted-results) passed 187 Chromium journeys, the desktop fallback, 19 native groups, both Linux targets, shared web checks, client packaging, Docker and copyright on the first attempt.
 
-**Next goal, Phase 8S** — prevent outstanding [notification center](clients/web/src/lib/stores/notificationCenter.js) requests from publishing into a later viewing session. Trace the server's account and profile scope for each notification API. Hold list, pagination, unread-count and mutation responses across logout, account or server changes, and bell teardown. Verify no obsolete data, badge count, cursor or error survives the transition. Confirm one subscription and one poll timer after remount, preserve current-session delivery and deduplication, and test the accessible bell in a real browser. Preserve existing resource limits and avoid automatic mutation replay. Keep [dependency migrations](docs/security/RUST_DEPENDENCY_ROADMAP.md#phase-8k-results-and-migration-criteria) gated on compatible graphs.
+The notification follow-up is complete in [Phase 8S](#december-31-notification-session-isolation-phase-8s).
 
 ## December 31 cross-tab event verification, Phase 8Q
 

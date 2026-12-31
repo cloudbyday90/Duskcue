@@ -6,6 +6,8 @@
 
 After verifying the idle guard and closed listener, cleanup checked the seven ignored run directories for path redirection and unexpected content. It removed 12 Playwright files totaling 143,265 bytes. The compact logs, receipts, inventories and reusable builds remain. Host-wide free space changed from 1,188.41 to 1,186.07 GiB including unrelated activity. Both inventories recorded 16 containers, 26 Duskcue image references and two Duskcue volumes. No services, Docker objects or application data changed as part of cleanup.
 
+A fifteenth guarded workload passed all 12 notification and return-link journeys after the hosted fixture correction. Cleanup rechecked the guard, listener and path, then removed its one 45-byte Playwright marker and directory. The complete phase removed 13 files totaling 143,310 bytes. The peak and memory-stop count were unchanged.
+
 ## December 31 browser startup verification, Phase 8R
 
 [Browser startup during rotation](../design/EVENT_STARTUP_VERIFICATION.md) produced 11 completed local guard receipts. Eight passed. Two initial test attempts exposed fixture readiness and setup issues. The third reproduced the missing verification against the unchanged application. The final tests and builds passed. Peak sampled process-tree private memory was 2.10 GiB. No memory stop or change to resource limits was needed.
