@@ -1,5 +1,9 @@
 # Server font compatibility
 
+## Phase 8I migration
+
+The [current text renderer](TEXT_OVERLAY_RENDERING.md) replaces the historical parser and rasterizer below. It uses the same registry and compares the new output against measurements taken with this Phase 8F pair.
+
 ## Phase 8H boundary
 
 The [SVG renderer](SVG_RENDERING.md) now uses harfrust and skrifa. The separate text overlay registry still uses ab_glyph, which retains ttf-parser through owned_ttf_parser. Keep these checks as the baseline for the [Phase 8I text migration](RUST_DEPENDENCY_ROADMAP.md#phase-8h-dependency-results-and-phase-8i-recommendation).

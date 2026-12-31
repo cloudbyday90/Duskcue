@@ -2,7 +2,7 @@
 
 ## Phase 8H decision, December 30, 2026
 
-The server uses resvg for SVG image overlays. The separate ab_glyph path draws text overlays. At `02cc891` only usvg 0.47.0 brings in [unmaintained rustybuzz](https://rustsec.org/advisories/RUSTSEC-2026-0206). The baseline unfiltered audit reports six maintenance warnings, no yanks and no vulnerabilities. All 61 overlay tests passed under the original lock.
+The server uses resvg for SVG image overlays. The separate [text renderer](TEXT_OVERLAY_RENDERING.md) now reuses the font and raster libraries through its own registry. At `02cc891` only usvg 0.47.0 brings in [unmaintained rustybuzz](https://rustsec.org/advisories/RUSTSEC-2026-0206). The baseline unfiltered audit reports six maintenance warnings, no yanks and no vulnerabilities. All 61 overlay tests passed under the original lock.
 
 | Candidate | Advantage | Cost |
 | --- | --- | --- |

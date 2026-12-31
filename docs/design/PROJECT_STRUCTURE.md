@@ -296,7 +296,8 @@ project/
 │       │   ├── subtitle_discovery.rs  # External + embedded subtitle discovery during library scan — **implemented**
 │       │   ├── subtitles.rs      # Subtitle text processing (format conversion SRT/ASS/WebVTT, FPS adjustment, offset correction, OCR scaffold, voice activity alignment) — **implemented**
 │       │   ├── quality.rs        # Device capability probing, network assessment
-│       │   ├── overlays.rs       # Compositing pipeline (image + ab_glyph + resvg) — **implemented**
+│       │   ├── overlays.rs       # Compositing pipeline and overlay ordering — **implemented**
+│       │   ├── overlays/text/    # Owned faces, glyph layout, path construction and coverage
 │       │   ├── collections.rs    # Dynamic collection builder engine and manual sync persistence — **implemented**
 │       │   ├── segments.rs       # Chromaprint, black frame, silence detection
 │       │   ├── storyboards.rs    # FFmpeg thumbnail extraction, WebP sprite generation
@@ -305,7 +306,6 @@ project/
 │       │   ├── hw_accel.rs       # Hardware acceleration runtime detection (FFmpeg probe, platform checks, priority selection) — **implemented**
 │       │   ├── image_pipeline.rs # WebP encode/resize/variant generation (image 0.25 decode + webp 0.3 libwebp encode; alpha-aware lossy/lossless) — **implemented**
 │       │   ├── artwork_delivery.rs # Artwork delivery orchestration (resolve artwork row, cache lookup, on-demand WebP variant generation, overlaid-result check) — **implemented**
-│       │   ├── overlays.rs       # Overlay compositing pipeline (image + text + backdrop; ab_glyph + resvg; group/suppress/queue resolution) — **implemented**
 │       │   ├── conditions.rs     # Pure condition evaluation engine (JSONB filter rules, 8 operators, nested AND/OR) — **implemented**
 │       │   ├── clean_art.rs      # Clean art preservation (content-addressed clean backups, Blake3 config hash, artwork_overlay_state CRUD, overlaid-result resolution) — **implemented**
 │       │   ├── backup.rs         # Shared backup coordinator (WAL-G/pg_dump/verify command spawning, WAL-G env construction, retention cleanup, operation lock) — **implemented**
@@ -566,10 +566,13 @@ libc = "0.2"
 chromaprint-next = "0.1"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
 webp = { version = "0.3", default-features = false }
-ab_glyph = "0.2"
+skrifa = { version = "0.50", default-features = false, features = ["std"] }
+tiny-skia = "0.12"
 resvg = { version = "0.51", default-features = false, features = ["text", "raster-images"] }
 gif = "0.14"
 ```
+
+The [text renderer](../../server/src/services/overlays/text/mod.rs) separates [owned fonts](../../server/src/services/overlays/text/font.rs), [glyph positions](../../server/src/services/overlays/text/layout.rs), [outline conversion](../../server/src/services/overlays/text/pen.rs) and [mask painting](../../server/src/services/overlays/text/mask.rs). See [text rendering limits and verification](../security/TEXT_OVERLAY_RENDERING.md).
 
 The [SVG renderer](../../server/src/services/overlays/svg.rs) separates [input and reference checks](../../server/src/services/overlays/svg/input.rs), [raster metadata](../../server/src/services/overlays/svg/images.rs) and [rendering bounds](../../server/src/services/overlays/svg/bounds.rs). The direct GIF declaration uses the version already resolved by resvg. See [SVG rendering](../security/SVG_RENDERING.md).
 

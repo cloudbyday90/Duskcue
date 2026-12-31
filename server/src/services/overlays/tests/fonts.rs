@@ -3,7 +3,7 @@
 // Licensed under AGPL-3.0. See LICENSE for details.
 
 use super::*;
-use ab_glyph::FontVec;
+use skrifa::{GlyphId, font::Source};
 use std::{fs, path::PathBuf};
 
 struct FontDirectory(PathBuf);
@@ -29,23 +29,25 @@ fn scan_files(files: &[(&str, &[u8])]) -> FontRegistry {
 
 #[test]
 fn owned_font_round_trip_preserves_outlines_and_stroke() {
-    let owned = FontVec::try_from_vec(INTER.to_vec()).unwrap();
-    assert!(owned.as_slice() == INTER);
-    let bytes = owned.into_vec();
-    assert!(bytes == INTER);
-    let original = FontArc::try_from_vec(bytes).unwrap();
+    let original = OverlayFont::try_from_vec(INTER.to_vec()).unwrap();
+    let Source::Blob(bytes) = original.face.source() else {
+        panic!("expected owned data")
+    };
+    assert!(bytes.as_ref() == INTER);
     let font = original.clone();
     drop(original);
 
+    let map = font.face.charmap();
+    let glyph_id = |c: char| map.map_unicode(c).unwrap_or_default();
     let text = "A\u{10ffff}B";
-    assert_eq!(font.glyph_id('\u{10ffff}'), GlyphId(0));
-    let outlines = layout_glyphs(&font, 32.0, text);
+    assert_eq!(glyph_id('\u{10ffff}'), GlyphId::default());
+    let outlines = layout_glyphs(&font, 32.0, text).unwrap();
     let visible: Vec<_> = outlines
         .iter()
-        .map(|g| g.glyph().id)
-        .filter(|id| *id != GlyphId(0))
+        .map(|g| g.id)
+        .filter(|id| *id != GlyphId::default())
         .collect();
-    assert_eq!(visible, [font.glyph_id('A'), font.glyph_id('B')]);
+    assert_eq!(visible, [glyph_id('A'), glyph_id('B')]);
 
     let fill = Rgba([255, 255, 255, 255]);
     let stroke = Rgba([0, 0, 0, 255]);
@@ -66,7 +68,7 @@ fn owned_font_round_trip_preserves_outlines_and_stroke() {
 #[test]
 fn scan_dir_skips_malformed_fonts_and_keeps_valid_family() {
     let truncated = &INTER[..12];
-    assert!(FontVec::try_from_vec(truncated.to_vec()).is_err());
+    assert!(OverlayFont::try_from_vec(truncated.to_vec()).is_err());
     let registry = scan_files(&[
         ("truncated.ttf", truncated),
         ("empty.otf", b""),
@@ -77,11 +79,35 @@ fn scan_dir_skips_malformed_fonts_and_keeps_valid_family() {
     assert!(registry.resolve("truncated").is_none());
     let font = registry.resolve("INTER").unwrap();
     assert!(std::ptr::eq(registry.first().unwrap(), font));
-    assert!(!layout_glyphs(font, 24.0, "A").is_empty());
+    assert!(!layout_glyphs(font, 24.0, "A").unwrap().is_empty());
 }
 
 #[test]
 fn scan_dir_ignores_non_font_files() {
     let registry = scan_files(&[("readme.txt", INTER), ("image.png", INTER)]);
     assert!(registry.is_empty());
+}
+
+#[test]
+fn otf_and_collection_use_the_first_owned_face() {
+    let otf = include_bytes!("probe.otf");
+    let mut collection = b"ttcf\x00\x01\x00\x00\x00\x00\x00\x01\x00\x00\x00\x10".to_vec();
+    collection.extend_from_slice(otf);
+    for i in 0..usize::from(u16::from_be_bytes([otf[4], otf[5]])) {
+        let at = 16 + 12 + i * 16 + 8;
+        let offset = u32::from_be_bytes(collection[at..at + 4].try_into().unwrap());
+        collection[at..at + 4].copy_from_slice(&(offset + 16).to_be_bytes());
+    }
+    let r = scan_files(&[
+        ("probe.OTF", otf),
+        ("set.TTC", &collection),
+        ("bad.ttc", &collection[..16]),
+    ]);
+    assert_eq!(r.len(), 2);
+    for key in ["probe", "set"] {
+        let font = r.resolve(key).unwrap();
+        let glyphs = layout_glyphs(font, 40.0, "AV").unwrap();
+        assert_eq!(glyphs.len(), 2);
+        assert_eq!(glyphs[1].position, (20.0, 32.0));
+    }
 }

@@ -1,5 +1,9 @@
 # Metadata Overlays
 
+## Text input and rendering
+
+The [server text contract](../security/TEXT_OVERLAY_RENDERING.md) covers independent text layers. The configured registry owns TTF, OTF and first-face TTC data. The renderer skips control characters, keeps horizontal pair kerning and positions the ink plus its stroke or backdrop. It does not search system fonts. A missing family uses the first registered face. An empty registry returns an error for nonempty text.
+
 ## SVG input and rendering
 
 The [server SVG contract](../security/SVG_RENDERING.md) covers static image overlays. Use embedded JPEG, PNG, GIF or WebP data and internal SVG references. External image paths and URLs are ignored. Convert text to outlines for portable SVG artwork. The separate text overlay type still uses the configured font registry.
@@ -94,7 +98,7 @@ Dynamically rendered text based on media item metadata. Supports template variab
 ```
 
 - Template syntax: `text(<<variable>>)` — e.g. `text(<<critic_rating>>/10)`, `text(S<<season_number0>>E<<episode_number0>>)`
-- Font: TTF/OTF via `ab_glyph`; bundled fonts in `/data/fonts/`
+- Load TTF, OTF or TTC fonts from `/data/fonts/` with `skrifa`.
 - Full styling: font family, size, color, stroke, backdrop
 
 ### Backdrop Overlay
@@ -304,7 +308,8 @@ Logical operators `and` / `or` nest rules for complex conditions.
 | Crate | Version | Role | Why |
 |---|---|---|---|
 | `image` | 0.25 | Core image I/O, resizing, `imageops::overlay()` | De facto standard; built-in alpha compositing; PNG/JPEG/WebP |
-| `ab_glyph` | 0.2 | Text rendering with TTF/OTF fonts | Pure Rust; no system font dependency; glyph rasterization |
+| `skrifa` | 0.50 | Owned faces, metrics and contours | Reuses the SVG stack with unhinted drawing |
+| `tiny-skia` | 0.12 | Antialiased glyph masks | Preserves the separate RGBA compositor |
 | `resvg` | 0.51 | Static SVG rendering | [Bounded inputs and resolver policy](../security/SVG_RENDERING.md) |
 | `gif` | 0.14 | GIF frame dimensions | Checks embedded GIF headers before rendering |
 

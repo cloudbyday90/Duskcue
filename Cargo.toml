@@ -87,7 +87,8 @@ libc = "0.2"
 chromaprint-next = "0.1"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
 webp = { version = "0.3", default-features = false }
-ab_glyph = "0.2"
+skrifa = { version = "0.50", default-features = false, features = ["std"] }
+tiny-skia = "0.12"
 resvg = { version = "0.51", default-features = false, features = ["text", "raster-images"] }
 gif = "0.14"
 fluent-templates = "0.14"

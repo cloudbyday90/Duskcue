@@ -36,7 +36,7 @@
 //!
 //! ## Text rendering
 //!
-//! Uses [`ab_glyph`] for glyph rasterization — pure Rust, no system font
+//! Uses skrifa and tiny-skia for glyph rasterization — pure Rust, no system font
 //! dependency. Fonts are loaded from `/data/fonts/` by the [`FontRegistry`],
 //! keyed by lowercased filename stem. Text template variables (`<<title>>`,
 //! `<<resolution>>`, etc.) are resolved by the domain layer **before** the
@@ -60,12 +60,16 @@
 use std::collections::HashMap;
 use std::path::Path;
 
-use ab_glyph::{Font, FontArc, GlyphId, Point, ScaleFont};
 use image::imageops::{FilterType, overlay, resize};
 use image::{GenericImage, ImageBuffer, Rgba, RgbaImage};
 use thiserror::Error;
 use uuid::Uuid;
 
+mod text;
+pub use text::OverlayFont;
+use text::render_text_to_buffer;
+#[cfg(test)]
+use text::{dilate_mask, layout_glyphs};
 mod svg;
 #[cfg(test)]
 use svg::pixmap_to_rgba;
@@ -239,7 +243,7 @@ pub struct ResolvedOverlay {
 
 #[derive(Debug, Clone, Default)]
 pub struct FontRegistry {
-    fonts: HashMap<String, FontArc>,
+    fonts: HashMap<String, OverlayFont>,
     first_family: Option<String>,
 }
 
@@ -266,16 +270,12 @@ impl FontRegistry {
             if ext_lower != "ttf" && ext_lower != "otf" && ext_lower != "ttc" {
                 continue;
             }
-            let Ok(bytes) = std::fs::read(&path) else {
-                tracing::warn!("failed to read font file: {}", path.display());
-                continue;
-            };
             let stem = path
                 .file_stem()
                 .and_then(|s| s.to_str())
                 .unwrap_or("unknown")
                 .to_ascii_lowercase();
-            match FontArc::try_from_vec(bytes) {
+            match OverlayFont::read(&path) {
                 Ok(font) => {
                     tracing::debug!(family = %stem, "loaded overlay font");
                     registry.add(stem, font);
@@ -288,7 +288,7 @@ impl FontRegistry {
         registry
     }
 
-    pub fn add(&mut self, family: String, font: FontArc) {
+    pub fn add(&mut self, family: String, font: OverlayFont) {
         let key = family.to_ascii_lowercase();
         if self.first_family.is_none() {
             self.first_family = Some(key.clone());
@@ -296,12 +296,12 @@ impl FontRegistry {
         self.fonts.insert(key, font);
     }
 
-    pub fn resolve(&self, family: &str) -> Option<&FontArc> {
+    pub fn resolve(&self, family: &str) -> Option<&OverlayFont> {
         let key = family.to_ascii_lowercase();
         self.fonts.get(&key)
     }
 
-    pub fn first(&self) -> Option<&FontArc> {
+    pub fn first(&self) -> Option<&OverlayFont> {
         self.first_family.as_ref().and_then(|f| self.fonts.get(f))
     }
 
@@ -313,7 +313,7 @@ impl FontRegistry {
         self.fonts.is_empty()
     }
 
-    fn resolve_or_first(&self, family: &str) -> Result<&FontArc, OverlayPipelineError> {
+    fn resolve_or_first(&self, family: &str) -> Result<&OverlayFont, OverlayPipelineError> {
         self.resolve(family)
             .or_else(|| self.first())
             .ok_or(OverlayPipelineError::NoFontAvailable)
@@ -442,12 +442,17 @@ fn composite_text(
     )?;
 
     let composite_target: RgbaImage = if let Some(back) = overlay_def.back_color {
-        let bw = overlay_def
-            .back_width
-            .unwrap_or_else(|| text_buf.width() + 2 * overlay_def.back_padding);
-        let bh = overlay_def
-            .back_height
-            .unwrap_or_else(|| text_buf.height() + 2 * overlay_def.back_padding);
+        let bw = text::backdrop_dimension(
+            overlay_def.back_width,
+            text_buf.width(),
+            overlay_def.back_padding,
+        )?;
+        let bh = text::backdrop_dimension(
+            overlay_def.back_height,
+            text_buf.height(),
+            overlay_def.back_padding,
+        )?;
+        text::check_dimensions(bw.max(1), bh.max(1))?;
         let mut backdrop =
             fill_rounded_rect_buffer(bw.max(1), bh.max(1), overlay_def.back_radius, back);
         let tx = (bw.saturating_sub(text_buf.width())) / 2;
@@ -471,208 +476,6 @@ fn composite_text(
     );
     overlay(canvas, &composite_target, x.max(0) as i64, y.max(0) as i64);
     Ok(())
-}
-
-fn render_text_to_buffer(
-    text: &str,
-    font: &FontArc,
-    size: f32,
-    color: Rgba<u8>,
-    stroke_color: Option<Rgba<u8>>,
-    stroke_width: u32,
-) -> Result<RgbaImage, OverlayPipelineError> {
-    if size <= 0.0 {
-        return Ok(ImageBuffer::from_pixel(1, 1, TRANSPARENT));
-    }
-    let scaled = font.as_scaled(size);
-
-    let glyphs = layout_glyphs(font, size, text);
-
-    if glyphs.is_empty() {
-        return Ok(ImageBuffer::from_pixel(1, 1, TRANSPARENT));
-    }
-
-    let (min_x, min_y, max_x, max_y) = glyphs_bounds(&glyphs);
-
-    let pad = if stroke_width > 0 {
-        stroke_width as i32 + 2
-    } else {
-        2
-    };
-    let origin_x = min_x.floor() as i32 - pad;
-    let origin_y = min_y.floor() as i32 - pad;
-    let buf_w = ((max_x.ceil() as i32) - origin_x + pad).max(1) as u32;
-    let buf_h = ((max_y.ceil() as i32) - origin_y + pad).max(1) as u32;
-
-    let mut buf = ImageBuffer::from_pixel(buf_w, buf_h, TRANSPARENT);
-    let _ = scaled;
-
-    if let Some(sc) = stroke_color
-        && stroke_width > 0
-    {
-        for outline_glyph in &glyphs {
-            draw_glyph_stroke(
-                &mut buf,
-                outline_glyph,
-                origin_x,
-                origin_y,
-                sc,
-                stroke_width,
-            );
-        }
-    }
-
-    for outline_glyph in &glyphs {
-        draw_glyph_fill(&mut buf, outline_glyph, origin_x, origin_y, color);
-    }
-
-    Ok(buf)
-}
-
-fn layout_glyphs(font: &FontArc, size: f32, text: &str) -> Vec<ab_glyph::OutlinedGlyph> {
-    let scaled = font.as_scaled(size);
-    let mut caret = Point {
-        x: 0.0,
-        y: scaled.ascent(),
-    };
-    let mut last_id: Option<GlyphId> = None;
-    let mut result = Vec::new();
-
-    for c in text.chars() {
-        if c.is_control() {
-            continue;
-        }
-        let glyph_id: GlyphId = scaled.glyph_id(c);
-        if let Some(prev) = last_id {
-            caret.x += scaled.kern(prev, glyph_id);
-        }
-        let glyph = glyph_id.with_scale_and_position(size, caret);
-        caret.x += scaled.h_advance(glyph_id);
-        last_id = Some(glyph_id);
-
-        if let Some(outlined) = font.outline_glyph(glyph) {
-            result.push(outlined);
-        }
-    }
-    result
-}
-
-fn glyphs_bounds(glyphs: &[ab_glyph::OutlinedGlyph]) -> (f32, f32, f32, f32) {
-    let mut min_x = f32::MAX;
-    let mut min_y = f32::MAX;
-    let mut max_x = f32::MIN;
-    let mut max_y = f32::MIN;
-    for g in glyphs {
-        let b = g.px_bounds();
-        min_x = min_x.min(b.min.x);
-        min_y = min_y.min(b.min.y);
-        max_x = max_x.max(b.max.x);
-        max_y = max_y.max(b.max.y);
-    }
-    (min_x, min_y, max_x, max_y)
-}
-
-fn draw_glyph_fill(
-    buf: &mut RgbaImage,
-    outline_glyph: &ab_glyph::OutlinedGlyph,
-    origin_x: i32,
-    origin_y: i32,
-    color: Rgba<u8>,
-) {
-    let bounds = outline_glyph.px_bounds();
-    let offset_x = bounds.min.x.floor() as i32 - origin_x;
-    let offset_y = bounds.min.y.floor() as i32 - origin_y;
-    outline_glyph.draw(|x, y, coverage| {
-        let px = offset_x + x as i32;
-        let py = offset_y + y as i32;
-        if px < 0 || py < 0 {
-            return;
-        }
-        let (pu, pv) = (px as u32, py as u32);
-        if pu >= buf.width() || pv >= buf.height() {
-            return;
-        }
-        let alpha = (coverage * color.0[3] as f32).round() as u32;
-        blend_pixel(
-            buf,
-            pu,
-            pv,
-            Rgba([color.0[0], color.0[1], color.0[2], alpha.min(255) as u8]),
-        );
-    });
-}
-
-fn draw_glyph_stroke(
-    buf: &mut RgbaImage,
-    outline_glyph: &ab_glyph::OutlinedGlyph,
-    origin_x: i32,
-    origin_y: i32,
-    color: Rgba<u8>,
-    width: u32,
-) {
-    let bounds = outline_glyph.px_bounds();
-    let offset_x = bounds.min.x.floor() as i32 - origin_x;
-    let offset_y = bounds.min.y.floor() as i32 - origin_y;
-    let radius = width as i32;
-    let mut temp = ImageBuffer::from_pixel(buf.width(), buf.height(), TRANSPARENT);
-    outline_glyph.draw(|x, y, coverage| {
-        let px = offset_x + x as i32;
-        let py = offset_y + y as i32;
-        if px < 0 || py < 0 {
-            return;
-        }
-        let (pu, pv) = (px as u32, py as u32);
-        if pu >= temp.width() || pv >= temp.height() {
-            return;
-        }
-        let alpha = (coverage * 255.0).round() as u8;
-        temp.put_pixel(pu, pv, Rgba([255, 255, 255, alpha]));
-    });
-    let stroke_buf = dilate_mask(&temp, radius);
-    for y in 0..buf.height() {
-        for x in 0..buf.width() {
-            let mask_px = stroke_buf.get_pixel(x, y);
-            if mask_px.0[3] == 0 {
-                continue;
-            }
-            let existing = buf.get_pixel(x, y);
-            if existing.0[3] > 0 {
-                continue;
-            }
-            let alpha = mask_px.0[3];
-            blend_pixel(buf, x, y, Rgba([color.0[0], color.0[1], color.0[2], alpha]));
-        }
-    }
-}
-
-fn dilate_mask(mask: &RgbaImage, radius: i32) -> RgbaImage {
-    let (w, h) = mask.dimensions();
-    let mut out = ImageBuffer::from_pixel(w, h, TRANSPARENT);
-    for y in 0..h as i32 {
-        for x in 0..w as i32 {
-            let mut max_alpha = 0u8;
-            for dy in -radius..=radius {
-                for dx in -radius..=radius {
-                    if dx * dx + dy * dy > radius * radius {
-                        continue;
-                    }
-                    let nx = x + dx;
-                    let ny = y + dy;
-                    if nx < 0 || ny < 0 || nx >= w as i32 || ny >= h as i32 {
-                        continue;
-                    }
-                    let a = mask.get_pixel(nx as u32, ny as u32).0[3];
-                    if a > max_alpha {
-                        max_alpha = a;
-                    }
-                }
-            }
-            if max_alpha > 0 {
-                out.put_pixel(x as u32, y as u32, Rgba([255, 255, 255, max_alpha]));
-            }
-        }
-    }
-    out
 }
 
 // ---------------------------------------------------------------------------
@@ -952,6 +755,7 @@ mod tests {
     use super::*;
 
     mod fonts;
+    mod text_parity;
 
     const INTER: &[u8] = include_bytes!("../../assets/fonts/Inter-Regular.ttf");
 
@@ -1353,7 +1157,7 @@ mod tests {
     #[test]
     fn font_registry_resolve_case_insensitive() {
         let font_bytes = include_test_font();
-        let font = FontArc::try_from_vec(font_bytes).unwrap();
+        let font = OverlayFont::try_from_vec(font_bytes).unwrap();
         let mut reg = FontRegistry::empty();
         reg.add("Inter".into(), font);
         assert!(reg.resolve("inter").is_some());
@@ -1365,7 +1169,7 @@ mod tests {
     #[test]
     fn font_registry_first_returns_added_font() {
         let font_bytes = include_test_font();
-        let font = FontArc::try_from_vec(font_bytes).unwrap();
+        let font = OverlayFont::try_from_vec(font_bytes).unwrap();
         let mut reg = FontRegistry::empty();
         reg.add("MyFont".into(), font);
         assert!(reg.first().is_some());
@@ -1375,7 +1179,7 @@ mod tests {
     #[test]
     fn font_registry_resolve_or_first_falls_back() {
         let font_bytes = include_test_font();
-        let font = FontArc::try_from_vec(font_bytes).unwrap();
+        let font = OverlayFont::try_from_vec(font_bytes).unwrap();
         let mut reg = FontRegistry::empty();
         reg.add("DejaVu".into(), font);
         let resolved = reg.resolve_or_first("Nonexistent");
@@ -1550,7 +1354,7 @@ mod tests {
     fn composite_text_overlay_renders_pixels() {
         let src = make_blank(200, 200, Rgba([0, 0, 0, 0]));
         let font_bytes = include_test_font();
-        let font = FontArc::try_from_vec(font_bytes).unwrap();
+        let font = OverlayFont::try_from_vec(font_bytes).unwrap();
         let mut fonts = FontRegistry::empty();
         fonts.add("TestFont".into(), font);
 
@@ -1590,7 +1394,7 @@ mod tests {
     fn composite_text_overlay_with_backdrop() {
         let src = make_blank(200, 200, Rgba([0, 0, 0, 0]));
         let font_bytes = include_test_font();
-        let font = FontArc::try_from_vec(font_bytes).unwrap();
+        let font = OverlayFont::try_from_vec(font_bytes).unwrap();
         let mut fonts = FontRegistry::empty();
         fonts.add("TestFont".into(), font);
 
@@ -1775,20 +1579,19 @@ mod tests {
 
     #[test]
     fn dilate_mask_expands_single_pixel() {
-        let mut mask = ImageBuffer::from_pixel(10, 10, TRANSPARENT);
-        mask.put_pixel(5, 5, Rgba([255, 255, 255, 255]));
-        let dilated = dilate_mask(&mask, 2);
-        let opaque_count = count_opaque_pixels(&dilated);
-        assert!(opaque_count > 1);
-        assert_eq!(read_pixel(&dilated, 5, 5).0[3], 255);
+        let mut mask = tiny_skia::Mask::new(10, 10).unwrap();
+        mask.data_mut()[55] = 255;
+        let dilated = dilate_mask(&mask, 2).unwrap();
+        assert_eq!(dilated.data().iter().filter(|p| **p > 0).count(), 13);
+        assert_eq!(dilated.data()[55], 255);
     }
 
     #[test]
     fn dilate_mask_zero_radius_preserves() {
-        let mut mask = ImageBuffer::from_pixel(5, 5, TRANSPARENT);
-        mask.put_pixel(2, 2, Rgba([255, 255, 255, 200]));
-        let dilated = dilate_mask(&mask, 0);
-        assert_eq!(read_pixel(&dilated, 2, 2).0[3], 200);
+        let mut mask = tiny_skia::Mask::new(5, 5).unwrap();
+        mask.data_mut()[12] = 200;
+        let dilated = dilate_mask(&mask, 0).unwrap();
+        assert_eq!(dilated.data(), mask.data());
     }
 
     // ---- render_text_to_buffer ----
@@ -1796,7 +1599,7 @@ mod tests {
     #[test]
     fn render_text_empty_string_returns_tiny_buffer() {
         let font_bytes = include_test_font();
-        let font = FontArc::try_from_vec(font_bytes).unwrap();
+        let font = OverlayFont::try_from_vec(font_bytes).unwrap();
         let buf =
             render_text_to_buffer("", &font, 30.0, Rgba([255, 255, 255, 255]), None, 0).unwrap();
         assert!(buf.width() <= 1);
@@ -1805,7 +1608,7 @@ mod tests {
     #[test]
     fn render_text_produces_visible_pixels() {
         let font_bytes = include_test_font();
-        let font = FontArc::try_from_vec(font_bytes).unwrap();
+        let font = OverlayFont::try_from_vec(font_bytes).unwrap();
         let buf =
             render_text_to_buffer("AB", &font, 40.0, Rgba([255, 255, 255, 255]), None, 0).unwrap();
         assert!(has_nontransparent_pixel(&buf));
@@ -1814,7 +1617,7 @@ mod tests {
     #[test]
     fn render_text_with_stroke_produces_more_pixels() {
         let font_bytes = include_test_font();
-        let font = FontArc::try_from_vec(font_bytes).unwrap();
+        let font = OverlayFont::try_from_vec(font_bytes).unwrap();
         let without_stroke =
             render_text_to_buffer("X", &font, 40.0, Rgba([255, 255, 255, 255]), None, 0).unwrap();
         let with_stroke = render_text_to_buffer(
@@ -1839,16 +1642,16 @@ mod tests {
     #[test]
     fn layout_glyphs_for_ascii() {
         let font_bytes = include_test_font();
-        let font = FontArc::try_from_vec(font_bytes).unwrap();
-        let glyphs = layout_glyphs(&font, 24.0, "Hello");
+        let font = OverlayFont::try_from_vec(font_bytes).unwrap();
+        let glyphs = layout_glyphs(&font, 24.0, "Hello").unwrap();
         assert!(!glyphs.is_empty());
     }
 
     #[test]
     fn layout_glyphs_skips_control_chars() {
         let font_bytes = include_test_font();
-        let font = FontArc::try_from_vec(font_bytes).unwrap();
-        let glyphs = layout_glyphs(&font, 24.0, "A\nB\tC");
+        let font = OverlayFont::try_from_vec(font_bytes).unwrap();
+        let glyphs = layout_glyphs(&font, 24.0, "A\nB\tC").unwrap();
         assert_eq!(glyphs.len(), 3);
     }
 
