@@ -14,6 +14,7 @@ import { createVodSource } from '../qualification/vod-fixtures.mjs';
 import { vodClientSources } from '../qualification/vod-client-source.mjs';
 import { createAndroidWorkerMedia } from '../qualification/android-worker-media.mjs';
 import { createAndroidRelayMedia } from '../qualification/android-relay-media.mjs';
+import { withHostSamples } from '../qualification/vod-host.mjs';
 import { authorVodDamage } from '../qualification/vod-damaged-source.mjs';
 
 const workspace = fileURLToPath(new URL('../../', import.meta.url));
@@ -133,8 +134,8 @@ async function main() {
             if(startOnly&&name!=='commands')continue;
             if(configurationOnly&&name!=='configuration')continue;
             const args = ['test', '-p', 'duskcue', '--locked', '--offline', '-j', '2', target, selector, '--', ...(ignored ? ['--ignored'] : []), '--nocapture'];
-            const execution = await runBounded('cargo.exe', args, { cwd: workspace, env, log: join(directory, `${name}.log`), redact: [password, url], timeoutMs: 1800000, bytes: 16777216,
-                onLine: ['retention','commands','configuration'].includes(name) ? (line) => { const marker = line.match(/\b(?:RETENTION_CASE|VOD_COMMAND_CASE|VOD_CONFIGURATION_CASE) [a-z_]+ passed$/)?.[0]; if (marker) console.log(marker); } : undefined });
+            const execution = await withHostSamples(result, name, () => runBounded('cargo.exe', args, { cwd: workspace, env, log: join(directory, `${name}.log`), redact: [password, url], timeoutMs: 1800000, bytes: 16777216,
+                onLine: ['retention','commands','configuration'].includes(name) ? (line) => { const marker = line.match(/\b(?:RETENTION_CASE|VOD_COMMAND_CASE|VOD_CONFIGURATION_CASE) [a-z_]+ passed$/)?.[0]; if (marker) console.log(marker); } : undefined }));
             const match = execution.stdout.match(/test result: ok\. (\d+) passed; 0 failed; 0 ignored;/);
             const passed = execution.code === 0 && !execution.signal && !!match && Number(match[1]) > 0 && (['owner', 'direct'].includes(name) || Number(match[1]) === 1);
             result.cases.push({ name, passed, tests: match ? Number(match[1]) : 0 });

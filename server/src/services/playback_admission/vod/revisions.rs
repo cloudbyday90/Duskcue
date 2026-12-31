@@ -2,7 +2,7 @@
 // Copyright (C) 2026-2026 Duskcue Contributors
 // Licensed under AGPL-3.0. See LICENSE for details.
 
-use super::{AdmissionError, Binding, Policy};
+use super::{AdmissionError, Binding, SavedBinding};
 use chrono::{DateTime, Utc};
 use serde_json::Value;
 use sqlx::PgConnection;
@@ -102,16 +102,38 @@ pub(crate) async fn insert_output(
     Ok(())
 }
 
-pub(crate) async fn permitted(
+#[derive(sqlx::FromRow)]
+struct CurrentPermission {
+    #[sqlx(flatten)]
+    saved: SavedBinding,
+    effective: Option<Value>,
+    permitted: bool,
+}
+
+pub(in super::super) async fn recheck(
     conn: &mut PgConnection,
-    viewer: Uuid,
-    policy: &Policy,
-) -> Result<bool, AdmissionError> {
-    Ok(sqlx::query_scalar("SELECT playback_vod_permitted($1,$2)")
-        .bind(viewer)
-        .bind(serde_json::to_value(policy).map_err(|_| AdmissionError::Policy)?)
-        .fetch_one(conn)
-        .await?)
+    request: super::super::Request,
+    binding: Binding,
+) -> Result<(), AdmissionError> {
+    let current = sqlx::query_as::<_, CurrentPermission>(
+        "WITH policy AS MATERIALIZED (SELECT playback_vod_policy($2) AS effective)
+         SELECT intent_hash,policy_hash,source_hash,delivery_mode,encodes,source_4k,
+                ambient_channel_id,ambient_revision,effective,
+                playback_vod_permitted($1,effective) AS permitted
+         FROM playback_vod_commands CROSS JOIN policy WHERE reservation_id=$1",
+    )
+    .bind(request.id)
+    .bind(request.actor.user)
+    .fetch_optional(&mut *conn)
+    .await?
+    .ok_or(AdmissionError::Conflict)?;
+    super::verify_binding(Some(current.saved), Some(binding))?;
+    super::ambient(conn, request, binding).await?;
+    super::validated_policy(current.effective)?;
+    if !current.permitted {
+        return Err(AdmissionError::Policy);
+    }
+    Ok(())
 }
 
 pub(crate) async fn complete(conn: &mut PgConnection, viewer: Uuid) -> Result<(), AdmissionError> {

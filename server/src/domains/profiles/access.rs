@@ -16,29 +16,20 @@ pub async fn load_profile_scope_on_connection(
     has_all_library_access: bool,
 ) -> Result<ProfileScope, ProfilesError> {
     let profile = sqlx::query(
-        "SELECT profile_type, max_content_rating, allow_search, allow_downloads, \
-         allow_external_links, allow_ambient_channels \
+        "SELECT profile_type, max_content_rating, allow_search, allow_downloads,
+                allow_external_links, allow_ambient_channels,
+                ARRAY(SELECT library_id FROM profile_library_access
+                      WHERE profile_id = $1 ORDER BY library_id) AS library_ids,
+                ARRAY(SELECT library_id FROM user_library_access
+                      WHERE user_id = $2 AND NOT $3 ORDER BY library_id) AS user_library_ids
          FROM user_profiles WHERE id = $1 AND owner_user_id = $2",
     )
     .bind(profile_id)
     .bind(owner_user_id)
-    .fetch_optional(&mut *connection)
+    .bind(has_all_library_access)
+    .fetch_optional(connection)
     .await?
     .ok_or(ProfilesError::NotFound)?;
-    let library_ids = sqlx::query_scalar(
-        "SELECT library_id FROM profile_library_access WHERE profile_id = $1 ORDER BY library_id",
-    )
-    .bind(profile_id)
-    .fetch_all(&mut *connection)
-    .await?;
-    let user_library_ids = if has_all_library_access {
-        Vec::new()
-    } else {
-        sqlx::query_scalar("SELECT library_id FROM user_library_access WHERE user_id = $1")
-            .bind(owner_user_id)
-            .fetch_all(&mut *connection)
-            .await?
-    };
     Ok(ProfileScope {
         profile_id,
         owner_user_id,
@@ -48,8 +39,8 @@ pub async fn load_profile_scope_on_connection(
         allow_downloads: profile.try_get("allow_downloads")?,
         allow_external_links: profile.try_get("allow_external_links")?,
         allow_ambient_channels: profile.try_get("allow_ambient_channels")?,
-        library_ids,
-        user_library_ids,
+        library_ids: profile.try_get("library_ids")?,
+        user_library_ids: profile.try_get("user_library_ids")?,
         has_all_library_access,
     })
 }

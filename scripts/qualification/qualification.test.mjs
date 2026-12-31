@@ -15,12 +15,30 @@ import { ownedDocker, validateContainer } from './owned.mjs';
 import { runBounded } from './commands.mjs';
 import { validateCompilerDurability } from './compiler-proof.mjs';
 import { SOURCE_ROOTS, SOURCE_FILES, qualificationSources } from './source.mjs';
+import { busyPercent, hostTicks, withHostSamples } from './vod-host.mjs';
 import { traceCommand, traceSummary, traceSpecification, TRACE_LIMITS } from './diagnostic.mjs';
 import { PRODUCER_CASE, EVENT_CANDIDATE_CASE, REQUIRED_MANAGED_CASES } from './cases.mjs';
 import { RUNTIME_ARTIFACTS } from './attest.mjs';
 import { runServerLint, strictLintPassed } from './server-lint.mjs';
 import { architectureSpec, nativeArchitecture, assertNativeArchitecture, validateImageArchitecture, validateRustHost, validateElfHeader } from './architecture.mjs';
 import { retainKnownDiagnostic } from './diagnostic-runner.mjs';
+
+test('VOD host CPU samples contain only bounded utilization and tolerate missing counters', async () => {
+    const ticks = (idle, user) => ({ model: 'private', times: { idle, user, nice: 0, sys: 0, irq: 0 } });
+    const first = hostTicks([ticks(5, 10), ticks(5, 10)]);
+    const second = hostTicks([ticks(10, 20), ticks(10, 30)]);
+    assert.deepEqual(first, { idle: 10, total: 30, count: 2 });
+    assert.equal(busyPercent(first, second), 75);
+    assert.equal(busyPercent(first, hostTicks([])), null);
+    assert.equal(busyPercent(first, hostTicks([ticks(30, 50)])), null);
+    assert.equal(busyPercent(second, first), null);
+    assert.equal(busyPercent(first, first), null);
+    const result = {};
+    assert.equal(await withHostSamples(result, 'direct', async () => 5), 5);
+    assert.deepEqual(result, {});
+    await assert.rejects(withHostSamples(result, 'commands', async () => { throw new Error('refused'); }), /refused/);
+    assert.deepEqual(result, { hostCpu: { commands: [] } });
+});
 
 function elfHeader(machine) {
     const header = Buffer.alloc(64);

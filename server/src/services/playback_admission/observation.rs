@@ -20,6 +20,7 @@ pub(crate) enum Stage {
     OperationLookup,
     OperationActive,
     OperationPrivate,
+    Command,
 }
 
 pub(super) enum Transaction {
@@ -33,6 +34,7 @@ impl Transaction {
         match self {
             Self::Settlement => "vod.settlement",
             Self::Readiness(stage) => match stage {
+                Stage::Command => "vod.command",
                 Stage::Setup => "vod.setup",
                 Stage::Publish => "vod.publish",
                 Stage::OperationLookup => "vod.operation_lookup",
@@ -44,6 +46,8 @@ impl Transaction {
                 Stage::Projection => "vod.projection",
             },
             Self::Retirement(step) => match step {
+                Retirement::Renewal => "vod.renewal",
+                Retirement::Use => "vod.use",
                 Retirement::MonitorCheck => "vod.monitor",
                 Retirement::History => "vod.history",
                 Retirement::Stop => "vod.stop",
@@ -65,6 +69,8 @@ pub(crate) enum Retirement {
     Status,
     OperationStatus,
     MonitorCheck,
+    Renewal,
+    Use,
     MonitorMark,
     MonitorRelease,
     ResourceMark,
@@ -144,6 +150,8 @@ pub(crate) enum Phase {
 
 struct Trace {
     label: &'static str,
+    backend_pid: Option<i32>,
+    lease_ms: Option<i64>,
     current: Phase,
     started: Instant,
     cleanup_started: Option<Instant>,
@@ -199,6 +207,14 @@ pub(crate) fn failure(error: &sqlx::Error) {
     let _ = TRACE.try_with(|trace| trace.borrow_mut().cause = Some(category(error)));
 }
 
+pub(super) fn backend(pid: i32) {
+    let _ = TRACE.try_with(|trace| trace.borrow_mut().backend_pid = Some(pid));
+}
+
+pub(super) fn lease(remaining_ms: i64) {
+    let _ = TRACE.try_with(|trace| trace.borrow_mut().lease_ms = Some(remaining_ms));
+}
+
 pub(super) fn deadline() {
     let _ = TRACE.try_with(|trace| trace.borrow_mut().cause = Some("outer_deadline"));
 }
@@ -247,6 +263,8 @@ pub(super) async fn transaction<T>(
     }
     let trace = RefCell::new(Trace {
         label: operation.label(),
+        backend_pid: None,
+        lease_ms: None,
         current: Phase::Acquire,
         started: Instant::now(),
         cleanup_started: None,
@@ -275,22 +293,24 @@ pub(super) async fn transaction<T>(
                 let cleanup_ms = trace
                     .cleanup_started
                     .map_or(0, |start| start.elapsed().as_millis() as u64);
+                let backend_pid = trace.backend_pid;
+                let lease_ms = trace.lease_ms;
                 let cause = trace.cause.unwrap_or("none");
                 let error = result.as_ref().err();
                 let end = trace.cleanup_started.unwrap_or_else(Instant::now);
                 let household_ms = trace.household_started.map(|start| trace.household_acquired.unwrap_or(end).duration_since(start).as_millis() as u64);
                 let after_lock_ms = trace.household_acquired.map(|start| end.duration_since(start).as_millis() as u64);
                 if let Transaction::Retirement(step) = operation {
-                    tracing::debug!(target: "duskcue::retirement", ?step, phase = ?trace.current, cause, ?error,
+                    tracing::debug!(target: "duskcue::retirement", ?step, phase = ?trace.current, cause, ?error, backend_pid, lease_ms,
                         acquire_ms, begin_ms, authentication_ms, instance_ms, authority_ms, household_ms, after_lock_ms,
                         snapshot_ms, transition_ms, commit_ms, cleanup_ms, "retirement transaction");
                 } else if let Transaction::Readiness(stage) = operation {
                     tracing::debug!(target: "duskcue::readiness", ?stage, phase = ?trace.current,
-                        cause, ?error, acquire_ms, begin_ms, authority_ms, household_ms, after_lock_ms, snapshot_ms,
+                        cause, ?error, backend_pid, lease_ms, acquire_ms, begin_ms, authority_ms, household_ms, after_lock_ms, snapshot_ms,
                         commit_ms, cleanup_ms, "readiness transaction");
                 } else {
                     tracing::debug!(target: "duskcue::settlement", phase = ?trace.current,
-                        cause, ?error, acquire_ms, begin_ms, authentication_ms, instance_ms, authority_ms,
+                        cause, ?error, backend_pid, lease_ms, acquire_ms, begin_ms, authentication_ms, instance_ms, authority_ms,
                         compatibility_ms, snapshot_ms, commit_ms, cleanup_ms, "settlement read");
                 }
             });

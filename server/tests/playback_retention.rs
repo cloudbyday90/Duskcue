@@ -18,6 +18,11 @@ mod queries;
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 #[ignore = "requires an owned disposable PostgreSQL18 fixture"]
 async fn bounded_receipts_preserve_replay_accounting_and_owned_cleanup() -> anyhow::Result<()> {
+    tracing_subscriber::fmt()
+        .with_env_filter("duskcue::retirement=debug")
+        .with_ansi(false)
+        .try_init()
+        .map_err(|_| anyhow::anyhow!("retirement diagnostics unavailable"))?;
     tokio::time::timeout(std::time::Duration::from_secs(600), async {
         database::run(cases::migration_and_pruning).await?;
         println!("RETENTION_CASE migration_pruning passed");

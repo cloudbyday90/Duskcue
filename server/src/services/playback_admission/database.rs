@@ -2,6 +2,10 @@
 // Copyright (C) 2026-2026 Duskcue Contributors
 // Licensed under AGPL-3.0. See LICENSE for details.
 
+mod lease;
+#[cfg(test)]
+pub(crate) mod qualification;
+
 use super::{
     AdmissionError,
     observation::{self, Phase},
@@ -17,31 +21,29 @@ pub(super) async fn transaction<T>(
     action: impl AsyncFnOnce(&mut PgConnection) -> Result<T, AdmissionError>,
 ) -> Result<T, AdmissionError> {
     let end = Instant::now() + Duration::from_secs(3);
-    let mut conn = timeout_at(end, pool.acquire()).await.map_err(|_| {
+    let connection = timeout_at(end, pool.acquire()).await.map_err(|_| {
         observation::deadline();
         AdmissionError::Storage
     })??;
-    conn.close_on_drop();
+    let mut lease = lease::Lease::new(connection);
+    let conn = lease.connection()?;
     observation::phase(Phase::Begin);
     let result = timeout_at(end, async {
         sqlx::query("BEGIN ISOLATION LEVEL READ COMMITTED")
             .execute(&mut *conn)
             .await?;
-        sqlx::query("SET LOCAL lock_timeout='500ms'")
-            .execute(&mut *conn)
-            .await?;
-        sqlx::query("SET LOCAL statement_timeout='1500ms'")
-            .execute(&mut *conn)
-            .await?;
-        if let Some(label) = observation::label() {
-            sqlx::query("SELECT set_config('transaction_timeout','3s',true),set_config('application_name',$1,true)")
-                .bind(label).execute(&mut *conn).await?;
-        } else {
-            sqlx::query("SET LOCAL transaction_timeout='3s'")
-                .execute(&mut *conn)
-                .await?;
-        }
-        action(&mut conn).await
+        let backend: i32 = sqlx::query_scalar(
+            "SELECT pg_backend_pid(),
+                    set_config('lock_timeout','500ms',true),
+                    set_config('statement_timeout','1500ms',true),
+                    set_config('transaction_timeout','3s',true),
+                    set_config('application_name',COALESCE($1,current_setting('application_name')),true)",
+        )
+        .bind(observation::label())
+        .fetch_one(&mut *conn)
+        .await?;
+        observation::backend(backend);
+        action(conn).await
     })
     .await
     .unwrap_or_else(|_| {
@@ -62,13 +64,13 @@ pub(super) async fn transaction<T>(
                     AdmissionError::Indeterminate
                 })?;
             observation::cleanup();
-            let _ = timeout_at(end, conn.close()).await;
+            lease.committed();
             Ok(value)
         }
         Err(error) => {
             observation::cleanup();
             let _ = timeout_at(end, sqlx::query("ROLLBACK").execute(&mut *conn)).await;
-            let _ = timeout_at(end, conn.close()).await;
+            lease.discard(end).await;
             Err(error)
         }
     }
@@ -114,6 +116,15 @@ pub(super) async fn lock_household(
 }
 
 pub(super) async fn row(conn: &mut PgConnection, id: Uuid) -> Result<Option<Row>, AdmissionError> {
-    Ok(sqlx::query_as("SELECT id,instance_id,household_id,fingerprint,kind,assignment_id,source_generation,channel_key,state,deadline,clock_timestamp() AS observed_at FROM playback_reservations WHERE id=$1 FOR UPDATE")
-        .bind(id).fetch_optional(conn).await?)
+    Ok(sqlx::query_as(
+        "WITH locked AS MATERIALIZED (
+             SELECT id,instance_id,household_id,fingerprint,kind,assignment_id,
+                    source_generation,channel_key,state,deadline
+             FROM playback_reservations WHERE id=$1 FOR UPDATE
+         )
+         SELECT locked.*,clock_timestamp() AS observed_at FROM locked",
+    )
+    .bind(id)
+    .fetch_optional(conn)
+    .await?)
 }

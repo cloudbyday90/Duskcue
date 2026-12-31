@@ -41,7 +41,9 @@ impl Proxy {
         let listener = TcpListener::bind("127.0.0.1:0").await?;
         url.set_port(Some(listener.local_addr()?.port()))
             .map_err(|_| anyhow::anyhow!("fixture port invalid"))?;
-        url.query_pairs_mut().append_pair("sslmode", "disable");
+        url.query_pairs_mut()
+            .append_pair("sslmode", "disable")
+            .append_pair("statement-cache-capacity", "0");
         let cancel = CancellationToken::new();
         let token = cancel.clone();
         let dropped = Arc::new(AtomicUsize::new(0));
@@ -138,20 +140,27 @@ async fn relay(
             if n == 0 {
                 return Ok(());
             }
+            let previous = tail.len();
             tail.extend_from_slice(&buffer[..n]);
-            if tail.windows(needle.len()).any(|v| v == needle) {
+            let arrived = |pattern: &[u8]| {
+                tail.windows(pattern.len())
+                    .skip((previous + 1).saturating_sub(pattern.len()))
+                    .any(|v| v == pattern)
+            };
+            if enabled.load(Ordering::SeqCst) && arrived(needle) {
                 armed.store(true, Ordering::SeqCst);
             }
             if before_commit
                 && enabled.load(Ordering::SeqCst)
                 && armed.load(Ordering::SeqCst)
-                && tail.windows(7).any(|v| v == b"COMMIT\0")
+                && arrived(b"COMMIT\0")
             {
                 dropped.fetch_add(1, Ordering::SeqCst);
                 return Ok(());
             }
-            if tail.len() > 128 {
-                tail.drain(..tail.len() - 128);
+            let keep = needle.len().max(7) - 1;
+            if tail.len() > keep {
+                tail.drain(..tail.len() - keep);
             }
             if server_write.write_all(&buffer[..n]).await.is_err() {
                 return Ok(());
@@ -171,13 +180,20 @@ async fn relay(
             );
             let mut payload = vec![0; (length - 4) as usize];
             server_read.read_exact(&mut payload).await?;
-            if head[0] == b'C'
-                && enabled.load(Ordering::SeqCst)
-                && ((payload == b"COMMIT\0" && armed.load(Ordering::SeqCst))
-                    || (begin_ack && payload == b"BEGIN\0"))
-            {
-                dropped.fetch_add(1, Ordering::SeqCst);
-                return Ok(());
+            if head[0] == b'C' {
+                let intercept = match payload.as_slice() {
+                    b"COMMIT\0" => armed.swap(false, Ordering::SeqCst),
+                    b"ROLLBACK\0" => {
+                        armed.store(false, Ordering::SeqCst);
+                        false
+                    }
+                    b"BEGIN\0" => begin_ack,
+                    _ => false,
+                };
+                if intercept && enabled.load(Ordering::SeqCst) {
+                    dropped.fetch_add(1, Ordering::SeqCst);
+                    return Ok(());
+                }
             }
             if client_write.write_all(&head).await.is_err()
                 || client_write.write_all(&payload).await.is_err()

@@ -170,6 +170,15 @@ impl AdmissionOwner {
                         observation::transaction(observation::Transaction::Readiness(stage), work)
                             .await
                     }
+                    (Operation::Active, None)
+                        if tracing::enabled!(target: "duskcue::readiness", tracing::Level::DEBUG) =>
+                    {
+                        observation::transaction(
+                            observation::Transaction::Readiness(observation::Stage::Command),
+                            work,
+                        )
+                        .await
+                    }
                     (Operation::Retirement(step), _) => step.observe(work).await,
                     _ => work.await,
                 };

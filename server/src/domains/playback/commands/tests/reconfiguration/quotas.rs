@@ -123,10 +123,34 @@ pub(in super::super) async fn full(db: &Database) -> anyhow::Result<()> {
         anyhow::ensure!(plan.to_string().contains("playback_vod_operation_prune"),"large receipt plan lost eligibility index: {plan}");
         anyhow::ensure!(plan[0]["Execution Time"].as_f64().is_some_and(|n|n<1500.0));
         println!("VOD_OPERATION_PLAN={plan}");
+        let target = f.base.actor.user;
+        let mut blocker = db.pool.begin().await?;
+        let holder: i32 = sqlx::query_scalar("SELECT pg_backend_pid() FROM users WHERE id=$1 FOR NO KEY UPDATE")
+            .bind(target).fetch_one(&mut *blocker).await?;
+        let (skipped, advanced, backend): (usize, bool, i32) = f.owner.sql(true, |conn| Box::pin(async move {
+            sqlx::query("SAVEPOINT busy_household").execute(&mut *conn).await?;
+            let skipped = retention::prune(conn).await?;
+            let (advanced, backend) = sqlx::query_as(
+                "SELECT scan_after IS NOT NULL AND scan_id IS NOT NULL,pg_backend_pid()
+                 FROM playback_vod_operation_retention WHERE id"
+            ).fetch_one(&mut *conn).await?;
+            sqlx::query("ROLLBACK TO SAVEPOINT busy_household").execute(conn).await?;
+            Ok((skipped, advanced, backend))
+        })).await?;
+        blocker.rollback().await?;
+        anyhow::ensure!(skipped == 0 && advanced && holder != backend);
+        println!("VOD_OPERATION_SKIP holder_pid={holder} backend_pid={backend} count={skipped} cursor_advanced={advanced}");
         let mut removed=0;
         for _ in 0..4 {
             let started=std::time::Instant::now();
-            let count=f.owner.sql(true,move|conn|Box::pin(async move {retention::prune(conn).await})).await?;anyhow::ensure!(count<=64);removed+=count;
+            let count=f.owner.sql(true,move|conn|Box::pin(async move {
+                sqlx::query("LOCK TABLE streaming_policies IN SHARE MODE").execute(&mut *conn).await?;
+                sqlx::query("SELECT id FROM users WHERE id=$1 FOR NO KEY UPDATE")
+                    .bind(target).fetch_one(&mut *conn).await?;
+                retention::prune(conn).await
+            })).await?;
+            anyhow::ensure!(count==64);
+            removed+=count;
             println!("VOD_OPERATION_PRUNE count={count} elapsed_ms={}",started.elapsed().as_millis());
         }
         anyhow::ensure!(removed==256,"bounded maintenance did not advance: {removed}");

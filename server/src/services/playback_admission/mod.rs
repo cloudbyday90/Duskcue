@@ -4,6 +4,8 @@
 
 mod authority;
 mod database;
+#[cfg(test)]
+pub(crate) use database::qualification as lease_qualification;
 mod error;
 mod ledger;
 pub(crate) mod observation;

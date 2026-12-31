@@ -2,7 +2,7 @@
 // Copyright (C) 2026-2026 Duskcue Contributors
 // Licensed under AGPL-3.0. See LICENSE for details.
 
-use super::super::{AdmissionError, Receipt, Request, ReservationState};
+use super::super::{AdmissionError, Receipt, Request, ReservationState, observation::Retirement};
 use super::{AdmissionOwner, Entry};
 use std::{
     future::Future,
@@ -193,7 +193,14 @@ impl AdmissionOwner {
         self.tracker.spawn(async move {
             let _permit = permit;
             let began = Instant::now();
-            let result = owner.ledger.check(request, renew, entry.binding).await;
+            let step = if renew {
+                Retirement::Renewal
+            } else {
+                Retirement::Use
+            };
+            let result = step
+                .observe(owner.ledger.check(request, renew, entry.binding))
+                .await;
             if renew && let Ok(receipt) = &result {
                 entry.deadline.send_replace(Some(
                     began

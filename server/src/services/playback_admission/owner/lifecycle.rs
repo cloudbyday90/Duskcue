@@ -44,11 +44,13 @@ impl AdmissionOwner {
             self.tracker.spawn(async move {
                 let _permit = permit;
                 if !entry.cancel.is_cancelled()
-                    && Retirement::MonitorCheck
+                    && let Err(error) = Retirement::MonitorCheck
                         .observe(owner.ledger.check(entry.request, false, entry.binding))
                         .await
-                        .is_err()
                 {
+                    tracing::debug!(target: "duskcue::retirement", ?error,
+                        remaining_ms = entry.deadline.borrow().map(|end| end.saturating_duration_since(Instant::now()).as_millis() as u64),
+                        "monitor refused continued use");
                     entry.cancel.cancel();
                 }
                 if entry.cancel.is_cancelled() {
@@ -98,7 +100,11 @@ impl AdmissionOwner {
                         Err(_)=>{self.failed.store(true,Ordering::SeqCst);task.await}
                     }
                 }
-                _=tokio::time::sleep_until(expires)=>{entry.cancel.cancel();continue;},
+                _=tokio::time::sleep_until(expires)=>{
+                    tracing::debug!(target: "duskcue::retirement", "local lease deadline reached");
+                    entry.cancel.cancel();
+                    continue;
+                },
                 changed=deadline.changed()=>{if changed.is_err(){entry.cancel.cancel();}continue;},
             };
         };

@@ -84,8 +84,46 @@ pub(super) async fn history(db: &Database) -> anyhow::Result<()> {
     }).await
 }
 
+async fn library_scope(db: &Database, f: &support::Fixture) -> anyhow::Result<()> {
+    use crate::domains::profiles::service::{is_media_allowed, load_profile_scope_on_connection};
+
+    let actor = f.base.actor;
+    let mut tx = db.pool.begin().await?;
+    let library: Uuid = sqlx::query_scalar("SELECT library_id FROM media_items WHERE id=$1")
+        .bind(f.item)
+        .fetch_one(&mut *tx)
+        .await?;
+    sqlx::query("INSERT INTO profile_library_access(profile_id,library_id) VALUES ($1,$2)")
+        .bind(actor.profile)
+        .bind(library)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("INSERT INTO user_library_access(user_id,library_id) VALUES ($1,$2)")
+        .bind(actor.user)
+        .bind(library)
+        .execute(&mut *tx)
+        .await?;
+    for all in [false, true] {
+        let scope =
+            load_profile_scope_on_connection(&mut tx, actor.user, actor.profile, all).await?;
+        anyhow::ensure!(scope.library_ids == [library]);
+        anyhow::ensure!(scope.user_library_ids.is_empty() == all);
+        anyhow::ensure!(is_media_allowed(&scope, library, None));
+        anyhow::ensure!(is_media_allowed(&scope, Uuid::now_v7(), None) == all);
+    }
+    sqlx::query("DELETE FROM user_library_access WHERE user_id=$1")
+        .bind(actor.user)
+        .execute(&mut *tx)
+        .await?;
+    let scope = load_profile_scope_on_connection(&mut tx, actor.user, actor.profile, false).await?;
+    anyhow::ensure!(!is_media_allowed(&scope, library, None));
+    tx.rollback().await?;
+    Ok(())
+}
+
 pub(super) async fn monitor(db: &Database) -> anyhow::Result<()> {
     support::run(db, async |f| {
+        library_scope(db, f).await?;
         sqlx::query("UPDATE users SET streaming_policy_id=NULL WHERE id=$1")
             .bind(f.base.actor.user)
             .execute(&db.pool)
@@ -130,6 +168,8 @@ pub(super) async fn monitor(db: &Database) -> anyhow::Result<()> {
         .fetch_one(&db.pool)
         .await?;
         anyhow::ensure!(unchanged);
+        let config = format!("/api/v1/playback-commands/{id}/configuration");
+        anyhow::ensure!(f.json(Method::GET, &config, None).await?.0 == 200);
         let viewer = f
             .base
             .state
@@ -165,6 +205,18 @@ pub(super) async fn monitor(db: &Database) -> anyhow::Result<()> {
         .await?;
         block.rollback().await?;
         released(f, id).await?;
+        let remaining_ms: i64 = sqlx::query_scalar(
+            "SELECT (extract(epoch FROM (deadline - released_at))*1000)::bigint
+             FROM playback_reservations WHERE id=$1 AND state='released' AND deadline=$2",
+        )
+        .bind(id)
+        .bind(before)
+        .fetch_one(&db.pool)
+        .await?;
+        anyhow::ensure!(remaining_ms > 0);
+        let (status, problem) = f.json(Method::GET, &config, None).await?;
+        anyhow::ensure!(status == 403 && problem["code"] == "VOD_COMMAND_003");
+        tracing::debug!(target: "duskcue::retirement", remaining_ms, "released before deadline, configuration refused");
         let (code, value) = f.json(Method::GET, &path, None).await?;
         anyhow::ensure!(code == 200 && value["status"] == "unknown" && value["result"].is_null());
         Ok(())

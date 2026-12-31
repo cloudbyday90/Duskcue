@@ -169,6 +169,11 @@ async fn command_protocol_retains_scope_readiness_delivery_and_confirmed_cleanup
 -> anyhow::Result<()> {
     enable_diagnostics();
     tokio::time::timeout(std::time::Duration::from_secs(600), async {
+        database::run(async |db| {
+            crate::services::playback_admission::lease_qualification::verify(&db.pool).await
+        })
+        .await?;
+        println!("VOD_COMMAND_CASE transaction_lease passed");
         database::run(household::history).await?;
         println!("VOD_COMMAND_CASE household_history passed");
         database::run(household::monitor).await?;

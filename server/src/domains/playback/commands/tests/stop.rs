@@ -25,6 +25,7 @@ pub(super) async fn waiter(
                  AND starts_with(query,$2) AND $1=ANY(pg_blocking_pids(pid))"
             ).bind(blocker).bind(prefix).fetch_optional(&mut *conn).await?;
             if let Some(pid) = pid {
+                tracing::debug!(target: "duskcue::retirement", blocker_pid = blocker, backend_pid = pid, "observed PostgreSQL block");
                 return Ok(pid);
             }
             tokio::time::sleep(Duration::from_millis(5)).await;
@@ -38,15 +39,24 @@ pub(super) async fn contention(db: &Database) -> anyhow::Result<()> {
         let base = format!("/api/v1/playback-commands/{id}");
         let path = format!("{base}/stop");
         let mut lock = db.pool.begin().await?;
-        sqlx::query_scalar::<_, Uuid>("SELECT id FROM users WHERE id=$1 FOR NO KEY UPDATE")
+        let blocker_pid: i32 = sqlx::query_scalar("SELECT pg_backend_pid() FROM users WHERE id=$1 FOR NO KEY UPDATE")
             .bind(f.base.actor.user)
             .fetch_one(&mut *lock)
             .await?;
-        let refused = f
-            .response(Method::POST, &path, Some(json!({})), false)
-            .await?;
+        let mut observer = db.pool.acquire().await?;
+        let (refused, blocked) = tokio::join!(
+            f.response(Method::POST, &path, Some(json!({})), false),
+            waiter(
+                &mut observer,
+                blocker_pid,
+                "SELECT id FROM users WHERE id=$1 FOR NO KEY UPDATE",
+            ),
+        );
+        drop(observer);
         lock.rollback().await?;
-        assert_unavailable(refused).await?;
+        let backend_pid = blocked?;
+        assert_unavailable(refused?).await?;
+        tracing::debug!(target: "duskcue::retirement", blocker_pid, backend_pid, status = 503, "blocked Stop refused");
         let (status, _) = f.json(Method::POST, &path, Some(json!({}))).await?;
         anyhow::ensure!(status == 409);
         f.start(id, false, false).await?;

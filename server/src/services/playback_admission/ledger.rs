@@ -4,7 +4,6 @@
 
 use super::{AdmissionError, Receipt, Request, Subject, authority, database, policy};
 use crate::services::encryption::EncryptionKey;
-use chrono::{DateTime, Utc};
 use sqlx::PgPool;
 use uuid::Uuid;
 
@@ -127,20 +126,16 @@ impl Ledger {
         if row.instance_id != self.instance || row.fingerprint != fingerprint {
             return Err(AdmissionError::Conflict);
         }
-        let now: DateTime<Utc> = sqlx::query_scalar("SELECT clock_timestamp()")
-            .fetch_one(&mut *conn)
-            .await?;
+        let now = row.observed_at;
+        super::observation::lease((row.deadline - now).num_milliseconds());
         if row.state != "held" || row.deadline <= now {
             return Err(AdmissionError::Retired);
         }
         policy::ceiling_under_fence(conn, request.actor.user).await?;
-        super::vod::matches(conn, request.id, binding).await?;
         if let Some(binding) = binding {
-            super::vod::ambient(conn, request, binding).await?;
-            let policy = super::vod::policy(conn, request.actor.user).await?;
-            if !super::vod::revisions::permitted(conn, request.id, &policy).await? {
-                return Err(AdmissionError::Policy);
-            }
+            super::vod::revisions::recheck(conn, request, binding).await?;
+        } else {
+            super::vod::matches(conn, request.id, None).await?;
         }
         authority::verify(conn, &self.key, self.idle.current(), request, Some(&row)).await?;
         if renew {

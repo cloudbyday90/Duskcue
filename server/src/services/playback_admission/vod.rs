@@ -96,6 +96,10 @@ pub(crate) async fn policy(conn: &mut PgConnection, user: Uuid) -> Result<Policy
         .bind(user)
         .fetch_one(conn)
         .await?;
+    validated_policy(value)
+}
+
+fn validated_policy(value: Option<serde_json::Value>) -> Result<Policy, AdmissionError> {
     let value: Policy = serde_json::from_value(value.ok_or(AdmissionError::Policy)?)
         .map_err(|_| AdmissionError::Policy)?;
     if !value.valid || !value.supported {
@@ -122,6 +126,13 @@ pub(super) async fn matches(
     binding: Option<Binding>,
 ) -> Result<(), AdmissionError> {
     let saved:Option<SavedBinding>=sqlx::query_as("SELECT intent_hash,policy_hash,source_hash,delivery_mode,encodes,source_4k,ambient_channel_id,ambient_revision FROM playback_vod_commands WHERE reservation_id=$1").bind(id).fetch_optional(conn).await?;
+    verify_binding(saved, binding)
+}
+
+fn verify_binding(
+    saved: Option<SavedBinding>,
+    binding: Option<Binding>,
+) -> Result<(), AdmissionError> {
     match (saved, binding) {
         (None, None) => Ok(()),
         (Some(saved), Some(binding))
