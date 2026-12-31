@@ -1,5 +1,11 @@
 # Development storage maintenance
 
+## December 31 notification session isolation, Phase 8S
+
+[Notification qualification](../design/NOTIFICATION_SESSION_ISOLATION.md) completed 14 guarded workloads. Ten passed. Four recorded the dev-server startup timeout, the original stale message, the missing authenticated fixture and fake DevTools deadline failures. The final sequence passed. No memory stop occurred. Peak sampled process-tree private memory was 2.22 GiB.
+
+After verifying the idle guard and closed listener, cleanup checked the seven ignored run directories for path redirection and unexpected content. It removed 12 Playwright files totaling 143,265 bytes. The compact logs, receipts, inventories and reusable builds remain. Host-wide free space changed from 1,188.41 to 1,186.07 GiB including unrelated activity. Both inventories recorded 16 containers, 26 Duskcue image references and two Duskcue volumes. No services, Docker objects or application data changed as part of cleanup.
+
 ## December 31 browser startup verification, Phase 8R
 
 [Browser startup during rotation](../design/EVENT_STARTUP_VERIFICATION.md) produced 11 completed local guard receipts. Eight passed. Two initial test attempts exposed fixture readiness and setup issues. The third reproduced the missing verification against the unchanged application. The final tests and builds passed. Peak sampled process-tree private memory was 2.10 GiB. No memory stop or change to resource limits was needed.

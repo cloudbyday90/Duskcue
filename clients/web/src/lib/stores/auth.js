@@ -63,9 +63,10 @@ function createAuthStore() {
         credential_pending: false,
         credential_uncertain: false,
         notice_pending: false,
+        signing_out: false,
     });
 
-    function set(value) { setState({ credential_epoch: 0, credential_pending: false, credential_uncertain: false, notice_pending: false, ...value }); }
+    function set(value) { setState({ credential_epoch: 0, credential_pending: false, credential_uncertain: false, notice_pending: false, signing_out: false, ...value }); }
     function capture() {
         const user = get({ subscribe }).user;
         return { revision, origin: getDesktopSessionScope().server?.origin || globalThis.location?.origin, userId: user?.id, profileId: user?.active_profile_id, context: sessionContext };
@@ -153,7 +154,9 @@ function createAuthStore() {
             await clearDesktopSession(origin, () => revision === expectedRevision && origin === getDesktopSessionScope().server?.origin);
             throw error;
         }
-        set({ user, isAuthenticated: !!user, loading: false, error: null });
+        const previous = get({ subscribe });
+        const credential_epoch = previous.isAuthenticated ? previous.credential_epoch + 1 : 0;
+        set({ user, isAuthenticated: !!user, credential_epoch, loading: false, error: null });
     }
 
     return {
@@ -191,13 +194,18 @@ function createAuthStore() {
                 throw new DOMException('Session changed', 'AbortError');
             }
             if (context.user_id !== lease.userId || context.profile_id !== lease.profileId || (sessionContext && sessionContext.session_id !== context.session_id)) throw new Error('Session context changed');
-            if (sessionContext && sessionContext.context_id !== context.context_id) { revision += 1; invalidateProfileScopedRequests(); }
+            const changed = sessionContext && sessionContext.context_id !== context.context_id;
+            if (changed) { revision += 1; invalidateProfileScopedRequests(); }
             sessionContext = context;
             if (ticket && get({ subscribe }).notice_pending && !context.profile_selection_required) {
                 ticket.confirmed = { revision, selection: selectionRevision };
             }
-            if (get({ subscribe }).credential_uncertain && !context.profile_selection_required) {
-                update((state) => ({ ...state, credential_uncertain: false }));
+            if (changed || (get({ subscribe }).credential_uncertain && !context.profile_selection_required)) {
+                update((state) => ({
+                    ...state,
+                    credential_epoch: state.credential_epoch + (changed ? 1 : 0),
+                    credential_uncertain: state.credential_uncertain && context.profile_selection_required,
+                }));
             }
             return { context, lease: capture() };
         },
@@ -371,6 +379,7 @@ function createAuthStore() {
 
         async logout() {
             const expectedRevision = ++revision;
+            update((state) => ({ ...state, signing_out: true }));
             const origin = getDesktopSessionScope().server?.origin;
             try {
                 await apiLogout();
@@ -385,6 +394,7 @@ function createAuthStore() {
 
         async logoutAll() {
             const expectedRevision = ++revision;
+            update((state) => ({ ...state, signing_out: true }));
             const origin = getDesktopSessionScope().server?.origin;
             try {
                 await apiLogoutAll();

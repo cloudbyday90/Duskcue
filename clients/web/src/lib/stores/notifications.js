@@ -19,7 +19,7 @@
 import { writable, derived } from 'svelte/store';
 
 const DEFAULT_DURATION = 5000;
-const MAX_NOTIFICATIONS = 5;
+export const MAX_NOTIFICATIONS = 5;
 
 let counter = 0;
 

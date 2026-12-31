@@ -7,7 +7,7 @@
 -->
 <script>
     import { m } from '#lib/paraglide/messages.js';
-    import { onMount, onDestroy } from 'svelte';
+    import { onDestroy, untrack } from 'svelte';
     import { fly, fade } from 'svelte/transition';
     import { flip } from 'svelte/animate';
     import { goto } from '$app/navigation';
@@ -16,7 +16,11 @@
         notificationCenter,
         unreadCount,
     } from '#lib/stores/notificationCenter.js';
-    import { notifications as toastStore } from '#lib/stores/notifications.js';
+    import { createNotificationView } from '#lib/notifications/view.js';
+
+    let { session } = $props();
+    const view = createNotificationView(untrack(() => session));
+    onDestroy(view.dispose);
 
     const CATEGORY_META = {
         security: { label: m.lib_components_notificationbell_security(), color: 'var(--color-error)', icon: 'M12 2l8 4v6c0 5-3.5 9-8 10-4.5-1-8-5-8-10V6z' },
@@ -33,16 +37,7 @@
     };
 
     let open = $state(false);
-    let containerEl;
     let trigger;
-
-    onMount(() => {
-        notificationCenter.init();
-    });
-
-    onDestroy(() => {
-        notificationCenter.shutdown();
-    });
 
     function toggle() {
         open = !open;
@@ -53,7 +48,10 @@
     }
 
     function handleKeydown(event) {
-        if (event.key === 'Escape') close();
+        if (open && event.key === 'Escape') {
+            close();
+            trigger?.focus();
+        }
     }
 
     function formatRelative(iso) {
@@ -73,41 +71,45 @@
     }
 
     async function handleClickNotification(n) {
+        if (view.signal.aborted) return;
         if (!n.is_read) {
             try {
                 await notificationCenter.markRead(n.id);
             } catch {
-                // optimistic UI already updated; ignore network error
+                view.error('Failed to mark notification as read');
             }
         }
-        if (n.link) {
+        if (!view.signal.aborted && n.link) {
             close();
             trigger?.focus();
-            await followInternalLink(n.link);
+            await followInternalLink(n.link, { signal: view.signal });
         }
     }
 
     async function handleDelete(event, n) {
         event.stopPropagation();
+        if (view.signal.aborted) return;
         try {
             await notificationCenter.remove(n.id);
-        } catch (err) {
-            toastStore.error(err.detail || err.message || 'Failed to delete notification');
+        } catch {
+            view.error('Failed to delete notification');
         }
     }
 
     async function handleMarkAllRead() {
+        if (view.signal.aborted) return;
         try {
             const count = await notificationCenter.markAllRead();
             if (count > 0) {
-                toastStore.success(`Marked ${count} notification${count === 1 ? '' : 's'} as read`);
+                view.success(`Marked ${count} notification${count === 1 ? '' : 's'} as read`);
             }
-        } catch (err) {
-            toastStore.error(err.detail || err.message || 'Failed to mark all as read');
+        } catch {
+            view.error('Failed to mark all as read');
         }
     }
 
     function viewAll() {
+        if (view.signal.aborted) return;
         close();
         goto('/settings/notifications');
     }
@@ -119,13 +121,16 @@
 
 <svelte:window onkeydown={handleKeydown} />
 
-<div class="bell-container" bind:this={containerEl}>
+<div class="bell-container">
     <button
         bind:this={trigger}
         class={['bell-button', { active: open }]}
         onclick={toggle}
         aria-label={m.lib_components_notificationbell_notifications()}
+        type="button"
         aria-expanded={open}
+        aria-controls={open ? 'notification-dropdown' : undefined}
+        aria-describedby="notification-count"
         title={m.lib_components_notificationbell_notifications()}
     >
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
@@ -137,16 +142,16 @@
         {/if}
     </button>
 
+    <span id="notification-count" class="visually-hidden" role="status">{m.routes_settings_notifications_page_unread()} {$unreadCount}</span>
     {#if open}
-        <div
+        <button
+            type="button"
             class="bell-backdrop"
-            role="button"
-            tabindex="0"
+            tabindex="-1"
             onclick={close}
-            onkeydown={(e) => e.key === 'Escape' && close()}
             aria-label={m.lib_components_notificationbell_close_notifications()}
-        ></div>
-        <div class="bell-dropdown" transition:fly={{ y: -8, duration: 180 }}>
+        ></button>
+        <div id="notification-dropdown" class="bell-dropdown" in:fly={{ y: -8, duration: 180 }}>
             <div class="dropdown-header">
                 <span class="dropdown-title">{m.lib_components_notificationbell_notifications()}</span>
                 <div class="header-actions">
@@ -164,6 +169,8 @@
                         <div class="mini-spinner"></div>
                         <span>{m.lib_components_notificationbell_loading()}</span>
                     </div>
+                {:else if $notificationCenter.error && recent.length === 0}
+                    <div class="dropdown-state" role="status">{m.routes_settings_notifications_page_failed_to_load_notifications()}</div>
                 {:else if recent.length === 0}
                     <div class="dropdown-state empty">
                         <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
@@ -276,6 +283,8 @@
     }
 
     .bell-backdrop {
+        background: transparent;
+        border: none;
         position: fixed;
         inset: 0;
         z-index: 99;

@@ -40,7 +40,7 @@ The [startup tests](../../clients/web/tests/unit/startup-verification.test.ts) u
 
 This evidence assumes a notice reaches the listener. The browser cannot guarantee delivery during a crash or detect every cookie change made outside the application. Page lifecycle tests simulate hide and restore. They do not establish back-forward cache admission in all browsers. Cancellation prevents local publication of a superseded result and cannot retract an HTTP request already received by the server. No production retry, credential or server policy changed.
 
-The next review should hold [notification center](../../clients/web/src/lib/stores/notificationCenter.js) list, page and unread-count requests across shutdown and account changes. The current shutdown removes the subscription and poll timer, while an earlier REST result can still update the store. Verify the scope of each API before deciding how to clear and reload the bell.
+[Phase 8S](NOTIFICATION_SESSION_ISOLATION.md) extends this verified session boundary to the notification center, including outstanding reads, writes, subscriptions, polling and feedback.
 
 ## Hosted results
 

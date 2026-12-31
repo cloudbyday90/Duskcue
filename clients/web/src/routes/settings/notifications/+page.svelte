@@ -7,7 +7,7 @@
 -->
 <script>
     import { m } from '#lib/paraglide/messages.js';
-    import { onMount } from 'svelte';
+    import { untrack } from 'svelte';
     import { flip } from 'svelte/animate';
     import { fade } from 'svelte/transition';
     import {
@@ -16,13 +16,12 @@
         unreadCount,
     } from '#lib/stores/notificationCenter.js';
     import {
-        listNotificationTypes,
         listNotificationPreferences,
         updateNotificationPreference,
         listPushDevices,
         deletePushDevice,
     } from '#lib/api/notifications.js';
-    import { notifications as toastStore } from '#lib/stores/notifications.js';
+    import { createNotificationView } from '#lib/notifications/view.js';
 
     const CATEGORY_META = {
         security: { label: m.routes_settings_notifications_page_security(), color: 'var(--color-error)' },
@@ -35,8 +34,8 @@
     let tab = $state('feed');
 
     let feedFilter = $state('all');
-    let loadingFeed = $state(false);
-    let feedError = $state(null);
+    let session = $derived($notificationCenter.session);
+    let view;
 
     let preferences = $state([]);
     let preferenceEdits = $state({});
@@ -49,31 +48,45 @@
     let devicesError = $state(null);
     let revokingId = $state(null);
 
-    onMount(async () => {
-        await Promise.all([
-            loadFeed(),
-            loadPreferences(),
-            loadDevices(),
-        ]);
+    $effect(() => {
+        if (!session) return;
+        const current = createNotificationView(session);
+        view = current;
+        untrack(() => {
+            if ($notificationCenter.initialized) loadFeed();
+            void loadPreferences();
+            void loadDevices();
+        });
+        return () => {
+            current.dispose();
+            view = null;
+            tab = 'feed';
+            feedFilter = 'all';
+            preferences = [];
+            preferenceEdits = {};
+            savingPrefsId = null;
+            loadingPrefs = false;
+            prefsError = null;
+            devices = [];
+            revokingId = null;
+            loadingDevices = false;
+            devicesError = null;
+        };
     });
 
-    async function loadFeed() {
-        loadingFeed = true;
-        feedError = null;
-        try {
-            await notificationCenter.refresh();
-        } catch (err) {
-            feedError = err.detail || err.message || m.routes_settings_notifications_page_failed_to_load_notifications();
-        } finally {
-            loadingFeed = false;
-        }
+    function loadFeed() {
+        if (view && !view.signal.aborted) void notificationCenter.refresh();
     }
 
     async function loadPreferences() {
+        const current = view;
+        if (!current || current.signal.aborted) return;
+        if (loadingPrefs) return;
         loadingPrefs = true;
         prefsError = null;
         try {
-            const resp = await listNotificationPreferences();
+            const resp = await listNotificationPreferences(current.signal);
+            if (current.signal.aborted) return;
             preferences = resp?.preferences || [];
             preferenceEdits = {};
             for (const p of preferences) {
@@ -83,23 +96,27 @@
                     push_enabled: p.push_enabled,
                 };
             }
-        } catch (err) {
-            prefsError = err.detail || err.message || m.routes_settings_notifications_page_failed_to_load_preferences();
+        } catch {
+            if (!current.signal.aborted) prefsError = m.routes_settings_notifications_page_failed_to_load_preferences();
         } finally {
-            loadingPrefs = false;
+            if (!current.signal.aborted) loadingPrefs = false;
         }
     }
 
     async function loadDevices() {
+        const current = view;
+        if (!current || current.signal.aborted) return;
+        if (loadingDevices) return;
         loadingDevices = true;
         devicesError = null;
         try {
-            const resp = await listPushDevices();
+            const resp = await listPushDevices(current.signal);
+            if (current.signal.aborted) return;
             devices = resp?.devices || [];
-        } catch (err) {
-            devicesError = err.detail || err.message || m.routes_settings_notifications_page_failed_to_load_push_devices();
+        } catch {
+            if (!current.signal.aborted) devicesError = m.routes_settings_notifications_page_failed_to_load_push_devices();
         } finally {
-            loadingDevices = false;
+            if (!current.signal.aborted) loadingDevices = false;
         }
     }
 
@@ -119,6 +136,8 @@
     );
 
     async function savePreference(typeId) {
+        const current = view;
+        if (!current || current.signal.aborted) return;
         const edit = preferenceEdits[typeId];
         if (!edit) return;
         savingPrefsId = typeId;
@@ -127,7 +146,8 @@
                 in_app_enabled: edit.in_app_enabled,
                 webhook_enabled: edit.webhook_enabled,
                 push_enabled: edit.push_enabled,
-            });
+            }, current.signal);
+            if (current.signal.aborted) return;
             preferences = preferences.map((p) =>
                 p.notification_type_id === typeId
                     ? {
@@ -144,68 +164,80 @@
                 webhook_enabled: resp.webhook_enabled,
                 push_enabled: resp.push_enabled,
             };
-            toastStore.success('Notification preference saved');
-        } catch (err) {
-            toastStore.error(err.detail || err.message || 'Failed to save preference');
+            current.success('Notification preference saved');
+        } catch {
+            current.error('Failed to save preference');
         } finally {
-            savingPrefsId = null;
+            if (!current.signal.aborted) savingPrefsId = null;
         }
     }
 
     async function revokeDevice(deviceId, name) {
+        const current = view;
+        if (!current || current.signal.aborted) return;
         revokingId = deviceId;
         try {
-            await deletePushDevice(deviceId);
+            await deletePushDevice(deviceId, current.signal);
+            if (current.signal.aborted) return;
             devices = devices.filter((d) => d.id !== deviceId);
-            toastStore.success(`Revoked ${name || 'device'}`);
-        } catch (err) {
-            toastStore.error(err.detail || err.message || 'Failed to revoke device');
+            current.success(`Revoked ${name || 'device'}`);
+        } catch {
+            current.error('Failed to revoke device');
         } finally {
-            revokingId = null;
+            if (!current.signal.aborted) revokingId = null;
         }
     }
 
     async function handleMarkRead(n) {
+        const current = view;
+        if (!current || current.signal.aborted) return;
         if (n.is_read) return;
         try {
             await notificationCenter.markRead(n.id);
-        } catch (err) {
-            toastStore.error(err.detail || err.message || 'Failed to mark as read');
+        } catch {
+            current.error('Failed to mark as read');
         }
     }
 
     async function handleMarkAllRead() {
+        const current = view;
+        if (!current || current.signal.aborted) return;
         try {
             const count = await notificationCenter.markAllRead();
-            toastStore.success(count > 0 ? `Marked ${count} as read` : 'Nothing to mark');
-        } catch (err) {
-            toastStore.error(err.detail || err.message || 'Failed to mark all as read');
+            current.success(count > 0 ? `Marked ${count} as read` : 'Nothing to mark');
+        } catch {
+            current.error('Failed to mark all as read');
         }
     }
 
     async function handleDeleteRead() {
+        const current = view;
+        if (!current || current.signal.aborted) return;
         try {
             const count = await notificationCenter.deleteRead();
-            toastStore.success(count > 0 ? `Deleted ${count} read notification${count === 1 ? '' : 's'}` : 'No read notifications');
-        } catch (err) {
-            toastStore.error(err.detail || err.message || 'Failed to delete read notifications');
+            current.success(count > 0 ? `Deleted ${count} read notification${count === 1 ? '' : 's'}` : 'No read notifications');
+        } catch {
+            current.error('Failed to delete read notifications');
         }
     }
 
-    async function handleDeleteOne(event, n) {
-        event.stopPropagation();
+    async function handleDeleteOne(n) {
+        const current = view;
+        if (!current || current.signal.aborted) return;
         try {
             await notificationCenter.remove(n.id);
-        } catch (err) {
-            toastStore.error(err.detail || err.message || 'Failed to delete notification');
+        } catch {
+            current.error('Failed to delete notification');
         }
     }
 
     async function loadMoreFeed() {
+        const current = view;
+        if (!current || current.signal.aborted) return;
         try {
             await notificationCenter.loadMore();
-        } catch (err) {
-            toastStore.error(err.detail || err.message || 'Failed to load more');
+        } catch {
+            current.error('Failed to load more');
         }
     }
 
@@ -247,6 +279,7 @@
     let hasRead = $derived($notificationItems.some((n) => n.is_read));
 </script>
 
+{#if session}
 <div class="page">
     <div class="page-header">
         <div>
@@ -312,14 +345,14 @@
             </div>
 
             <div class="feed-body">
-                {#if loadingFeed && $notificationItems.length === 0}
+                {#if $notificationCenter.loading && $notificationItems.length === 0}
                     <div class="state-block">
                         <div class="mini-spinner"></div>
                         <p>{m.routes_settings_notifications_page_loading_notifications()}</p>
                     </div>
-                {:else if feedError}
+                {:else if $notificationCenter.error}
                     <div class="state-block error">
-                        <p>{feedError}</p>
+                        <p role="status">{m.routes_settings_notifications_page_failed_to_load_notifications()}</p>
                         <button class="btn-secondary" onclick={loadFeed}>{m.routes_settings_notifications_page_retry()}</button>
                     </div>
                 {:else if filteredFeed.length === 0}
@@ -331,41 +364,40 @@
                         {#each filteredFeed as n (n.id)}
                             <div
                                 class={['feed-item', { unread: !n.is_read }]}
-                                onclick={() => handleMarkRead(n)}
-                                role="button"
-                                tabindex="0"
-                                onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && handleMarkRead(n)}
                                 animate:flip={{ duration: 180 }}
                                 in:fade={{ duration: 150 }}
                             >
-                                <span class="feed-cat" style="--cat-color: {(CATEGORY_META[n.category] || CATEGORY_META.user).color}">
-                                    {(CATEGORY_META[n.category] || CATEGORY_META.user).label}
-                                </span>
-                                <div class="feed-main">
-                                    <div class="feed-top">
-                                        {#if n.title}
-                                            <p class="feed-title">{n.title}</p>
-                                        {/if}
-                                        {#if !n.is_read}
-                                            <span class="unread-dot" title={m.routes_settings_notifications_page_unread()}></span>
-                                        {/if}
-                                    </div>
-                                    <p class="feed-text">{n.body}</p>
-                                    <div class="feed-meta">
-                                        <span>{formatRelative(n.created_at)}</span>
-                                        {#if n.priority === 'high'}
-                                            <span class="meta-sep">·</span>
-                                            <span class="feed-priority">{m.routes_settings_notifications_page_high_priority()}</span>
-                                        {/if}
-                                        {#if n.is_read && n.read_at}
-                                            <span class="meta-sep">·</span>
-                                            <span class="feed-read">Read {formatRelative(n.read_at)}</span>
-                                        {/if}
-                                    </div>
-                                </div>
+                                <button class="feed-open" type="button" aria-disabled={n.is_read} onclick={() => handleMarkRead(n)}>
+                                    <span class="feed-cat" style="--cat-color: {(CATEGORY_META[n.category] || CATEGORY_META.user).color}">
+                                        {(CATEGORY_META[n.category] || CATEGORY_META.user).label}
+                                    </span>
+                                    <span class="feed-main">
+                                        <span class="feed-top">
+                                            {#if n.title}
+                                                <span class="feed-title">{n.title}</span>
+                                            {/if}
+                                            {#if !n.is_read}
+                                                <span class="unread-dot" title={m.routes_settings_notifications_page_unread()}></span>
+                                            {/if}
+                                        </span>
+                                        <span class="feed-text">{n.body}</span>
+                                        <span class="feed-meta">
+                                            <span>{formatRelative(n.created_at)}</span>
+                                            {#if n.priority === 'high'}
+                                                <span class="meta-sep">·</span>
+                                                <span class="feed-priority">{m.routes_settings_notifications_page_high_priority()}</span>
+                                            {/if}
+                                            {#if n.is_read && n.read_at}
+                                                <span class="meta-sep">·</span>
+                                                <span class="feed-read">Read {formatRelative(n.read_at)}</span>
+                                            {/if}
+                                        </span>
+                                    </span>
+                                </button>
                                 <button
+                                    type="button"
                                     class="feed-delete"
-                                    onclick={(e) => handleDeleteOne(e, n)}
+                                    onclick={() => handleDeleteOne(n)}
                                     aria-label={m.routes_settings_notifications_page_delete_notification()}
                                 >
                                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
@@ -375,10 +407,10 @@
                             </div>
                         {/each}
                     </div>
-                    {#if feedFilter === 'all' && notificationCenter.hasMore}
+                    {#if feedFilter === 'all' && $notificationCenter.hasMore}
                         <div class="load-more">
-                            <button class="btn-secondary" onclick={loadMoreFeed} disabled={notificationCenter.loadingMore}>
-                                {notificationCenter.loadingMore ? 'Loading…' : 'Load more'}
+                            <button class="btn-secondary" onclick={loadMoreFeed} disabled={$notificationCenter.loadingMore}>
+                                {$notificationCenter.loadingMore ? 'Loading…' : 'Load more'}
                             </button>
                         </div>
                     {/if}
@@ -570,6 +602,8 @@
 
     {/if}
 </div>
+
+{/if}
 
 <style>
     .page {
@@ -820,6 +854,20 @@
         transition: background-color var(--transition-fast);
     }
 
+    .feed-open {
+        display: flex;
+        flex: 1;
+        min-width: 0;
+        align-items: flex-start;
+        gap: 0.875rem;
+        text-align: start;
+    }
+
+    .feed-open:focus-visible, .feed-delete:focus-visible {
+        outline: 2px solid var(--color-accent);
+        outline-offset: 2px;
+    }
+
     .feed-item:last-child {
         border-bottom: none;
     }
@@ -879,6 +927,7 @@
     }
 
     .feed-text {
+        display: block;
         font-size: 0.8125rem;
         color: var(--color-text-secondary);
         line-height: 1.5;
@@ -916,7 +965,7 @@
         opacity: 0;
     }
 
-    .feed-item:hover .feed-delete {
+    .feed-item:hover .feed-delete, .feed-item:focus-within .feed-delete {
         opacity: 1;
     }
 

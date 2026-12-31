@@ -18,6 +18,7 @@
     import { notifications } from '#lib/stores/notifications.js';
     import { events } from '#lib/stores/events.js';
     import { bindSessionEvents } from '#lib/events/session.js';
+    import { notificationCenter } from '#lib/stores/notificationCenter.js';
     import { player } from '#lib/stores/player.js';
     import { viewingPreferences } from '#lib/stores/viewing-preferences.js';
     import { navigationGuard } from '#lib/navigation/guard.js';
@@ -236,7 +237,7 @@
         const userId = eventUserId;
         const profileId = eventProfileId;
         if (!userId || !profileId) return;
-        return untrack(() => bindSessionEvents(auth, events, userId, profileId));
+        return untrack(() => bindSessionEvents(auth, events, userId, profileId, notificationCenter));
     });
 
     $effect(() => {
@@ -524,7 +525,11 @@
                     </ul>
                     <div class="nav-search"><SearchBar compact onsearch={handleSearch} navigate={false} /></div>
                     <div class="nav-account">
-                        <NotificationBell />
+                        {#key $notificationCenter.session}
+                            {#if $notificationCenter.session}
+                                <NotificationBell session={$notificationCenter.session} />
+                            {/if}
+                        {/key}
                         <ProfileDisclosure bind:this={profileDisclosure} bind:open={userMenuOpen} {profiles} {activeProfile} {switchingProfileId}
                             {deviceCanRememberProfile} {rememberedProfileId} bind:rememberProfileOnDevice
                             {canAccessAdmin} onselect={selectProfile} onremember={updateRememberedProfile}

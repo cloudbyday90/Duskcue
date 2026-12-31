@@ -64,6 +64,16 @@ async function setup() {
 afterEach(() => { vi.unstubAllGlobals(); });
 
 describe('cross-tab session notices', () => {
+    it('retires the old binding once when a direct context read detects changed credentials', async () => {
+        const { auth, events, stop, unbind } = await setup();
+        await auth.readContext();
+        await auth.readContext();
+        expect(get(auth).credential_epoch).toBe(1);
+        expect(events.disconnect).toHaveBeenCalledOnce();
+        expect(events.connect).toHaveBeenCalledTimes(2);
+        stop(); unbind();
+    });
+
     it('deduplicates both delivery orders and ignores wrong origins, invalid notices and late callbacks', async () => {
         const { auth, events, send, store, stop, unbind, closed } = await setup();
         send('foreign', 'https://unrelated.invalid');
