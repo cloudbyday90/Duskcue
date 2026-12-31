@@ -1,5 +1,11 @@
 # Rust dependency follow-up
 
+## Phase 8J dependency results and Phase 8K recommendation
+
+The [Linux desktop review](DESKTOP_DBUS_COMPATIBILITY.md) at `61fd869` retains zbus 5.19.2. The two Tauri plugins still require 5.x and the current keyring line selects store 1.x. Updating notify-rust in isolation left four callers on 5.x and one on 6.x. Revisit when both plugins and the keyring chain can use the same maintained stack. Require a reviewed update to the build check, one selected runtime, removal of all three standalone crates from the lock, the target matrix, a clean vulnerability and yank audit, and the full isolated session before accepting migration.
+
+**Investigate chrono compatibility separately.** [RustSec](https://rustsec.org/advisories/RUSTSEC-2026-0543.html) recommends evaluating time or Jiff. The lock records nine callers. A frozen normal/build reverse tree for the Linux x64 musl server selects four distinct callers across host and target builds (duskcue, croner, sqlx-core and sqlx-postgres). Inspect the independent workspace crates and targets before treating the other five as removable. Inventory actual serialized timestamps, offsets, fractional precision, [SQLx PostgreSQL mappings](https://docs.rs/sqlx-postgres/latest/sqlx_postgres/types/index.html) and [cron scheduling](https://docs.rs/croner/latest/croner/). Capture compatibility cases including daylight-saving transitions before choosing an implementation. An application-only change could leave transitive callers and the warning in place.
+
 ## Phase 8I dependency results and Phase 8J recommendation
 
 The [server text migration](TEXT_OVERLAY_RENDERING.md) at `9960876` removed the last ttf-parser path. All 16 package and feature comparisons matched the expected delta. The unfiltered audit on RustSec revision `3231c6234257742c4c9db43aa07cf9eaad7f9279` (1,712 advisories) went from five maintenance warnings to four, with zero yanked packages and zero vulnerabilities. GitHub reported zero open Dependabot alerts, open pull requests or Dependabot branches at the closing check.

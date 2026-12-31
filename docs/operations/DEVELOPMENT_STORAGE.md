@@ -1,5 +1,13 @@
 # Development storage maintenance
 
+## December 31 Rust Phase 8J maintenance
+
+The [desktop compatibility review](../security/DESKTOP_DBUS_COMPATIBILITY.md) recorded six managed attempts. Five passed. Linux build `ed450386` completed compilation and graph checks, but WSL memory fell below the 5.5 GiB threshold before session admission. A separate headroom sample timed out while waiting. Two later samples passed before run `67842e74` completed all twelve private desktop checks. Peak Windows process-tree private memory was 0.89 GiB. The Linux reserve check remains separate from that Windows measurement. No guard or owned test container remained.
+
+Removed the isolated Cargo resolution copy and both managed desktop source copies after validating their files against the input manifests and the mixed-lock digest (2,083,291 logical bytes). Kept compact version, checksum and caller evidence before removing the ten local sparse index downloads (1,469,450 bytes). Confirmed absence. Cargo's own registry and build caches, receipts and logs remain available.
+
+After checking all sixteen container references, exact tags, source labels and receipts, retired the two older unreferenced desktop test images `563d0cc1d63d` and `47a8a369b5a3` without parent pruning. Kept the two newest images with equal creation times and the prior distinct tested source as a rollback. The inventory returned to 26 Duskcue images and two volumes. Free space changed from 1,216.90 to 1,216.00 GiB across concurrent host activity. Shared layers prevent attributing a physical byte saving to these removals.
+
 ## December 30 Rust Phase 8I maintenance
 
 For [server text rendering](../security/TEXT_OVERLAY_RENDERING.md), all 20 local guard records have completion evidence. Ten passed. The others cover an invalid baseline invocation, a compile failure, the initial ink-boundary regression and seven [Windows playback failures](../security/TEXT_OVERLAY_RENDERING.md#windows-playback-attempts). No guard stopped for memory. Peak private process-tree memory reached 7.67 GiB. The passing full playback run confirmed database cleanup. No active guard or owned database container remained.

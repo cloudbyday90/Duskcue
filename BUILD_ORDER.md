@@ -10,11 +10,15 @@ This document defines the implementation sequence for Duskcue. Each phase is dep
 
 Follow the Research → Document → Implement methodology in [CONTEXT.md](CONTEXT.md). Before finalizing a feature or domain design, resolve open decisions through [Design review with grill-me](CONTEXT.md#design-review-with-grill-me). Start with `$grill-me` and the phase or plan to examine, or load the [local skill](.agents/skills/grill-me/SKILL.md) directly. Record the confirmed decisions in that phase's authoritative documents before implementing them. Continue already agreed work without repeating settled questions unless new evidence changes the design.
 
+## December 31 Linux desktop D-Bus compatibility, Phase 8J
+
+Completed the [compatibility review](docs/security/DESKTOP_DBUS_COMPATIBILITY.md) in signed commit `61fd869`. The published Tauri and keyring constraints prevent convergence on zbus 6. Retained the patched 5.19.2 stack. All 16 target comparisons matched and all twelve isolated Linux stages passed, including the stricter notification privacy check. The target of one remaining maintenance warning is deferred. See the [storage record](docs/operations/DEVELOPMENT_STORAGE.md#december-31-rust-phase-8j-maintenance). No release.
+
+**Next dependency goal** — Phase 8K, [chrono compatibility assessment](docs/security/RUST_DEPENDENCY_ROADMAP.md#phase-8j-dependency-results-and-phase-8k-recommendation). Map the selected dependencies and capture timestamp, database and scheduling behavior before changing versions. Keep the [Windows playback reliability investigation](docs/security/TEXT_OVERLAY_RENDERING.md#windows-playback-attempts) independent.
+
 ## December 30 server text rendering, Phase 8I
 
 Completed on main in signed commit `9960876`. The [text renderer](docs/security/TEXT_OVERLAY_RENDERING.md) uses the locked skrifa and tiny-skia versions and removes the last ttf-parser path. All 77 Windows overlay tests, Linux x64 and ARM64 and the browser caption gate passed. Windows playback passed 23 tests in 12 groups after [seven failed attempts](docs/security/TEXT_OVERLAY_RENDERING.md#windows-playback-attempts). Investigate those intermittent refusals and retirements separately. See the [storage record](docs/operations/DEVELOPMENT_STORAGE.md#december-30-rust-phase-8i-maintenance). Production playback attachment, shared caps and release configuration are unchanged.
-
-**Next dependency goal** — Phase 8J, [Linux desktop D-Bus compatibility](docs/security/RUST_DEPENDENCY_ROADMAP.md#phase-8i-dependency-results-and-phase-8j-recommendation). Start from four maintenance warnings, zero yanks and zero vulnerabilities. Map all five callers before changing versions. Require the isolated desktop suite and graph checks before retiring the old crates. Keep chrono separate.
 
 ## December 30 client CI repair
 

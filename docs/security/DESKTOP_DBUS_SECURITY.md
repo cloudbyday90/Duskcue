@@ -1,5 +1,9 @@
 # Linux desktop D-Bus security
 
+## December 31 Phase 8J compatibility
+
+The [caller review and qualification](DESKTOP_DBUS_COMPATIBILITY.md) retain the patched 5.x runtime. The native Linux fixture now checks the direct zbus dependencies and required features of both builds. Its notification receiver compares every public argument to the fixture contract while the sender supplies synthetic private link data. Rejection, a second explicit delivery and the remaining desktop stages passed under the same limits. No production notification content, service permission or credential policy changed.
+
 ## December 30 Phase 8G widget layout
 
 The [GTK field layout tests](GTK_FIELD_LAYOUT.md) add two checks to the private session. The X11 and Wayland processes each create a separate completion file after verifying layout and child release. The host requires `x11-layout` immediately before `x11-shell` and `wayland-layout` immediately before `wayland-shell`. All twelve stages must pass. The template and its Rust fixture are part of the source digest. No new D-Bus endpoint, GTK permission or timeout was added.
