@@ -1,5 +1,15 @@
 # Development storage maintenance
 
+## December 30 Rust Phase 8I maintenance
+
+For [server text rendering](../security/TEXT_OVERLAY_RENDERING.md), all 20 local guard records have completion evidence. Ten passed. The others cover an invalid baseline invocation, a compile failure, the initial ink-boundary regression and seven [Windows playback failures](../security/TEXT_OVERLAY_RENDERING.md#windows-playback-attempts). No guard stopped for memory. Peak private process-tree memory reached 7.67 GiB. The passing full playback run confirmed database cleanup. No active guard or owned database container remained.
+
+- After graph verification, checked Cargo's dry runs against the Duskcue target directory and removed only the four retired packages' outputs (135 files, 50,971,841 bytes). Kept current compiler checkpoints.
+- Removed both verified local Linux archive copies (105,283,211 bytes). Kept the archive and per-case verification results. Hosted retention is unchanged.
+- Compared the five generated MP4s from each failed playback attempt against the passing run by filename and SHA-256. Removed the 35 identical ignored copies (7,814,625 bytes) and verified absence. Kept the passing fixtures, distinct MKV inputs, manifests, logs and receipts.
+
+These removals total 164,069,677 logical bytes. Shared free space moved from 1,227.57 to 1,208.64 GiB during concurrent builds and other host activity. That difference cannot measure the space recovered by this cleanup. The 26 Duskcue images and two volumes remained.
+
 ## December 30 client CI maintenance
 
 For the [client workflow repair](CLIENT_CI_RESULTS.md), six of seven managed local runs passed. One repeat stopped on a 10,276 ms telemetry sample against the 10,000 ms freshness limit. The next full run passed all 172 tests under the same limits. Peak private process-tree memory across the runs was 1.11 GiB. No active guard remained.

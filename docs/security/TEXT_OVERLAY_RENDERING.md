@@ -64,3 +64,41 @@ On Windows, guard `e3ba7877` passed all 77 overlay tests. Each of the twelve com
 | Probe, A | 171,360 | 86,016 | 225,420 |
 
 The lock moved from 889 packages to 885. Only ab_glyph, ab_glyph_rasterizer, owned_ttf_parser and ttf-parser left. No new package or unrelated version change appeared. Compared normal/build and test-inclusive package features for each server target (Windows MSVC, Windows GNU, Linux musl x64 and ARM64) and desktop target (Windows MSVC, macOS ARM64, Linux GNU x64 and ARM64). All eight server comparisons lost only those four packages and all eight desktop comparisons were identical. The independent compression fixture lock also excludes all four. Verified the local archive checksums for skrifa, read-fonts, font-types, tiny-skia and tiny-skia-path against the lock.
+
+
+## Qualification on main
+
+GitHub verified [signed commit `9960876`](https://github.com/cloudbyday90/Duskcue/commit/996087617d9aa8b7c56be7d7b33a35c547a4f830). The [qualification run](https://github.com/cloudbyday90/Duskcue/actions/runs/52883517803) used the same 943-file source digest as Windows, `0918883132b6f48af114427ceeec0b0958ad48aba02a9caf98f5503b0cb412a6`.
+
+Windows passed both strict Clippy configurations and the all-target check with zero future-incompatibility warnings. The full library suite passed 1,064 tests with 18 ignored. The separate migration filter passed 23 tests. Tooling passed 63 with two platform skips. The authenticated TCP event-stream lifecycle test `0fd268b7` verified no-store and retained cleanup.
+
+Verified both Linux archive lengths and SHA-256 digests, the commit and input identities, single-job strict Clippy, all cases and 28 individual contract logs per architecture. The eight new tests are mandatory in the [qualification inventory](../../scripts/qualification/cases.mjs). Both platforms passed progressive HTTP, media production and cleanup. The browser job restored and verified the original Linux test executables from the same run.
+
+| Linux target | Cases passed | Archive SHA-256 |
+| --- | ---: | --- |
+| [x64](https://github.com/cloudbyday90/Duskcue/actions/runs/52883517803/job/163717772457) | 104 | `1d4e67bfba5e653653b0ba0d3c62a1943f99f065576b88ce4d478da51d38978b` |
+| [ARM64](https://github.com/cloudbyday90/Duskcue/actions/runs/52883517803/job/163717772069) | 103 | `f3784058259b222aec677cc6a83272493bfcd25f7cee24d0b5569be8c0502014` |
+
+[Shared web checks](https://github.com/cloudbyday90/Duskcue/actions/runs/52883517803/job/163717772755) passed 582 tests with zero Svelte errors or warnings. [Windows WebView2](https://github.com/cloudbyday90/Duskcue/actions/runs/52883517803/job/163717772505), [Docker validation](https://github.com/cloudbyday90/Duskcue/actions/runs/52883517715) and [copyright checks](https://github.com/cloudbyday90/Duskcue/actions/runs/52883517818) passed.
+
+[Chromium](https://github.com/cloudbyday90/Duskcue/actions/runs/52883517803/job/163725507048) reported 174 passes and one test that passed on retry. The separate static fallback passed. All three burned-caption checks passed on their first attempt without skips. The run also covered progressive delivery, background playback and eight locales. The retry involved changing the target household during a Live TV management review. The first attempt timed out waiting for the discard prompt. Track this intermittent UI failure separately from caption rendering.
+
+## Windows playback attempts
+
+All attempts used the source digest above, PostgreSQL 18, FFmpeg 8.1.2 and the unchanged memory, database and shutdown limits. Each failed attempt is recorded separately.
+
+| Run prefix | Observation | Database cleanup |
+| --- | --- | --- |
+| `0a63c702` | Commands passed. The configuration test received HTTP 403. PostgreSQL logged a household lock timeout about 2.4 seconds earlier. The cause of the refusal is unresolved. | Observer did not confirm. Checked container absence separately. |
+| `e27fad0a` | Commands returned HTTP 503. The readiness lookup reported an unavailable lock after a 516 ms household wait. | Confirmed |
+| `633ac974` | Commands returned HTTP 503. Current-output authorization reported an unavailable lock after a 528 ms household wait. | Confirmed |
+| `e4d64b82` | Commands returned HTTP 503. Delivery spent 2,528 ms acquiring a connection and 471 ms in the begin phase before the three-second outer deadline fired. | Observer did not confirm. Matched the test container and disposable volume to this run, removed both and verified absence. |
+| `84f91f1c` | Commands and configuration passed. Receipt retention reported an expired or retired reservation in the [old-viewer case](../../server/tests/support/retention_ownership.rs) after the pruning fault checks. The log does not identify what caused retirement. | Confirmed |
+| `1a604a77` | Commands passed. Configuration Stop returned HTTP 503 after a 700 ms household wait. A monitor reported 1,394 ms after acquiring the lock. | Confirmed |
+| `2cefecf4` | Commands and configuration passed. The old-viewer case again returned an expired or retired reservation. The retention group ran for 286 seconds in total, compared with 64 seconds on `84f91f1c`. | Confirmed |
+
+These attempts did not record a database OOM kill. Host CPU samples after the fourth failure repeatedly reached 100%. Neither these samples nor the SQL timing identifies a single cause. Follow up on [household wait measurements](../design/VOD_HOUSEHOLD_WAITS.md) by comparing pool acquisition, transaction setup, lock holders and scheduling under controlled load. Keep the 500 ms lock timeout and the existing refusal behavior.
+
+The full repeat `1d1f15e3-780e-4d9f-9ef7-9340bd14e207` passed all 23 tests in 12 groups. The only diagnostic change was requesting Rust library backtraces for that process. Both command groups and the long-running viewer passed alongside retention, lost maintenance completion, output ownership, direct and HLS delivery, real worker termination, shutdown and Stop. The receipt matched the 943-file digest, confirmed cleanup and recorded no database OOM kill. No resource or timing limit changed. This pass establishes coverage on the current source. It leaves the intermittent failures above unresolved.
+
+See the [dependency results](RUST_DEPENDENCY_ROADMAP.md#phase-8i-dependency-results-and-phase-8j-recommendation) and [local storage record](../operations/DEVELOPMENT_STORAGE.md#december-30-rust-phase-8i-maintenance).

@@ -375,10 +375,10 @@ The Duskcue name and logo are covered by a separate [trademark policy](TRADEMARK
 
 ## Metadata Overlays
 
-Overlay compositing engine, poster badge system, text overlays, and dynamic visual content are documented in [METADATA_OVERLAYS.md](docs/design/METADATA_OVERLAYS.md). Covers: three overlay types (image, text, backdrop), canvas standards (1000×1500 posters, 1920×1080 backdrops), positioning system, groups (mutual exclusion), queues (auto-stacking), suppress rules, special text variables (resolution, ratings, runtime, codecs), condition-based filtering, compositing pipeline (pure Rust via `image` + `ab_glyph` + `resvg`), clean art management, community templates.
+The [metadata overlay design](docs/design/METADATA_OVERLAYS.md) covers images, text, backdrops, poster and background canvases, positioning, groups, queues, suppression rules, dynamic text, clean artwork and community templates.
 
 **Key decisions:**
-- **Pure Rust compositing** — `image` crate for alpha blending, `ab_glyph` for text rendering, `resvg` for SVG templates; no Python or external dependencies
+- **Pure Rust compositing** — `image` blends layers, `skrifa` reads owned fonts and outlines, `tiny-skia` rasterizes text masks and `resvg` renders SVG templates.
 - **Standard canvas** — 1000×1500 for posters, 1920×1080 for backdrops; all artwork scaled to standard dimensions before compositing
 - **Groups and queues** — groups provide mutual exclusion (highest-weight wins); queues provide auto-stacking with configurable spacing
 - **Condition-based application** — JSONB filter rules per overlay definition; evaluated against `media_items` and `media_files` metadata
@@ -544,6 +544,7 @@ Current qualified web security source: `6835c88aeb44adb937db92ef3f64733465d05c37
 
 | Phase | Status | Commit |
 |---|---|---|
+| Server text rendering, Phase 8I | [Text overlays](docs/security/TEXT_OVERLAY_RENDERING.md) preserve placement, kerning, circular strokes and RGBA compositing with bounded outline and mask work. All 77 Windows overlay tests and both Linux targets passed. The audit found four maintenance warnings, zero yanks and zero vulnerabilities. | `9960876` |
 | Client CI repair | [Verified both workflows](docs/operations/CLIENT_CI_RESULTS.md) on the same push. Both TV targets passed, all three desktop bundles passed verification, and Flutter passed 172 tests per host. Android passed the emulator test and both APK builds. iOS covers metadata and macOS tests pending a native target. | `24fa166` |
 | GitHub Actions storage | [Verified Linux evidence packaging](docs/operations/GITHUB_ACTIONS_STORAGE.md) preserved physical executables and 14 days of evidence. Tonight passed all five jobs and used 106.81 MiB compared with 159.10 MiB previously. | `00fe576` |
 | Server SVG rendering, Phase 8H | [Static SVG overlays](docs/security/SVG_RENDERING.md) use resvg and usvg 0.51.0 with harfrust and skrifa. The renderer checks source, nested images and output sizes and refuses external image resolution. All 61 prior overlay checks and eight new tests passed locally. | `80038a7` |
@@ -775,6 +776,8 @@ esolve_streaming_limits implements 3-tier cascade (user overrides -> policy valu
 **Phase 12 Task 11 complete:** Collections admin UI + collection CRUD/items/templates. The eleven collection service functions (`list_collections`/`get_collection`/`create_collection`/`update_collection`/`delete_collection`/`list_collection_items`/`add_collection_items`/`reorder_collection_items`/`remove_collection_item`/`list_templates`/`import_template`) — still `todo!()` stubs after Tasks 1–9 — were implemented as the UI's prerequisite, mirroring the Task 10 overlays precedent. `list_collections` and `update_collection` use `sqlx::query_builder::QueryBuilder` for conditional WHERE/PATCH; system-collection delete protection returns `AppError::Conflict`; `collection_type` changes auto-sync the `is_dynamic`/`is_smart` boolean flags so they never desync from the string discriminator. Item positioning uses 1000-spaced integers (matching playlists); `add_collection_items` uses `MAX(position)+1000`; `ON CONFLICT DO NOTHING` prevents duplicates. Template import is an upsert on name. `clients/web/src/lib/api/collections.js` provides the full API client; `clients/web/src/routes/settings/collections/+page.svelte` replaces the "Coming in Phase 12" stub with the full admin surface: collection list grouped by type (Static/Dynamic/Smart) with enable toggle/edit/delete/sync, type-aware editor (dynamic-config builder dropdown grouped Internal/External, limit, schedule, sync_mode, title_format, include/exclude; `ConditionBuilder` for smart filters), display controls, template browser + JSON import, and Sync All / per-collection sync operations. Reuses `ConditionBuilder.svelte` from Task 10 (shared JSONB rule grammar). `cargo check`, clippy (0 warnings), 583 server tests, `npx svelte-check` (0 errors), and `npm run build` all pass. See [BUILD_ORDER.md](BUILD_ORDER.md) Phase 12 Task 11 and [COLLECTIONS.md](docs/design/COLLECTIONS.md) Task 11 Implementation Notes for details.
 
 ## Open Questions
+
+Resolved for [Phase 8I](docs/security/TEXT_OVERLAY_RENDERING.md). Retain single-line glyph mapping and pair kerning with explicit font selection. Require exact measured placement and ink extents while allowing a bounded difference in antialiased coverage.
 
 Resolved for [qualification storage](docs/operations/GITHUB_ACTIONS_STORAGE.md). Keep both Linux artifacts available for 14 days even after successful producer jobs. Preserve Docker build records and independent diagnostic uploads. Restore the original executables before caption validation.
 

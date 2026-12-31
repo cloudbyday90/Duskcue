@@ -1,5 +1,13 @@
 # Rust dependency follow-up
 
+## Phase 8I dependency results and Phase 8J recommendation
+
+The [server text migration](TEXT_OVERLAY_RENDERING.md) at `9960876` removed the last ttf-parser path. All 16 package and feature comparisons matched the expected delta. The unfiltered audit on RustSec revision `3231c6234257742c4c9db43aa07cf9eaad7f9279` (1,712 advisories) went from five maintenance warnings to four, with zero yanked packages and zero vulnerabilities. GitHub reported zero open Dependabot alerts, open pull requests or Dependabot branches at the closing check.
+
+**Assess the five Linux desktop D-Bus callers next.** RustSec identifies zbus 6 as the successor for [zvariant wire types](https://rustsec.org/advisories/RUSTSEC-2026-0370), [zbus_names](https://rustsec.org/advisories/RUSTSEC-2026-0371) and [zvariant_derive](https://rustsec.org/advisories/RUSTSEC-2026-0372). Removing those standalone crates could clear three warnings. The tradeoff is a major-version change across credential storage, notifications and single-instance activation.
+
+Inspect notify-rust, secret-service, tauri-plugin-notification, tauri-plugin-single-instance and zbus-secret-service-keyring-store for compatible releases and feature requirements. Adding a second major alongside zbus 5.19.2 would retain the old graph. If callers block convergence, record the blockers and retain the patched stack. Before adopting a change, compare all target graphs, repeat the unfiltered audit and pass the [isolated desktop suite](DESKTOP_DBUS_SECURITY.md) including secret storage, notification privacy, activation and both display servers under its existing limits. Keep the nine chrono callers separate.
+
 ## Phase 8H dependency results and Phase 8I recommendation
 
 The [SVG migration](SVG_RENDERING.md) at `80038a7` removes rustybuzz. The remaining five maintenance warnings cover ttf-parser, chrono, zvariant, zvariant_derive and zbus_names. No yanked packages or vulnerabilities appeared in the unfiltered candidate audit.
