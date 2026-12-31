@@ -98,6 +98,8 @@ The operator control uses its dedicated GET/PUT resource, current CanManageServe
 
 ### Draft, proof and command ownership
 
+[Phase 8N dialog ownership](LIVE_TV_DIALOG_LIFECYCLE.md) covers Escape, household reselection, focus restoration and discarding in-memory drafts without a management write.
+
 Use small scoped controllers and a composable retained command owner shared across the three surfaces for the app auth lifetime. Permit at most one pending management mutation per client, with no queue, and coordinate with pending credential adoption. Retain a submitted operation through bounded response settlement even if its screen is disposed; cancel metadata reads/monitoring separately. Reject or ignore late results from an older server/account/profile/target, without changing newer credentials. Do not retain raw source values in observable command metadata, storage, URLs, notices, analytics or logs.
 
 Use the existing navigation guard, native dialogs and before-unload behavior for dirty/busy forms, profile changes and server switches. Clear all screen state on teardown/pagehide; browser-history restoration begins fresh. Keep source fields in memory only, permit paste, request no source-field autofill/spellcheck and clear submitted values at dispatch. Preserve ordinary owner-password manager support on its separate screen. Clear source drafts when management proof expires or scope changes. Nonsensitive drafts survive only definitive validation refusal on the same current representation. Consequential confirmation dialogs explain effects, start at a safe focus choice, support Escape and restore logical focus; routine saves do not add an unnecessary confirmation.

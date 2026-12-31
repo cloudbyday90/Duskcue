@@ -14,11 +14,12 @@
     async function save(event) {
         event.preventDefault(); error = false;
         if (!writable) return;
+        const operation = saved ? mode : 'create';
         let pair; try { pair = sourcePair(playlist, guide); } catch { error = true; return; }
         if (!await before()) return;
-        if (saved && mode === 'replace_assignment' && !await review(m.iptv_manage_replace_question(), m.iptv_manage_replace())) return;
+        if (operation === 'replace_assignment' && !await review(m.iptv_manage_replace_question(), m.iptv_manage_replace())) return;
         playlist = ''; guide = ''; show = false; ondirty(false);
-        await submit(saved ? mode : 'create', pair);
+        await submit(operation, pair);
     }
 </script>
 <section aria-labelledby="source-heading"><h2 id="source-heading">{m.iptv_manage_credentials()}</h2><p id="source-help">{m.iptv_manage_source_help()}</p>

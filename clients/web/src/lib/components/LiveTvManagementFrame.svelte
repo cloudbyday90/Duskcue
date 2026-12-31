@@ -5,6 +5,7 @@
 -->
 <script>
     import { onMount, tick } from 'svelte';
+    import ReviewDialog from './LiveTvReviewDialog.svelte';
     import { beforeNavigate, goto } from '$app/navigation';
     import { navigationGuard } from '#lib/navigation/guard.js';
     import { getServerOrigin } from '#lib/api/core.js';
@@ -16,20 +17,28 @@
     import { m } from '#lib/paraglide/messages.js';
 
     let { title, intro, controller, commands, standard, dirty = false, ondiscard = () => {}, children } = $props();
-    let root; let heading; let dialog; let cancelButton; let resolver = null; let invoker = null;
-    let question = $state(''); let action = $state(''); let clock = $state(Date.now()); let navigating = false;
+    let root; let heading; let navigating = false;
+    let clock = $state(Date.now());
+    let pending = $state.raw(null);
     const busy = $derived($controller.busy || $commands);
     const wait = $derived(Math.max(0, Math.ceil(($controller.retryAt - clock) / 1000)));
-    export async function review(text, label = m.iptv_manage_confirm()) {
-        if (resolver || busy) return false;
-        invoker = document.activeElement; question = text; action = label;
-        const answer = new Promise((resolve) => { resolver = resolve; });
-        await tick(); dialog.showModal(); cancelButton.focus(); return answer;
+    export function review(text, label = m.iptv_manage_confirm(), invoker = document.activeElement) {
+        if (pending || busy || !root?.isConnected) return Promise.resolve(false);
+        const secretEpoch = controller.getState().secretEpoch;
+        return new Promise((resolve) => {
+            pending = { text, label, invoker, secretEpoch, resolve };
+        });
     }
-    function settle(value) {
-        const answer = resolver; resolver = null; dialog?.close(); question = '';
-        const target = invoker; invoker = null;
-        tick().then(() => target?.isConnected ? target.focus() : heading?.focus()); answer?.(value);
+    function settle(request, approved) {
+        if (!request || pending !== request) return;
+        pending = null;
+        tick().then(() => {
+            if (pending || !root?.isConnected) return;
+            const target = request.invoker;
+            if (target?.isConnected && target !== document.body && !target.matches(':disabled')) target.focus();
+            else heading?.focus();
+        });
+        request.resolve(approved);
     }
     async function discard() { if (!dirty) return true; return review(m.iptv_manage_discard_question(), m.iptv_manage_discard()); }
     async function reload() { if (busy || wait > 0 || !await discard()) return; ondiscard(); await controller.reload(); }
@@ -46,14 +55,15 @@
         const hide = () => { ondiscard(); controller.invalidate(); };
         const restore = (event) => { if (event.persisted && standard) controller.reload(); };
         const unload = (event) => { if (dirty || busy) { event.preventDefault(); event.returnValue = ''; } };
-        const subscription = controller.subscribe(() => {
+        const subscription = controller.subscribe((state) => {
+            if (pending && pending.secretEpoch !== state.secretEpoch) settle(pending, false);
             const focused = document.activeElement; const inside = root?.contains(focused);
-            tick().then(() => { if (inside && focused && (!focused.isConnected || focused.matches(':disabled'))) heading?.focus(); });
+            tick().then(() => { if (!pending && inside && focused && document.activeElement === document.body && (!focused.isConnected || focused.matches(':disabled'))) heading?.focus(); });
         });
         document.addEventListener('visibilitychange', visibility); window.addEventListener('pagehide', hide); window.addEventListener('pageshow', restore); window.addEventListener('beforeunload', unload);
         const timer = setInterval(() => { if (controller.getState().retryAt) clock = Date.now(); }, 1000);
         if (standard) controller.reload();
-        return () => { settle(false); unregister(); stop(); subscription(); clearInterval(timer); document.removeEventListener('visibilitychange', visibility); window.removeEventListener('pagehide', hide); window.removeEventListener('pageshow', restore); window.removeEventListener('beforeunload', unload); controller.dispose(); };
+        return () => { settle(pending, false); unregister(); stop(); subscription(); clearInterval(timer); document.removeEventListener('visibilitychange', visibility); window.removeEventListener('pagehide', hide); window.removeEventListener('pageshow', restore); window.removeEventListener('beforeunload', unload); controller.dispose(); };
     });
 </script>
 
@@ -70,10 +80,11 @@
         <p>{m.household_zone()}: <bdi lang="">{deviceTimeZone()}</bdi></p>
         {@render children?.()}
     {/if}
-    <dialog bind:this={dialog} aria-labelledby="live-tv-confirm-title" aria-describedby="live-tv-confirm-copy" oncancel={(event) => { event.preventDefault(); settle(false); }} onclose={() => { if (resolver) settle(false); }}>
-        <h2 id="live-tv-confirm-title">{m.iptv_manage_confirmation()}</h2><p id="live-tv-confirm-copy">{question}</p>
-        <div class="actions"><button class="secondary-action" type="button" bind:this={cancelButton} onclick={() => settle(false)}>{m.iptv_manage_keep()}</button><button class="primary-action" type="button" onclick={() => settle(true)}>{action}</button></div>
-    </dialog>
+    {#if pending}
+        {#key pending}
+            <ReviewDialog request={pending} onanswer={settle} />
+        {/key}
+    {/if}
 </div>
 
 <style>
@@ -92,7 +103,4 @@
     .management :global(p) { color: var(--color-text-secondary); }
     .management :global(button[aria-disabled='true']) { color: var(--color-text-muted); cursor: default; }
     .management :global(fieldset:disabled) { color: var(--color-text-secondary); }
-    dialog { max-width: min(34rem, calc(100vw - 2rem)); padding: 1.5rem; background: var(--color-bg-elevated); color: var(--color-text-primary); border: 1px solid var(--color-border); border-radius: var(--radius-sm); }
-    dialog::backdrop { background: rgb(0 0 0 / 65%); }
-    dialog p { margin-block: 1rem; }
 </style>

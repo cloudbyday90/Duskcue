@@ -18,10 +18,21 @@
     let frame; let marks = $state({ source: false, policy: false, destination: false });
     const dirty = $derived(Object.values(marks).some(Boolean));
     const writable = $derived(Boolean($controller.data && $controller.session?.grant.enabled && !$controller.blocked && !$controller.busy && !$commands));
+    const secretEpoch = $derived($controller.secretEpoch);
     const busy = $derived($controller.busy || $commands);
     function discard() { marks = { source: false, policy: false, destination: false }; controller.erase(); }
-    async function prepare(own = null) { if (Object.entries(marks).some(([key, value]) => key !== own && value)) { if (!await frame.review(m.iptv_manage_discard_question(), m.iptv_manage_discard())) return false; discard(); } return true; }
-    async function select(event) { const value = event.target.value; event.target.value = $controller.data?.target || ''; if (await prepare()) await controller.select(value || null); }
+    async function prepare(own = null, invoker = undefined) {
+        if (!Object.entries(marks).some(([key, value]) => key !== own && value)) return true;
+        if (!await frame.review(m.iptv_manage_discard_question(), m.iptv_manage_discard(), invoker)) return false;
+        discard();
+        return true;
+    }
+    async function select(event) {
+        const picker = event.currentTarget;
+        const target = picker.value;
+        picker.value = $controller.data?.target || '';
+        if (await prepare(null, picker)) await controller.select(target || null);
+    }
     async function usersPage(page) { if (await prepare()) await controller.usersPage(page); }
     async function source(operation, pair) { if (operation === 'create') await controller.create({ ...pair, enabled: false, max_live_streams: null, allow_owner_profile_access: false, allow_owner_live_limit: false }); else await controller.patch({ operation, ...pair }); }
     async function remove() { if (writable && await prepare() && await frame.review(m.iptv_manage_delete_question(), m.iptv_manage_delete())) await controller.remove(); }
@@ -40,9 +51,9 @@
             {#if $controller.data.target === $controller.session?.context.user_id}<p>{m.iptv_manage_self_revocation()}</p>{/if}
             {#key $controller.resetEpoch}
                 {#if $controller.data.assignment}<Policy value={$controller.data.assignment.body} {writable} submit={controller.patch} before={() => prepare('policy')} ondirty={(value) => marks.policy = value} />{:else}<p>{m.iptv_manage_not_assigned()}</p>{/if}
-                <Source saved={Boolean($controller.data.assignment)} {writable} secretEpoch={$controller.secretEpoch} submit={source} review={(...args) => frame.review(...args)} before={() => prepare('source')} ondirty={(value) => marks.source = value} />
+                <Source saved={Boolean($controller.data.assignment)} {writable} {secretEpoch} submit={source} review={(...args) => frame.review(...args)} before={() => prepare('source')} ondirty={(value) => marks.source = value} />
                 {#if $controller.data.assignment}
-                    <Destination value={$controller.data.assignment.body} {writable} secretEpoch={$controller.secretEpoch} submit={controller.patch} review={(...args) => frame.review(...args)} before={() => prepare('destination')} ondirty={(value) => marks.destination = value} />
+                    <Destination value={$controller.data.assignment.body} {writable} {secretEpoch} submit={controller.patch} review={(...args) => frame.review(...args)} before={() => prepare('destination')} ondirty={(value) => marks.destination = value} />
                     <Refresh resource={$controller.data.refresh.body} observation={$controller.observation} {writable} {busy} {controller} before={() => prepare()} />
                     <button class="secondary-action" type="button" aria-disabled={!writable} onclick={remove}>{m.iptv_manage_delete()}</button>
                 {/if}
