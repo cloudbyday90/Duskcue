@@ -10,13 +10,26 @@ This document defines the implementation sequence for Duskcue. Each phase is dep
 
 Follow the Research → Document → Implement methodology in [CONTEXT.md](CONTEXT.md). Before finalizing a feature or domain design, resolve open decisions through [Design review with grill-me](CONTEXT.md#design-review-with-grill-me). Start with `$grill-me` and the phase or plan to examine, or load the [local skill](.agents/skills/grill-me/SKILL.md) directly. Record the confirmed decisions in that phase's authoritative documents before implementing them. Continue already agreed work without repeating settled questions unless new evidence changes the design.
 
+## December 31 Android smoke startup, Phase 8M
+
+Completed [bounded Android startup diagnostics](docs/ci/ANDROID_SMOKE_STARTUP.md) in signed commit [`20035dd`](https://github.com/cloudbyday90/Duskcue/commit/20035dd1efe7a938786c66d064f219fe35df0042). The SDK's VM connection deadline covered only one of several waits. The old job exposed no intermediate milestones after installation. The supervisor now bounds the build, startup and result separately, with a fixed heartbeat, sanitized milestones and shutdown verification. Preserve the original test, SDK, device, runner resources and job limit. No automatic retries or release.
+
+Both clean hosted Android jobs ran all nine supervisor tests, including Linux process-group termination. Each launched the production-flavor smoke test exactly once, passed the named visible assertion, exited successfully, confirmed emulator shutdown and built both APK variants. The second job was an explicit independent measurement after the first passed. Times below use the supervisor's monotonic clock. The Flutter command includes the build.
+
+| Android job | Install return to attachment | Attachment to pass | Flutter command |
+| --- | ---: | ---: | ---: |
+| [First](https://github.com/cloudbyday90/Duskcue/actions/runs/52986186361/job/164057202674) | 3.123 s | 1.259 s | 292.463 s |
+| [Repeat](https://github.com/cloudbyday90/Duskcue/actions/runs/52986186361/job/164064096758) | 2.913 s | 1.236 s | 290.268 s |
+
+[Client packaging](https://github.com/cloudbyday90/Duskcue/actions/runs/52986186361), [client conformance](https://github.com/cloudbyday90/Duskcue/actions/runs/52986186372) and [copyright](https://github.com/cloudbyday90/Duskcue/actions/runs/52986186282) passed. [Local receipts and cleanup](docs/operations/DEVELOPMENT_STORAGE.md#december-31-android-phase-8m-maintenance) cover the Windows checks. The old stall did not recur. Its exact cause remains unknown. Recheck trace recognition on SDK changes.
+
+**Next goal** — reproduce the [intermittent Live TV management dialog timeout](docs/security/TEMPORAL_COMPATIBILITY.md) in [target selection](clients/web/tests/e2e/live-tv-management.spec.ts). Verify Escape, a second selection and explicit Discard, keyboard focus restoration, correct draft retention and clearing, and zero unintended writes. Require repeated successful browser runs within the original deadline. Keep [dependency migrations](docs/security/RUST_DEPENDENCY_ROADMAP.md#phase-8k-results-and-migration-criteria) gated on compatible graphs.
+
 ## December 31 Windows playback reliability, Phase 8L
 
 Completed the [Windows investigation](docs/ci/WINDOWS_PLAYBACK_RELIABILITY.md) in signed commit `df4b7e0`. Correlated a database lock timeout with cancellation before expiry and HTTP 403. Reproduced HTTP 503 independently. Reused connections only after confirmed commit, grouped fresh authority checks and separated contention from full-batch pruning assertions. Two consecutive Windows runs passed all 23 cases each under unchanged limits. See [storage and cleanup](docs/operations/DEVELOPMENT_STORAGE.md#december-31-playback-phase-8l-maintenance). No release.
 
 [Hosted playback qualification](https://github.com/cloudbyday90/Duskcue/actions/runs/52968750479) passed on the first attempt, including Linux x64 and ARM64, Windows WebView2, shared web checks and [175 browser tests](https://github.com/cloudbyday90/Duskcue/actions/runs/52968750479/job/164011371165). [Docker](https://github.com/cloudbyday90/Duskcue/actions/runs/52968750528), [client conformance](https://github.com/cloudbyday90/Duskcue/actions/runs/52968750595) and [copyright](https://github.com/cloudbyday90/Duskcue/actions/runs/52968750475) passed. The [Android packaging job](https://github.com/cloudbyday90/Duskcue/actions/runs/52968750535/job/163999262020) installed its debug APK at 13:07:48 UTC and printed no further test result before the one-hour limit. Its [smoke test](clients/mobile/integration_test/app_smoke_test.dart) checks server selection before connecting to a server. The [isolated rerun](https://github.com/cloudbyday90/Duskcue/actions/runs/52968750535/job/164028043761) passed integration in 338 seconds and completed packaging at the same commit. The first stall remains unexplained.
-
-**Next goal** — isolate the Android integration stall between APK installation and the first Flutter test result. Collect bounded, redacted emulator, launch, test attachment and completion evidence under the existing limits. Require repeated clean runs without automatic retries. Then revisit the [intermittent Live TV dialog timeout](docs/security/TEMPORAL_COMPATIBILITY.md) with [target selection](clients/web/tests/e2e/live-tv-management.spec.ts), focus return, draft handling and zero writes. Keep [dependency migrations](docs/security/RUST_DEPENDENCY_ROADMAP.md#phase-8k-results-and-migration-criteria) gated on compatible graphs.
 
 ## December 31 timestamp compatibility, Phase 8K
 

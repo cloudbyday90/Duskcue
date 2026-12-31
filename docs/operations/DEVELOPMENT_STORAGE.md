@@ -1,5 +1,11 @@
 # Development storage maintenance
 
+## December 31 Android Phase 8M maintenance
+
+[Android startup qualification](../ci/ANDROID_SMOKE_STARTUP.md) used three local guarded tooling runs. The first exposed a syntax error in the new test fixture. Both corrected runs passed 11 checks with one Linux-only skip. No guard stopped for memory. Peak process-tree private memory rounded to 0.09 GiB. The two inventories and three compact logs totaled 6,398 bytes. No local emulator or database was created. No local workflow marker remained. Free space measured 1,206.69 GiB before and 1,206.24 GiB afterward across the host. No unrelated cleanup was performed.
+
+Both [hosted runs](../../BUILD_ORDER.md#december-31-android-smoke-startup-phase-8m) passed the Linux-only termination test and verified emulator disappearance from ADB plus connection refusal on ports 5554 and 5555 before the subsequent APK builds. The supervisor wrote no raw diagnostic files. Existing developer SDKs, AVDs, caches, images and volumes stayed intact.
+
 ## December 31 playback Phase 8L maintenance
 
 [Windows playback reliability](../ci/WINDOWS_PLAYBACK_RELIABILITY.md) used 13 guarded runs. Eleven succeeded. The unchanged baseline failed an uncontended pruning assumption and the first candidate reproduced premature retirement. All guards finished with zero memory stops. Peak observed process-tree private memory was 7.76 GiB. All five registered PostgreSQL containers were absent by exact name. No workflow marker remained.
