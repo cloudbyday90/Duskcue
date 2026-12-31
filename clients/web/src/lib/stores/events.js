@@ -46,6 +46,7 @@ export function createEventsStore({ createSource = createEventTransport, eventsU
                 payload = event.data;
             }
             for (const fn of typeHandlers) {
+                if (eventSource !== source) return;
                 try {
                     fn(payload, event);
                 } catch (err) {
@@ -65,12 +66,13 @@ export function createEventsStore({ createSource = createEventTransport, eventsU
 
     function closeSource() {
         if (eventSource !== null) {
-            for (const [type, dispatcher] of dispatchers) eventSource.removeEventListener(type, dispatcher);
-            eventSource.close();
-            eventSource.onopen = null;
-            eventSource.onerror = null;
+            const previous = eventSource;
             eventSource = null;
+            for (const [type, dispatcher] of dispatchers) previous.removeEventListener(type, dispatcher);
             dispatchers.clear();
+            previous.onopen = null;
+            previous.onerror = null;
+            previous.close();
         }
     }
 

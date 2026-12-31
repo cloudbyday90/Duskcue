@@ -47,3 +47,5 @@ The [hosted browser suite](https://github.com/cloudbyday90/Duskcue/actions/runs/
 ## Remaining limits
 
 Qualification uses real desktop IPC and keyring operations with controlled API responses. It cannot recall a request already on the wire, guarantee delivery of hints during proof, or prove when a separate browser tab learns of a cookie change. The new client behavior adds no replay, retry timer or server grace period. Existing [server shutdown rules](SSE_LIFECYCLE.md) still apply.
+
+[Phase 8Q](EVENT_TAB_REVALIDATION.md) covers receiving tabs after a shared-cookie change notice arrives, including duplicate delivery, delayed reads and teardown.

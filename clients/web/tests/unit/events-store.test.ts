@@ -6,6 +6,7 @@ class FakeSource extends EventTarget {
     readyState = 0;
     onopen: any = null;
     onerror: any = null;
+    onmessage: any = null;
     close = vi.fn(() => { this.readyState = 2; });
     lastDispatcher: any;
     addEventListener(type: string, listener: any) { this.lastDispatcher = listener; super.addEventListener(type, listener); }
@@ -16,6 +17,18 @@ class FakeSource extends EventTarget {
 afterEach(() => clearServerOrigin());
 
 describe('event facade source and listener ownership', () => {
+    it('stops dispatch to remaining handlers if the first retires the source', () => {
+        const source = new FakeSource();
+        const store = createEventsStore({ createSource: () => source });
+        const late = vi.fn();
+        store.on('notification', () => store.disconnect());
+        store.on('notification', late);
+        store.connect();
+        source.message('notification', { title: 'Retiring' });
+        expect(late).not.toHaveBeenCalled();
+        expect(store.getState()?.lastEventId).toBeNull();
+    });
+
     it('uses the selected API origin and reattaches a type after its final handler is removed', () => {
         setServerOrigin('https://selected.example');
         const source = new FakeSource();

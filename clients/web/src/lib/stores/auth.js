@@ -50,6 +50,8 @@ function withWebDeviceIdentity(data) {
 
 function createAuthStore() {
     let revision = 0;
+    let notice = null;
+    let selectionRevision = 0;
     let sessionContext = null;
     let managementWork = () => false;
     const { subscribe, set: setState, update } = writable({
@@ -60,9 +62,10 @@ function createAuthStore() {
         credential_epoch: 0,
         credential_pending: false,
         credential_uncertain: false,
+        notice_pending: false,
     });
 
-    function set(value) { setState({ credential_epoch: 0, credential_pending: false, credential_uncertain: false, ...value }); }
+    function set(value) { setState({ credential_epoch: 0, credential_pending: false, credential_uncertain: false, notice_pending: false, ...value }); }
     function capture() {
         const user = get({ subscribe }).user;
         return { revision, origin: getDesktopSessionScope().server?.origin || globalThis.location?.origin, userId: user?.id, profileId: user?.active_profile_id, context: sessionContext };
@@ -83,7 +86,8 @@ function createAuthStore() {
     const replacement = createCredentialReplacement({
         begin(expected) {
             const lease = capture();
-            if (managementWork() || get({ subscribe }).loading || !get({ subscribe }).isAuthenticated || lease.userId !== expected.user_id || lease.profileId !== expected.profile_id
+            const state = get({ subscribe });
+            if (managementWork() || state.loading || state.notice_pending || !state.isAuthenticated || lease.userId !== expected.user_id || lease.profileId !== expected.profile_id
                 || !sessionContext || sessionContext.context_id !== expected.context_id) throw new DOMException('Session context changed', 'AbortError');
             lease.revision = ++revision;
             update((state) => ({ ...state, credential_pending: true }));
@@ -157,16 +161,41 @@ function createAuthStore() {
         capture,
         isCurrent: current,
         credentialWork: () => replacement.pending,
+        suspendForSessionNotice() {
+            if (!get({ subscribe }).isAuthenticated) return null;
+            const ticket = { confirmed: null };
+            notice = ticket;
+            const start = revision;
+            update((state) => ({ ...state, notice_pending: true }));
+            return (verified, superseded = false) => {
+                if (ticket !== notice || !get({ subscribe }).notice_pending) return;
+                const confirmed = superseded && ticket.confirmed?.revision === revision
+                    && ticket.confirmed.selection === selectionRevision;
+                update((state) => ({
+                    ...state,
+                    notice_pending: false,
+                    loading: start === revision || confirmed ? false : state.loading,
+                    credential_uncertain: (!verified && !confirmed) || state.credential_uncertain,
+                }));
+            };
+        },
         registerManagementWork(read) { managementWork = read; return () => { if (managementWork === read) managementWork = () => false; }; },
         replaceSession: (submit, expected) => replacement.run(submit, expected),
         async readContext(signal = null) {
             if (replacement.pending) throw new Error('Credential replacement is busy');
+            const ticket = notice;
+            const selection = selectionRevision;
             const lease = capture();
             const context = await apiSessionContext(signal);
-            if (!current(lease, true)) throw new DOMException('Session changed', 'AbortError');
+            if (signal?.aborted || ticket !== notice || selection !== selectionRevision || !current(lease, true)) {
+                throw new DOMException('Session changed', 'AbortError');
+            }
             if (context.user_id !== lease.userId || context.profile_id !== lease.profileId || (sessionContext && sessionContext.session_id !== context.session_id)) throw new Error('Session context changed');
             if (sessionContext && sessionContext.context_id !== context.context_id) { revision += 1; invalidateProfileScopedRequests(); }
             sessionContext = context;
+            if (ticket && get({ subscribe }).notice_pending && !context.profile_selection_required) {
+                ticket.confirmed = { revision, selection: selectionRevision };
+            }
             if (get({ subscribe }).credential_uncertain && !context.profile_selection_required) {
                 update((state) => ({ ...state, credential_uncertain: false }));
             }
@@ -180,20 +209,24 @@ function createAuthStore() {
             }
         },
 
-        async checkSession({ revalidate = false, expectedContext = null } = {}) {
+        async checkSession({ revalidate = false, expectedContext = null, signal = null } = {}) {
+            const ticket = notice;
+            const selection = get({ subscribe }).notice_pending ? selectionRevision : null;
+            const confirmed = ticket?.confirmed;
             let expectedRevision = revision;
             if (replacement.pending) return revalidate ? { status: 'unavailable', isCurrent: () => revision === expectedRevision } : false;
             const desktop = getDesktopSessionScope();
             const desktopOrigin = desktop.server?.origin;
             const userId = get({ subscribe }).user?.id || null;
             const origin = desktopOrigin || globalThis.location?.origin;
-            const current = () => revision === expectedRevision
-                && desktopOrigin === getDesktopSessionScope().server?.origin
+            const live = () => !signal?.aborted && ticket === notice && revision === expectedRevision
+                && (selection === null || (selection === selectionRevision && ticket?.confirmed === confirmed))
+                && desktopOrigin === getDesktopSessionScope().server?.origin;
+            const current = () => live()
                 && (!revalidate || get({ subscribe }).user?.id === userId);
             const outcome = (status, error = null) => ({
                 status, error,
-                isCurrent: () => revision === expectedRevision
-                    && desktopOrigin === getDesktopSessionScope().server?.origin
+                isCurrent: () => live()
                     && (status === 'expired'
                         ? !get({ subscribe }).isAuthenticated && !get({ subscribe }).user
                         : get({ subscribe }).user?.id === userId),
@@ -205,13 +238,13 @@ function createAuthStore() {
                     return outcome('superseded');
                 }
             }
-            update((s) => ({ ...s, loading: true }));
+            if (selection === null) update((s) => ({ ...s, loading: true }));
             try {
                 if (!revalidate && desktop.isDesktop && (!desktop.server || !desktop.hasToken)) {
                     set({ user: null, isAuthenticated: false, loading: false, error: null });
                     return false;
                 }
-                const context = await apiSessionContext();
+                const context = await apiSessionContext(signal);
                 if (!current()) return revalidate ? outcome('superseded') : false;
                 let cached = restoreUser();
                 if (cached && (cached.id !== context.user_id || (revalidate && (context.user_id !== userId || (sessionContext && sessionContext.session_id !== context.session_id))))) cached = null;
@@ -373,7 +406,10 @@ function createAuthStore() {
         },
 
         setUser(user) {
-            if (get({ subscribe }).user?.id !== user?.id) revision += 1;
+            const previous = get({ subscribe }).user;
+            if (previous?.id !== user?.id) revision += 1;
+            if (previous?.active_profile_id !== user?.active_profile_id
+                || !!previous?.profile_selection_required !== !!user?.profile_selection_required) selectionRevision += 1;
             persistUser(user);
             update((s) => ({ ...s, user, isAuthenticated: !!user }));
         },

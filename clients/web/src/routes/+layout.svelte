@@ -26,7 +26,7 @@
     import { followInternalLink } from '#lib/navigation/links.js';
     import { listProfiles, switchProfile, unlockParentProfile } from '#lib/api/profiles.js';
     import { invalidateProfileScopedRequests, getServerOrigin } from '#lib/api/core.js';
-    import { listenSessionChanges } from '#lib/household/session-sync.js';
+    import { watchSessionChanges } from '#lib/household/session-revalidation.js';
     import { createCommandOwner } from '#lib/live-tv-management/commands.js';
     import { createProfileScopeSync } from '#lib/profiles/scope.js';
     import { startDesktopBridge, stopDesktopBridge } from '#lib/desktop/tauri.js';
@@ -144,10 +144,7 @@
         const unregisterManagement = auth.registerManagementWork(() => managementCommands.pending);
         initializeShell();
         const stopProfileScopeSync = startProfileScopeSync(handleProfileScopeChange);
-        const stopSessionSync = listenSessionChanges(() => getServerOrigin() || page.url.origin, () => {
-            if (!$isAuthenticated || auth.credentialWork()) return;
-            auth.checkSession({ revalidate: true, expectedContext: { serverOrigin: getServerOrigin() || page.url.origin, userId: $currentUser?.id } });
-        });
+        const stopSessionSync = watchSessionChanges(auth, () => getServerOrigin() || page.url.origin);
 
         return () => {
             mounted = false;

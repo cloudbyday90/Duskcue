@@ -8,6 +8,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { join } from 'node:path';
 import { test, expect } from '@playwright/test';
+import { observe, snapshot } from '../fixtures/event-observer';
 
 test('actual browser registration, signed unlock, operator recovery and replacement', async ({ page, context }) => {
     const fixture = JSON.parse(await readFile(process.env.DUSKCUE_OWNER_FIXTURE!, 'utf8'));
@@ -63,17 +64,34 @@ test('actual browser registration, signed unlock, operator recovery and replacem
         const other = await context.newPage();
         other.on('pageerror', (error) => errors.push(error.message));
         await other.addInitScript((user) => localStorage.setItem('duskcue_user', JSON.stringify(user)), fixture.user);
-        await other.route('**/api/v1/events', (route) => route.fulfill({ contentType: 'text/event-stream', body: ': finite root fixture\n\n' }));
+        await observe(other);
         await other.goto('/settings/household');
         await expect(other.getByRole('status').filter({ hasText: 'Management is locked' })).toBeVisible();
+        await expect.poll(() => snapshot(other)).toMatchObject({ opened: 1, active: 1 });
+        let resume!: () => void;
+        const gate = new Promise<void>((resolve) => { resume = resolve; });
+        let checks = 0;
+        await other.route('**/api/v1/auth/session-context', async (route) => {
+            checks++;
+            await gate;
+            await route.continue();
+        });
         await page.route('**/api/v1/household-management/passkey/finish', async (route) => {
             finishes += 1;
             const response = await route.fetch();
             if (response.status() !== 200) throw new Error('Lost-body fixture did not commit a real proof');
             await route.fulfill({ response, body: '{' });
         });
-        await page.getByRole('button', { name: 'Verify owner passkey', exact: true }).click();
-        await expect(page.getByRole('alert')).toContainText('could not be confirmed');
+        try {
+            await page.getByRole('button', { name: 'Verify owner passkey', exact: true }).click();
+            await expect(page.getByRole('alert')).toContainText('could not be confirmed');
+            await expect.poll(() => checks).toBe(1);
+            await expect.poll(() => snapshot(other)).toMatchObject({ active: 0, channel: 1, storage: 1 });
+            expect((await snapshot(other)).order.slice(-2)).toEqual(['close', 'read']);
+        } finally { resume(); }
+        await expect.poll(() => snapshot(other)).toMatchObject({ created: 2, opened: 2, active: 1, peak: 1 });
+        expect(checks).toBe(1);
+        await other.unroute('**/api/v1/auth/session-context');
         await expect(other.getByText('Owner-trusted passkeys: 1', { exact: true })).toHaveCount(0);
         await expect(other.getByRole('status').filter({ hasText: 'Management verified for this session' })).toHaveCount(0);
         await other.getByRole('button', { name: 'Check status', exact: true }).click();

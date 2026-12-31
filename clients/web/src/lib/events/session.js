@@ -18,7 +18,8 @@ export function bindSessionEvents(auth, events, userId, profileId) {
         if (disposed) return;
         const eligible = state.isAuthenticated && userId && profileId
             && state.user?.id === userId && state.user.active_profile_id === profileId
-            && !state.user.profile_selection_required && !state.credential_pending && !state.credential_uncertain;
+            && !state.user.profile_selection_required && !state.credential_pending && !state.credential_uncertain
+            && !state.notice_pending;
         if (!eligible) return close();
         if (activeEpoch === state.credential_epoch) return;
         close();

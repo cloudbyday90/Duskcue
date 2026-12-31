@@ -1,5 +1,11 @@
 # Development storage maintenance
 
+## December 31 cross-tab event verification, Phase 8Q
+
+[Cross-tab qualification](../design/EVENT_TAB_REVALIDATION.md) produced 26 completed local workloads and one preflight hold. Twenty passed. Six runs exposed the initial stream ordering, teardown loading, a missing test-double property, profile supersession, a fake DevTools timeout and manual-check contention. The final sequence passed. No running workload stopped for memory. The largest observed process tree used 3.88 GiB private memory. The guard held a type check at 93.56 of 103.92 GiB system commit. Headroom returned to 22.6 GiB before the next start. No services or limits changed.
+
+The owner browser output path now includes the validated test resource UUID for managed runs. After each PostgreSQL fixture exited, the final inventory checked resource IDs, temporary paths, active guards and port 48037. Cleanup removed nine verified Playwright output directories containing 19 files and 318,423 bytes. Earlier evidence, build caches, compact logs, guard receipts and inventories remain. Host-wide free space changed from 1,199.80 to 1,198.67 GiB including unrelated activity. Both inventories counted 16 containers, 26 Duskcue image references and two Duskcue volumes. Cleanup left Docker, installed profiles and application data intact.
+
 ## December 31 event credential rotation, Phase 8P
 
 [Credential rotation](../design/EVENT_CREDENTIAL_ROTATION.md) used 14 guarded operations. Thirteen passed and the first type check caught two test errors. Both subsequent checks passed. Peak sampled process-tree private memory was 1.97 GiB with zero memory stops.

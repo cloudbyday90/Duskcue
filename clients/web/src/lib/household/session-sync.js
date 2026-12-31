@@ -17,16 +17,24 @@ export function announceSessionChange(origin) {
 
 export function listenSessionChanges(readOrigin, callback) {
     const seen = new Set();
-    const receive = (notice) => {
-        if (!notice || notice.origin !== readOrigin() || typeof notice.nonce !== 'string' || notice.nonce.length > 64 || seen.has(notice.nonce)) return;
+    let disposed = false;
+    const receive = (notice, local = false) => {
+        if (disposed || !notice || typeof notice.origin !== 'string' || !notice.origin || notice.origin !== readOrigin()
+            || typeof notice.nonce !== 'string' || !notice.nonce.length || notice.nonce.length > 64 || seen.has(notice.nonce)) return;
         seen.add(notice.nonce);
         if (seen.size > 64) seen.delete(seen.values().next().value);
-        callback();
+        callback(local);
     };
-    const local = (event) => receive(event.detail);
+    const local = (event) => receive(event.detail, true);
     const storage = (event) => { if (event.key === storageKey && event.newValue?.length <= 2048) { try { receive(JSON.parse(event.newValue)); } catch {} } };
     let channel;
     try { channel = new BroadcastChannel(eventName); channel.onmessage = (event) => receive(event.data); } catch {}
     window.addEventListener(eventName, local); window.addEventListener('storage', storage);
-    return () => { channel?.close(); window.removeEventListener(eventName, local); window.removeEventListener('storage', storage); };
+    return () => {
+        disposed = true;
+        if (channel) { channel.onmessage = null; channel.close(); }
+        window.removeEventListener(eventName, local);
+        window.removeEventListener('storage', storage);
+        seen.clear();
+    };
 }
