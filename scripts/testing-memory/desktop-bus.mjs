@@ -17,6 +17,7 @@ const inputs = [
         'icons/128x128@2x.png', 'icons/icon.icns', 'icons/icon.ico'].map((name) => desktop + '/' + name),
     'docker/desktop-bus/Dockerfile', 'docker/desktop-bus/session.py', 'docker/desktop-bus/notifications.py',
     'docker/desktop-bus/display.py', 'docker/desktop-bus/indicator.py',
+    'docker/desktop-bus/build/check_graph.py', 'docker/desktop-bus/build/test_check_graph.py',
     'scripts/testing-memory/desktop-bus.mjs', 'scripts/testing-memory/qualify-desktop-bus.mjs',
 ];
 

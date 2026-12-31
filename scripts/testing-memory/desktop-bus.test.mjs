@@ -63,6 +63,9 @@ test('guard owns the desktop build and only desktop inputs enter the snapshot', 
     assert.ok(paths.includes('clients/desktop/src-tauri/src/desktop_display_tests/layout.rs'));
     assert.ok(paths.includes('clients/desktop/src-tauri/src/desktop_display_tests/layout.ui'));
     assert.ok(paths.includes('docker/desktop-bus/display.py'));
+    assert.ok(paths.includes('docker/desktop-bus/build/check_graph.py'));
+    assert.ok(paths.includes('docker/desktop-bus/build/test_check_graph.py'));
+    assert.ok(paths.includes('docker/desktop-bus/notifications.py'));
     assert.ok(paths.includes('docker/desktop-bus/indicator.py'));
     assert.ok(paths.includes('docker/desktop-bus/session.py'));
     assert.ok(paths.every((p) => !p.includes('..') && !/(^|\/)(\.|target\/|gen\/|node_modules\/)/.test(p)));

@@ -126,6 +126,7 @@ def session():
         completed(primary, "primary")
         print("PASS service-loss")
         stop(receiver)
+        require(not Path("/tmp/invalid-notification").exists(), "Unexpected notification payload")
         active = unlock(stack, bus, password)
         connected = own(check("connected"))
         wait(Path("/tmp/connected").exists, "connected keyring", connected)

@@ -23,7 +23,13 @@ class Receiver(dbus.service.Object):
 
     @dbus.service.method(SERVICE, in_signature="susssasa{sv}i", out_signature="u")
     def Notify(self, app, replaces, icon, summary, body, actions, hints, timeout):
-        if summary not in ("Rejected", "Accepted") or body != "Desktop bus check":
+        expected = "Accepted" if Path("/tmp/Rejected").exists() else "Rejected"
+        if (
+            summary != expected or body != "Desktop bus check"
+            or app != "check" or icon != "check" or actions or hints
+            or replaces != 0 or timeout != -1 or Path("/tmp/Accepted").exists()
+        ):
+            Path("/tmp/invalid-notification").touch()
             raise dbus.exceptions.DBusException("Unexpected notification")
         Path("/tmp", str(summary)).touch(exist_ok=False)
         if summary == "Rejected":

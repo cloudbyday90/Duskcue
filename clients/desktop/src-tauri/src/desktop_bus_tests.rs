@@ -105,7 +105,9 @@ fn primary() {
         commands::show_native_notification(
             app.handle().clone(),
             serde_json::from_value(json!({
-                "title":title, "body":"Desktop bus check"
+                "title": title,
+                "body": "Desktop bus check",
+                "link": "duskcue://live-tv?fixture=private-navigation"
             }))
             .unwrap(),
         )

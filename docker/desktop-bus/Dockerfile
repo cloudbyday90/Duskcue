@@ -17,12 +17,15 @@ COPY server server
 COPY vendor vendor
 COPY crates crates
 COPY clients clients
+COPY docker/desktop-bus/build /opt/checks
+RUN --network=none python3 -B /opt/checks/test_check_graph.py
 RUN --mount=type=cache,id=duskcue-desktop-registry-v1,target=/usr/local/cargo/registry,sharing=locked \
     --mount=type=cache,id=duskcue-desktop-target-v1,target=/work/target,sharing=locked \
     cargo clean --locked -p duskcue-desktop -p duskcue-types -p plist && \
     cargo build --locked -j 2 -p duskcue-desktop --bin duskcue-desktop && \
     cp target/debug/duskcue-desktop /opt/secondary && \
     cargo test --locked -j 2 -p duskcue-desktop --lib --no-run --message-format=json-render-diagnostics > /tmp/cargo.jsonl && \
+    python3 -B /opt/checks/check_graph.py && \
     python3 -c 'import json,shutil; (test,) = (r["executable"] for r in map(json.loads,open("/tmp/cargo.jsonl")) if r["reason"]=="compiler-artifact" and r["target"]["name"]=="duskcue_desktop" and r["profile"]["test"] and r["executable"]); shutil.copy(test,"/opt/check")'
 
 FROM base AS runtime
