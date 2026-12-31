@@ -66,6 +66,7 @@ if (process.argv[2] === '--prepare') {
         result.checks.liveTvSwitched = await exerciseNativeLiveTv(page, api, manifest, uiEvidence, 'switched');
         result.checks.householdSwitched = await exerciseNativeHousehold(page, api, manifest, uiEvidence, 'switched');
         result.checks.managementSwitched = await exerciseNativeManagement(page, api, manifest, uiEvidence, 'switched');
+        api.managementAudit.check();
         expect(api.scenario.unhandledRequests).toEqual([]);
         expect(api.transportErrors).toEqual([]);
         expect(runtime.pageErrors).toEqual([]);
@@ -76,7 +77,7 @@ if (process.argv[2] === '--prepare') {
         failure = error;
         result.status = 'failed';
         result.error = error.stack || String(error);
-        if (runtime) await runtime.page.screenshot({ path: join(manifest.directory, 'native-failure.png'), fullPage: true }).catch(() => {});
+        if (runtime && !api?.managementAudit.privateFailure) await runtime.page.screenshot({ path: join(manifest.directory, 'native-failure.png'), fullPage: true }).catch(() => {});
     } finally {
         result.uiEvidence = uiEvidence;
         if (runtime?.page && api && !runtime.page.isClosed()) {

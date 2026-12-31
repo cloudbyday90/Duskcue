@@ -59,4 +59,6 @@ Signed implementation [`b709b5a`](https://github.com/cloudbyday90/Duskcue/commit
 
 The [Windows WebView2 job](https://github.com/cloudbyday90/Duskcue/actions/runs/52999458745/job/164101719352) passed both selected-server management journeys. Its [existing native check](../../clients/web/tests/native/qualification-live-tv-management.mjs) exercises Escape on destination revocation. The new household reselection and late-status checks run in Chromium. Extend those checks to the two native server contexts next. The earlier [rotation write-count observation](../security/DESKTOP_DBUS_COMPATIBILITY.md) did not recur and remains unattributed.
 
+[Phase 8O](LIVE_TV_NATIVE_REVIEW.md) defines the follow-up WebView2 qualification for both server contexts.
+
 The [phase record](../../BUILD_ORDER.md#december-31-live-tv-household-selection-phase-8n) links the remaining jobs and [storage record](../operations/DEVELOPMENT_STORAGE.md#december-31-live-tv-phase-8n-maintenance).

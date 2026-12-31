@@ -5,6 +5,7 @@ import { installPlaybackApi } from '../fixtures/playback-api.mjs';
 import { createQualificationEvents } from './qualification-events.mjs';
 import { createNativePreferenceFixture } from './qualification-viewing-preferences.mjs';
 import { handleHouseholdFixture } from '../fixtures/household.js';
+import { createManagementAudit } from './qualification-management-audit.mjs';
 import { handleManagementFixture } from '../fixtures/live-tv-management.js';
 
 export async function installQualificationApi(page, manifest) {
@@ -16,6 +17,8 @@ export async function installQualificationApi(page, manifest) {
         }
     }
     const tokens = new Map(manifest.origins.map((origin) => [origin, `tonight-fixture-${randomUUID()}`]));
+    const keyringUrl = await page.evaluate(() => window.__TAURI_INTERNALS__.convertFileSrc('write_session_token', 'ipc'));
+    const managementAudit = createManagementAudit(manifest.origins, tokens, keyringUrl);
     const authRequests = [];
     const transportRequests = [];
     const transportErrors = [];
@@ -27,8 +30,12 @@ export async function installQualificationApi(page, manifest) {
     const media = await ensurePlaybackMedia();
     const playback = await installPlaybackApi(page, scenario, media, { autoplay: false, mode: 'transcode' });
     const viewing = createNativePreferenceFixture(scenario, manifest.origins);
-    const failedRequest = (request) => events.requestFailed(request);
+    const failedRequest = (request) => {
+        managementAudit.requestFailed(request);
+        events.requestFailed(request);
+    };
     const observedRequest = (request) => {
+        if (!managementAudit.observe(request)) return;
         const url = new URL(request.url());
         if (!url.pathname.startsWith('/api/v1/')) return;
         const expectedToken = tokens.get(url.origin);
@@ -47,6 +54,8 @@ export async function installQualificationApi(page, manifest) {
         const path = url.pathname.replace('/api/v1', '');
         const method = request.method();
         const headers = await request.allHeaders();
+        if (!managementAudit.inspect(request, headers)) return route.abort('blockedbyclient');
+        if (await managementAudit.waitForStatus(request, path)) return;
         const authorization = headers.authorization;
         const originAllowed = tokens.has(url.origin);
         if (!originAllowed) throw new Error(`The native client requested an unexpected API origin: ${url.origin}`);
@@ -56,6 +65,7 @@ export async function installQualificationApi(page, manifest) {
         if (await handleManagementFixture(route, scenario, { authenticated: authorization === `Bearer ${tokens.get(url.origin)}`, transport: 'bearer' })) return;
         if (path === '/auth/session-context' || path.startsWith('/household-management/')) {
             await handleHouseholdFixture(route, scenario, { authenticated: authorization === `Bearer ${tokens.get(url.origin)}`, transport: 'bearer', rotateToken: () => {
+                managementAudit.retire(url.origin);
                 const token = `tonight-fixture-${randomUUID()}`; tokens.set(url.origin, token); return token;
             } });
             return;
@@ -74,9 +84,10 @@ export async function installQualificationApi(page, manifest) {
         return route.fallback();
     });
     return {
-        scenario, credentials, tokens, authRequests, transportRequests, transportErrors, media, events, viewing,
+        scenario, credentials, tokens, authRequests, transportRequests, transportErrors, media, events, viewing, managementAudit,
         getPlayback: () => playback,
         async disposeObservation() {
+            managementAudit.dispose();
             observing = false;
             page.off('request', observedRequest);
             page.off('requestfailed', failedRequest);
@@ -84,6 +95,7 @@ export async function installQualificationApi(page, manifest) {
             try {
                 await Promise.race([Promise.all([...headerReads]), new Promise((_resolve, reject) => { timer = setTimeout(() => reject(new Error('Native request observations did not drain.')), 2_000); })]);
             } finally { clearTimeout(timer); }
+            managementAudit.check();
         },
     };
 }

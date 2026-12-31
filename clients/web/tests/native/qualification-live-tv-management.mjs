@@ -5,6 +5,7 @@
  */
 import { expect } from '@playwright/test';
 import { invokeNative } from './qualification-api.mjs';
+import { exerciseHouseholdReview, assertPrivateState } from './qualification-management-review.mjs';
 import { keyboardReach } from './qualification-focus.mjs';
 import { captureNativeArtifact } from './qualification-capture.mjs';
 import { managementIds, fixtureAssignment, createManagementFixture } from '../fixtures/live-tv-management.js';
@@ -13,11 +14,14 @@ import { join } from 'node:path';
 export async function exerciseNativeManagement(page, api, manifest, inventory, label = 'primary') {
     const evidence = { focus: {}, contrast: inventory.contrast, zoom: null, bearerRouted: false, exactJson: false, setup: false, owner: false, confirmation: false };
     const appOrigin = new URL(page.url()).origin; const origin = manifest.origins[label === 'primary' ? 0 : 1];
+    api.managementAudit.beginSetup(label);
     const role = api.scenario.user.role;
     api.scenario.user.role = 'owner'; api.scenario.management = createManagementFixture();
+    if (label === 'switched') api.scenario.management.counter += 100;
     api.scenario.household.grant = new Date(Date.now() + 300000).toISOString();
     try {
         await expect(page.getByRole('button', { name: 'User menu', exact: true })).toBeVisible();
+        await assertPrivateState(page, true);
         evidence.exactJson = await page.evaluate(() => {
             let text; JSON.parse('{"revision":9007199254740993}', (key, value, context) => { if (key === 'revision') text = context?.source; return value; }); return text === '9007199254740993';
         });
@@ -28,6 +32,8 @@ export async function exerciseNativeManagement(page, api, manifest, inventory, l
         await expect.poll(() => api.scenario.management.control.enabled).toBe(true);
         await page.goto(`${appOrigin}/settings/live-tv`);
         await page.getByLabel('Choose a household', { exact: true }).selectOption(managementIds.target);
+        await expect(page.getByLabel('Dispatcharr M3U URL', { exact: true })).toHaveValue('');
+        await expect(page.getByLabel('Dispatcharr XMLTV URL', { exact: true })).toHaveValue('');
         await page.getByLabel('Dispatcharr M3U URL', { exact: true }).fill('http://dispatcharr.invalid/playlist?native=private');
         await page.getByLabel('Dispatcharr XMLTV URL', { exact: true }).fill('http://dispatcharr.invalid/guide?native=private');
         await page.getByRole('button', { name: 'Create assignment', exact: true }).click();
@@ -61,6 +67,9 @@ export async function exerciseNativeManagement(page, api, manifest, inventory, l
         await page.getByRole('textbox', { name: 'Additional household Live TV ceiling', exact: true }).fill('2');
         await page.getByRole('button', { name: 'Save household ceiling', exact: true }).click();
         await expect.poll(() => api.scenario.management.assignments.get(api.scenario.user.id).owner_max_live_streams).toBe(2); evidence.owner = true;
+        await expect(page.getByRole('status').filter({ hasText: 'Change saved.' })).toBeVisible();
+        evidence.setupWrites = api.managementAudit.finishSetup(api.scenario.management);
+        evidence.householdReview = await exerciseHouseholdReview(page, api, label, evidence);
         const baseline = await page.evaluate(() => ({ width: innerWidth, dpr: devicePixelRatio }));
         await invokeNative(page, 'plugin:webview|set_webview_zoom', { label: 'main', value: 4 });
         await page.goto(`${appOrigin}/ar/settings/live-tv`);
@@ -73,9 +82,13 @@ export async function exerciseNativeManagement(page, api, manifest, inventory, l
         evidence.zoom = await page.evaluate(() => ({ width: innerWidth, dpr: devicePixelRatio, clientWidth: document.documentElement.clientWidth, scrollWidth: document.documentElement.scrollWidth }));
         expect(evidence.zoom.width).toBeLessThanOrEqual(320); expect(evidence.zoom.scrollWidth).toBeLessThanOrEqual(evidence.zoom.clientWidth + 1);
         expect(evidence.zoom.width).toBeCloseTo(baseline.width / 4, 0); expect(evidence.zoom.dpr / baseline.dpr).toBeCloseTo(4, 2);
+        api.managementAudit.check();
+        evidence.keyringWrites = api.managementAudit.keyringWrites;
+        expect(evidence.keyringWrites).toBeGreaterThan(0);
         const reads = api.transportRequests.filter((r) => r.origin === origin && (r.path.startsWith('/live-tv/') || r.path.startsWith('/household-management/live-tv')));
         expect(reads.length > 0 && reads.every((r) => r.authenticated && r.originAllowed)).toBe(true); evidence.bearerRouted = true;
     } catch (error) {
+        if (api.managementAudit.privateFailure) throw error;
         await page.screenshot({ path: join(manifest.directory, `management-${label}-failure.png`), fullPage: true }).catch(() => {});
         error.message += `; management alerts: ${JSON.stringify(await page.getByRole('alert').allTextContents())}`;
         throw error;
