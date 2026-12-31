@@ -29,21 +29,27 @@ The earlier profile exercise revokes proof, so [server switching](../../clients/
 
 [API observation](../../clients/web/tests/native/qualification-api.mjs) checks attempts before fixture handling. Every relevant request must target the selected fixture origin with the corresponding current bearer. A reconnect with the preceding credential on the same origin's event stream may reach the normal 401 response. A retired credential never authorizes management. Count eight successful setup operations in order on each origin. During review any attempted management write fails the run, even if it never reaches a successful receipt.
 
-The [Tauri IPC transport](https://v2.tauri.app/concept/inter-process-communication/) also carries the legitimate keyring command. The audit verifies its [runtime-generated URL](https://v2.tauri.app/reference/javascript/api/namespacecore/), POST method, exact payload fields, selected origin and current token. Draft markers are forbidden on requests. Check URL, history state, cookies, DOM values and both web storage areas for carryover. Compare credentials as booleans and suppress failure screenshots while private drafts could be visible. [Audit tests](../../clients/web/tests/unit/native-management-audit.test.ts) exercise wrong-server traffic, mismatched credentials, duplicate holds, unrelated failures, teardown and redaction.
+The [Tauri IPC transport](https://v2.tauri.app/concept/inter-process-communication/) also carries the legitimate keyring command. When the engine exposes a write, the audit verifies its [runtime-generated URL](https://v2.tauri.app/reference/javascript/api/namespacecore/), POST method, exact payload fields, selected origin and current token. Draft markers are forbidden on requests. Check URL, history state, cookies, DOM values and both web storage areas for carryover. Compare credentials as booleans and suppress failure screenshots while private drafts could be visible. [Audit tests](../../clients/web/tests/unit/native-management-audit.test.ts) exercise wrong-server traffic, mismatched credentials, duplicate holds, unrelated failures, teardown and redaction.
 
 ## Local results
 
-Five fresh identities were built on Windows. Three early runs caught test assumptions. The first treated the prior same-server SSE credential as foreign during rotation. The second tried to edit after a profile change had locked management. The fourth counted a legitimate local keyring command as an outbound credential. Preserve those distinctions in the harness. The third run passed the review flows and the fifth passed with the stricter abort and keyring assertions. Each launch used a new manifest, native executable identity, origins and isolated WebView2 data. No extra retry or timeout was added.
+Six fresh identities were built on Windows. Three early runs caught test assumptions. The first treated the prior same-server SSE credential as foreign during rotation. The second tried to edit after a profile change had locked management. The fourth counted a legitimate local keyring command as an outbound credential. Preserve those distinctions in the harness. The third run passed the review flows and the fifth and sixth passed with stricter abort and keyring checks. Each launch used a new manifest, native executable identity, origins and isolated WebView2 data. No extra retry or timeout was added.
 
-The final WebView2 159.0.4402.78 run took 67.1 seconds. All 18 groups passed with 52 captures, two cleared fixture credentials, zero page or transport errors and verified process teardown. Both household selectors had visible, fully exposed keyboard focus. Each RTL surface at 400% zoom measured 320 CSS pixels with equal client and scroll widths of 316 pixels.
+The final WebView2 159.0.4402.78 run took 79.7 seconds. All 18 groups passed with 52 captures, two cleared fixture credentials, zero page or transport errors and verified process teardown. Both household selectors had visible, fully exposed keyboard focus. Each RTL surface at 400% zoom measured 320 CSS pixels with equal client and scroll widths of 316 pixels.
 
 | Review interval | Audited reads including context | Management writes | Held status |
 | --- | ---: | ---: | --- |
 | Primary | 29 | 0 | Delivered during review |
-| Leaving for server settings | 7 | 0 | Aborted on navigation |
+| Leaving for server settings | 10 | 0 | Aborted on navigation |
 | Switched | 29 | 0 | Delivered during review |
 
-Each fixture separately accepted eight expected setup operations. The audit observed three keyring writes by the end of each server's management group. The primary switch required another fresh proof afterward. No cross-origin credential, submitted draft or unexpected write was observed. The final run's retained JSON and log files contained no synthetic draft, handoff, password or bearer markers. The static and Node web builds passed, Svelte reported zero diagnostics, and 37 Node tests plus 593 Vitest cases passed.
+Each fixture separately accepted eight expected setup operations. The audit observed three keyring writes by the end of each server's management group. The primary switch required another fresh proof afterward. No cross-origin credential, submitted draft or unexpected write was observed. The final run's retained JSON and log files contained no synthetic draft, handoff, password or bearer markers. The static and Node web builds passed, Svelte reported zero diagnostics, and 37 Node tests plus 594 Vitest cases passed.
+
+## Hosted verification
+
+The [first Windows job](https://github.com/cloudbyday90/Duskcue/actions/runs/53009058903/job/164133998885) exercised WebView2 131.0.2903.86. The native keyring rotated but the browser observer saw zero keyring POSTs. Requiring a positive request count made the test depend on IPC visibility. Read both slots through the native bridge immediately before and after each management group. Require the selected credential and either an empty second slot before switching or the distinct, correctly scoped pair afterward. Keep exact checks on every visible IPC write and report its count separately. The sixth local launch passed all four slot comparisons. The reason for the visibility difference remains unproven.
+
+The [initial Android packaging job](https://github.com/cloudbyday90/Duskcue/actions/runs/53009058989/job/164133998582) failed reading the downloaded API 36 system image before app launch. This provides no Android playback result.
 
 ## Remaining risks
 

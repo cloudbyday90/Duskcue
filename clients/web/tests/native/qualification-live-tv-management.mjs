@@ -14,7 +14,9 @@ import { join } from 'node:path';
 export async function exerciseNativeManagement(page, api, manifest, inventory, label = 'primary') {
     const evidence = { focus: {}, contrast: inventory.contrast, zoom: null, bearerRouted: false, exactJson: false, setup: false, owner: false, confirmation: false };
     const appOrigin = new URL(page.url()).origin; const origin = manifest.origins[label === 'primary' ? 0 : 1];
+    const readSlot = (server_origin) => invokeNative(page, 'read_session_token', { req: { server_origin } });
     api.managementAudit.beginSetup(label);
+    evidence.keyringBefore = await api.managementAudit.verifyKeyring(readSlot);
     const role = api.scenario.user.role;
     api.scenario.user.role = 'owner'; api.scenario.management = createManagementFixture();
     if (label === 'switched') api.scenario.management.counter += 100;
@@ -83,8 +85,8 @@ export async function exerciseNativeManagement(page, api, manifest, inventory, l
         expect(evidence.zoom.width).toBeLessThanOrEqual(320); expect(evidence.zoom.scrollWidth).toBeLessThanOrEqual(evidence.zoom.clientWidth + 1);
         expect(evidence.zoom.width).toBeCloseTo(baseline.width / 4, 0); expect(evidence.zoom.dpr / baseline.dpr).toBeCloseTo(4, 2);
         api.managementAudit.check();
-        evidence.keyringWrites = api.managementAudit.keyringWrites;
-        expect(evidence.keyringWrites).toBeGreaterThan(0);
+        evidence.keyringAfter = await api.managementAudit.verifyKeyring(readSlot);
+        evidence.observedKeyringWrites = api.managementAudit.keyringWrites;
         const reads = api.transportRequests.filter((r) => r.origin === origin && (r.path.startsWith('/live-tv/') || r.path.startsWith('/household-management/live-tv')));
         expect(reads.length > 0 && reads.every((r) => r.authenticated && r.originAllowed)).toBe(true); evidence.bearerRouted = true;
     } catch (error) {

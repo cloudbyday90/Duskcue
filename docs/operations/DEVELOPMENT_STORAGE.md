@@ -1,5 +1,13 @@
 # Development storage maintenance
 
+## December 31 Live TV Phase 8O maintenance
+
+[Native management qualification](../design/LIVE_TV_NATIVE_REVIEW.md) produced 21 local guard receipts. Eighteen passed. Three isolated launches exposed incorrect audit or fixture assumptions. The final run passed all 18 groups. No guard stopped for memory and the largest process-tree private memory sample was 1.95 GiB.
+
+Cleanup verified all six generated identities, process and listener shutdown, keyring clearance for each used origin, and fixture-only connection records. The fourth run repeated the same credential classification error after its observation drain. Its separate process cleanup passed. Only the six matching WebView2 data directories and their isolated connection settings were removed. The 1,315 disposable files totaled 56,479,995 bytes. Manifests, results, process logs and diagnostic captures remain available (257 files, 23,172,722 bytes), alongside compact local inventories and guard evidence. The current executable and reusable build caches remain.
+
+Free space changed from 1,205.10 to 1,203.23 GiB across the host including build activity. Counts remained 16 containers, 26 Duskcue image references and two Duskcue volumes. No application instance, installed browser profile, service, Docker object or remote artifact was removed.
+
 ## December 31 Live TV Phase 8N maintenance
 
 [Household selection and dialog qualification](../design/LIVE_TV_DIALOG_LIFECYCLE.md) used twelve local guarded runs. Eight completed successfully. Four recorded the two initial regressions, a navigation readiness failure, intermittent draft loss and the controlled late-status reproduction. All twelve have completion receipts. No memory guard fired. Peak process-tree private memory reached 2.64 GiB.

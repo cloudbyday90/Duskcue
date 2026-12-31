@@ -46,7 +46,15 @@ describe('native management audit', () => {
         expect(() => audit.check()).toThrow('wrong server');
     });
 
-    it('rejects primary traffic after a verified switch', () => {
+    it('checks both native slots independently of IPC visibility and refuses a stale secondary slot', async () => {
+        const { audit } = fixture();
+        expect(audit.keyringWrites).toBe(0);
+        await expect(audit.verifyKeyring(async (origin) => origin === origins[0] ? 'first' : null)).resolves.toBe(true);
+        await expect(audit.verifyKeyring(async () => 'first')).rejects.toThrow('native keyring slot');
+        await expect(audit.verifyKeyring(async () => null)).rejects.toThrow('native keyring slot');
+    });
+
+    it('rejects primary traffic after a verified switch', async () => {
         const { audit } = fixture();
         audit.beginSetup('primary');
         const assignment = `/live-tv/households/${managementIds.target}/assignment`;
@@ -64,6 +72,8 @@ describe('native management audit', () => {
         for (const [method, path] of changes) expect(audit.inspect(request(path, 0, method), auth())).toBe(true);
         expect(audit.finishSetup({ writes: changes.map(([, , operation]) => ({ operation })) })).toBe(8);
         audit.switchServer();
+        await expect(audit.verifyKeyring(async (origin) => origin === origins[0] ? 'first' : 'second')).resolves.toBe(true);
+        await expect(audit.verifyKeyring(async () => 'second')).rejects.toThrow('native keyring slot');
         expect(audit.inspect(request(status, 1), auth('second'))).toBe(true);
         expect(audit.inspect(request(), auth())).toBe(false);
         expect(() => audit.check()).toThrow('wrong server');

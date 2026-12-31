@@ -85,6 +85,16 @@ export function createManagementAudit(origins, tokens, keyringUrl) {
         return true;
     }
 
+    async function verifyKeyring(read) {
+        check();
+        const expected = [tokens.get(origins[0]), selected ? tokens.get(origins[1]) : null];
+        if (!expected[0] || (selected && !expected[1]) || expected[0] === expected[1]) throw new Error('Invalid fixture credential scope');
+        for (const [index, origin] of origins.entries()) {
+            if (await read(origin) !== expected[index]) throw new Error('Unexpected credential in native keyring slot');
+        }
+        return true;
+    }
+
     function beginSetup(label) {
         check();
         if (setup || writes || label !== (selected ? 'switched' : 'primary')) throw new Error('Unexpected native management setup');
@@ -130,7 +140,7 @@ export function createManagementAudit(origins, tokens, keyringUrl) {
 
     return {
         retire(origin) { retired.set(origin, tokens.get(origin)); },
-        check, observe, inspect, beginSetup, finishSetup, switchServer, holdStatus,
+        check, observe, inspect, verifyKeyring, beginSetup, finishSetup, switchServer, holdStatus,
         get keyringWrites() { return keyringWrites[selected]; },
         get reads() { return reads; },
         waitForStatus(request, path) {
