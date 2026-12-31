@@ -1,5 +1,13 @@
 # Shared playback admission
 
+## Windows database ownership on December 31, 2026
+
+[Phase 8L](../ci/WINDOWS_PLAYBACK_RELIABILITY.md) qualified the following changes in `df4b7e0`.
+
+* Each admission transaction starts with a discard-on-drop lease. PostgreSQL sets transaction-local deadlines and an optional fixed diagnostic label together. Only acknowledged COMMIT returns a reusable connection. Even an acknowledged rollback after an error discards it. A missing acknowledgment still requires reconciliation.
+* Acquire the reservation row lock before sampling its database clock. Keep the final authoritative receipt read after checking permissions and applying any renewal. Bound VOD rechecks resolve binding, policy and the existing mode-permission function together. Profile and library access are read in a single snapshot. Authority remains fresh for every monitor, renewal and use.
+* Pool or lock failure cannot renew a viewer. A failed monitor retires it and release still requires confirmed cleanup. The client may see temporary unavailability during a check or forbidden access to the retired output. Avoid blind replay. The [timing evidence](../ci/WINDOWS_PLAYBACK_RELIABILITY.md#windows-timing-evidence) includes both directed and spontaneous refusals.
+
 ## Receipt timestamps on December 27, 2026
 
 The [Android ambient renewal test](ANDROID_AMBIENT_RENEWAL_RECOVERY.md) exposed an inconsistent interval. The ledger sampled the time before permission checks, then set the deadline from a later database clock reading. Including the checks in the advertised interval could yield more than sixty seconds on both Start and renewal.

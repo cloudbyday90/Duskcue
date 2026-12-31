@@ -85,6 +85,8 @@ Verified both Linux archive lengths and SHA-256 digests, the commit and input id
 
 ## Windows playback attempts
 
+[Phase 8L follow-up](../ci/WINDOWS_PLAYBACK_RELIABILITY.md) reproduced a household lock timeout, monitor cancellation with time remaining and subsequent HTTP 403 on Windows. The original seven attempts below retain their own evidence and attribution limits.
+
 All attempts used the source digest above, PostgreSQL 18, FFmpeg 8.1.2 and the unchanged memory, database and shutdown limits. Each failed attempt is recorded separately.
 
 | Run prefix | Observation | Database cleanup |

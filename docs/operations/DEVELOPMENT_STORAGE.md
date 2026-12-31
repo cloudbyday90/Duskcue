@@ -1,5 +1,11 @@
 # Development storage maintenance
 
+## December 31 playback Phase 8L maintenance
+
+[Windows playback reliability](../ci/WINDOWS_PLAYBACK_RELIABILITY.md) used 13 guarded runs. Eleven succeeded. The unchanged baseline failed an uncontended pruning assumption and the first candidate reproduced premature retirement. All guards finished with zero memory stops. Peak observed process-tree private memory was 7.76 GiB. All five registered PostgreSQL containers were absent by exact name. No workflow marker remained.
+
+Verified the four generated source directories against their run IDs, result receipts, ignored paths, exact file inventories and media checksums. FFprobe verified matching packet evidence. The shell blocked permanent removal. Sent only those 28 fixture files in four directories (5,153,432 logical bytes) to the Windows Recycle Bin. Verified absence from the workspace and preserved the logs and manifests, including both failed attempts. This is reversible cleanup and does not claim host disk recovery. Kept reusable compiler output, source media inputs, Docker images, volumes and other projects intact.
+
 ## December 31 Rust Phase 8K maintenance
 
 The [timestamp assessment](../security/TEMPORAL_COMPATIBILITY.md) used 18 guarded runs. All finished successfully without a memory stop. Peak Windows process-tree private memory was 7.20 GiB. The four registered PostgreSQL 18 fixtures were absent by exact name after teardown. No active workflow marker remained.

@@ -6,7 +6,7 @@ The [chrono assessment](TEMPORAL_COMPATIBILITY.md) at `6b24909` reduced the root
 
 Revisit the root lock when serde_with can resolve without chrono across Tauri and WebAuthn, or a compatible upstream change removes those paths. Check croner with defaults disabled and only Jiff enabled. A future migration must reproduce the [wire, date, database and UTC schedule results](TEMPORAL_COMPATIBILITY.md#measurements-and-migration-path) before removing the production chrono paths. Keep the [desktop D-Bus gates](DESKTOP_DBUS_COMPATIBILITY.md) independent. Recheck both paths on dependency updates.
 
-Meanwhile, prioritize the [Windows playback reliability work](TEXT_OVERLAY_RENDERING.md#windows-playback-attempts). Collect one correlated timeline per failed command, configuration change or retirement. Include pool waits, PostgreSQL lock waits, readiness and lease decisions and host CPU pressure. Redact credentials and playback payloads. Require repeatable evidence under the existing guards before attributing a cause or changing behavior.
+The intervening [Windows reliability investigation](../ci/WINDOWS_PLAYBACK_RELIABILITY.md) at `df4b7e0` reproduced the monitor and lock failure sequence and completed two full guarded passes without a dependency change. Keep the graph criteria above in force. Track the separate [browser dialog timing finding](TEMPORAL_COMPATIBILITY.md) independently.
 
 ## Phase 8J dependency results and Phase 8K recommendation
 
