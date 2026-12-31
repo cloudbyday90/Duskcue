@@ -190,6 +190,24 @@ fn malformed_xml_and_external_resources_are_refused_without_resolution() {
 }
 
 #[test]
+fn temporal_xmltv_offsets_keep_repeated_times_distinct() {
+    for (raw, utc) in [
+        ("20260308015959 -0500", "2026-03-08T06:59:59Z"),
+        ("20260308030000 -0400", "2026-03-08T07:00:00Z"),
+        ("20261101013000 -0400", "2026-11-01T05:30:00Z"),
+        ("20261101013000 -0500", "2026-11-01T06:30:00Z"),
+        ("20261101013000", "2026-11-01T01:30:00Z"),
+        ("20260101001500 +0545", "2025-12-31T18:30:00Z"),
+    ] {
+        assert_eq!(
+            time::instant(Some(raw)),
+            Some(utc.parse().unwrap()),
+            "{raw}"
+        );
+    }
+}
+
+#[test]
 fn uncertainty_is_preserved_and_exact_duplicates_do_not_overlap() {
     assert_eq!(
         time::instant(Some("20261025120000")),

@@ -581,13 +581,13 @@ The [SVG renderer](../../server/src/services/overlays/svg.rs) separates [input a
 ### Dependency Flow
 
 ```
-clients/desktop/src-tauri  →  crates/types
-server                     →  sqlx, rusqlite, platform-specific dependencies
-crates/db                  →  crates/types, sqlx
-crates/types               →  serde, uuid, chrono (no sqlx dependency)
+clients/desktop/src-tauri  →  Tauri, reqwest, keyring, platform-specific dependencies
+server                     →  sqlx, chrono, croner, rusqlite, platform-specific dependencies
+crates/db                  →  no dependencies
+crates/types               →  no dependencies
 ```
 
-`crates/types` and `crates/db` are workspace members reserved for shared code. Their current library entry points are empty. The [Phase 7 server cleanup](../ci/RUST_SERVER_QUALITY.md) removed the unused direct server edges. Existing desktop dependencies and Docker workspace inputs stay intact.
+`crates/types` and `crates/db` are workspace members reserved for shared code. Their current library entry points are empty. The [Phase 7 server cleanup](../ci/RUST_SERVER_QUALITY.md) removed the unused direct server edges. [Phase 8K](../security/TEMPORAL_COMPATIBILITY.md) removed the empty libraries' direct and indirect chrono paths. Add dependencies as shared implementations require them. Keep both workspace members in Docker build inputs.
 
 ## Rust Server Module Conventions
 

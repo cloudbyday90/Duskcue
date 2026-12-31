@@ -38,3 +38,6 @@ pub mod system;
 pub mod trakt;
 pub mod tv;
 pub mod users;
+
+#[cfg(test)]
+mod temporal_tests;
