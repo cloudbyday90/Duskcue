@@ -1,5 +1,11 @@
 # Development storage maintenance
 
+## December 31 event credential rotation, Phase 8P
+
+[Credential rotation](../design/EVENT_CREDENTIAL_ROTATION.md) used 14 guarded operations. Thirteen passed and the first type check caught two test errors. Both subsequent checks passed. Peak sampled process-tree private memory was 1.97 GiB with zero memory stops.
+
+After verifying ownership, process exit, listener closure and keyring clearance, cleanup removed three generated WebView2 profiles and their fixture connection files (689 files, 31,377,313 bytes) plus two Playwright outputs (7,099 bytes). The 177 retained native evidence files total 17,404,143 bytes. The web and native builds, guard receipts, logs and inventories remain. Host-wide free space changed from 1,202.75 to 1,200.85 GiB including unrelated activity. Container count changed from 16 to 20. Duskcue image references remained at 26 and volumes at two. No Docker object, service, installed profile or application data was changed by this cleanup.
+
 ## December 31 Live TV Phase 8O maintenance
 
 [Native management qualification](../design/LIVE_TV_NATIVE_REVIEW.md) produced 21 local guard receipts. Eighteen passed. Three isolated launches exposed incorrect audit or fixture assumptions. The final run passed all 18 groups. No guard stopped for memory and the largest process-tree private memory sample was 1.95 GiB.

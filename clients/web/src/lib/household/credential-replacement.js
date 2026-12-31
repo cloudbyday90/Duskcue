@@ -14,8 +14,11 @@ export function createCredentialReplacement({ begin, current, persist, readConte
             if (pending) return Promise.reject(new Error('Credential replacement is busy'));
             const lease = begin(expected);
             const work = (async () => {
+                let received = false;
                 try {
-                    const proof = ownerProof(await submit(), expected);
+                    const response = await submit();
+                    received = true;
+                    const proof = ownerProof(response, expected);
                     if (!current(lease)) throw new DOMException('Session changed', 'AbortError');
                     if (expected.transport === 'bearer') await persist(proof.session_token, lease.origin, () => current(lease));
                     if (!current(lease)) throw new DOMException('Session changed', 'AbortError');
@@ -25,7 +28,7 @@ export function createCredentialReplacement({ begin, current, persist, readConte
                     publish(actual);
                     return actual;
                 } catch (error) {
-                    if (current(lease)) await failed(error, lease);
+                    if (current(lease)) await failed(error, lease, received);
                     throw error;
                 } finally { announce(lease.origin); }
             })();

@@ -1,5 +1,9 @@
 # Household management client
 
+## Phase 8P · Event-stream ownership during proof
+
+[Event credential rotation](EVENT_CREDENTIAL_ROTATION.md) uses the retained proof outcome to gate the shell connection. A submitted proof closes the previous stream before dispatch. Native persistence and the authoritative session read finish before a successful proof permits reconnection. Failed adoption keeps the connection closed pending verified recovery. A refused password leaves viewing available. No additional proof request is sent.
+
 ## Subsequent management integration - October 26, 2026
 
 The subsequent [Live TV management client](IPTV_MANAGEMENT_CLIENT.md) reuses this unlock/enrollment screen for three separate administrator/owner/operator settings surfaces. One retained management-command slot coordinates with the existing credential-adoption owner; unlock never resumes a mutation automatically. This document retains the original owner-security client contract and qualified source; the later authority owns the additional forms, binding integration and regression evidence.

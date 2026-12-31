@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
+import { observeOwnerStream } from './qualification-event-rotation.mjs';
 import { expect } from '@playwright/test';
 import { leavePrimaryManagement, assertPrivateState } from './qualification-management-review.mjs';
 import { invokeNative } from './qualification-api.mjs';
@@ -65,6 +66,7 @@ export async function exerciseServerSwitch(page, manifest, api, health) {
     api.scenario.user.role = 'owner';
     const marker = `native-switch-${Date.now()}`;
     let managementExit;
+    let ownerStream;
     let originalEvents;
     try {
         const previous = api.tokens.get(manifest.origins[0]);
@@ -72,8 +74,10 @@ export async function exerciseServerSwitch(page, manifest, api, health) {
         await page.goto(new URL('/settings/household', page.url()).href);
         await expect(page.getByRole('status').filter({ hasText: 'Management is locked' })).toBeVisible();
         await page.locator('#owner-password').fill(api.scenario.household.password);
-        await page.getByRole('button', { name: 'Verify owner password', exact: true }).click();
-        await expect(page.getByRole('status').filter({ hasText: 'Management verified for this session' })).toBeVisible();
+        ownerStream = await observeOwnerStream(page, api, manifest.origins[0], async () => {
+            await page.getByRole('button', { name: 'Verify owner password', exact: true }).click();
+            await expect(page.getByRole('status').filter({ hasText: 'Management verified for this session' })).toBeVisible();
+        });
         const current = await invokeNative(page, 'read_session_token', { req: { server_origin: manifest.origins[0] } });
         expect(current !== previous && current === api.tokens.get(manifest.origins[0])).toBe(true);
         await page.goto(new URL('/settings/live-tv', page.url()).href);
@@ -114,7 +118,7 @@ export async function exerciseServerSwitch(page, manifest, api, health) {
     await page.getByRole('link', { name: 'Home', exact: true }).first().click();
     await expect(page.getByRole('heading', { name: 'Continue watching', exact: true })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.dataset.nativeSwitchDocument)).toBe(marker);
-    return { managementExit, selectedSecondOrigin: true, originalCredentialRetained: true, newCredentialScoped: true, sameDocumentSwitch: true, originalSseRequestAborted: true, newSseRequestPending: true, newServerDefaultsAndDeviceQualityIsolated: true, documentMarker: marker };
+    return { managementExit, ownerStream, selectedSecondOrigin: true, originalCredentialRetained: true, newCredentialScoped: true, sameDocumentSwitch: true, originalSseRequestAborted: true, newSseRequestPending: true, newServerDefaultsAndDeviceQualityIsolated: true, documentMarker: marker };
 }
 
 export async function clearFixtureCredentials(page, manifest, api) {

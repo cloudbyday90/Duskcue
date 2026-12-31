@@ -10,6 +10,7 @@ import { expect } from '@playwright/test';
 import { prepareQualification, readQualification } from './qualification-config.mjs';
 import { launchQualification, startHealthFixtures, stopQualification } from './qualification-runtime.mjs';
 import { installQualificationApi } from './qualification-api.mjs';
+import { exerciseUncertainAdoption } from './qualification-event-settlement.mjs';
 import { assertNativeIsolation, clearFixtureCredentials, exerciseConnection, exerciseServerSwitch } from './qualification-connection.mjs';
 import { exerciseNativeHls, exerciseNativePlayback, exercisePreferences, releaseNativePlaybackForCleanup } from './qualification-playback.mjs';
 import { exerciseNativeNavigation } from './qualification-navigation.mjs';
@@ -66,6 +67,7 @@ if (process.argv[2] === '--prepare') {
         result.checks.liveTvSwitched = await exerciseNativeLiveTv(page, api, manifest, uiEvidence, 'switched');
         result.checks.householdSwitched = await exerciseNativeHousehold(page, api, manifest, uiEvidence, 'switched');
         result.checks.managementSwitched = await exerciseNativeManagement(page, api, manifest, uiEvidence, 'switched');
+        result.checks.uncertainAdoption = await exerciseUncertainAdoption(page, api, manifest);
         api.managementAudit.check();
         expect(api.scenario.unhandledRequests).toEqual([]);
         expect(api.transportErrors).toEqual([]);

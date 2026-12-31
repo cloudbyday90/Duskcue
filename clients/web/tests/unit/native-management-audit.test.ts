@@ -87,13 +87,14 @@ describe('native management audit', () => {
         }
     });
 
-    it('allows the event fixture to reject only its own previous credential after rotation', () => {
+    it('rejects even the preceding same-server bearer after rotation', () => {
         const { audit, tokens } = fixture();
-        audit.retire(origins[0]);
         tokens.set(origins[0], 'rotated');
-        expect(audit.inspect(request('/events'), auth())).toBe(true);
+        expect(audit.inspect(request('/events'), auth())).toBe(false);
+        expect(audit.inspect(request('/events'), auth('rotated'))).toBe(true);
+        expect(audit.inspect(request('/events'), {})).toBe(false);
+        expect(audit.inspect(request('/events', 0, 'POST'), auth('rotated'))).toBe(false);
         expect(audit.inspect(request(), auth('rotated'))).toBe(true);
-        audit.check();
         expect(audit.inspect(request(), auth())).toBe(false);
         expect(audit.inspect(request('/events'), auth('second'))).toBe(false);
         expect(() => audit.check()).toThrow('foreign credential');

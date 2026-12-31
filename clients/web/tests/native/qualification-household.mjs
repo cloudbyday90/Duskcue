@@ -3,6 +3,7 @@
  * Copyright (C) 2026-2026 Duskcue Contributors
  * Licensed under AGPL-3.0. See LICENSE for details.
  */
+import { observeOwnerStream } from './qualification-event-rotation.mjs';
 import { expect } from '@playwright/test';
 import { invokeNative } from './qualification-api.mjs';
 import { keyboardReach } from './qualification-focus.mjs';
@@ -24,8 +25,10 @@ export async function exerciseNativeHousehold(page, api, manifest, inventory, la
     await keyboardReach(page, handoff, `household-${label}-handoff`, evidence);
     await handoff.fill(api.scenario.household.handoff);
     await page.locator('#owner-enrollment-password').fill(api.scenario.household.password);
-    await page.getByRole('button', { name: 'Enable owner protection', exact: true }).click();
-    await expect(page.getByRole('status').filter({ hasText: 'Management verified for this session' })).toBeVisible();
+    evidence.enrollment = await observeOwnerStream(page, api, origin, async () => {
+        await page.getByRole('button', { name: 'Enable owner protection', exact: true }).click();
+        await expect(page.getByRole('status').filter({ hasText: 'Management verified for this session' })).toBeVisible();
+    });
     const saved = await invokeNative(page, 'read_session_token', { req: { server_origin: origin } });
     expect(saved === api.tokens.get(origin) && saved !== before).toBe(true);
     evidence.rotatedKeyring = true;
@@ -36,8 +39,10 @@ export async function exerciseNativeHousehold(page, api, manifest, inventory, la
     await page.getByRole('button', { name: 'Lock management', exact: true }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Management is locked' })).toBeVisible();
     await page.locator('#owner-password').fill('incorrect-owner-password');
-    await page.getByRole('button', { name: 'Verify owner password', exact: true }).click();
-    await expect(page.getByRole('alert')).toContainText('viewing session has not been signed out');
+    evidence.refusal = await observeOwnerStream(page, api, origin, async () => {
+        await page.getByRole('button', { name: 'Verify owner password', exact: true }).click();
+        await expect(page.getByRole('alert')).toContainText('viewing session has not been signed out');
+    }, true);
     await expect(page.getByRole('button', { name: 'User menu', exact: true })).toBeVisible();
     expect(await invokeNative(page, 'read_session_token', { req: { server_origin: origin } }) === saved).toBe(true);
     evidence.badProofPreservesViewing = true;
@@ -54,8 +59,10 @@ export async function exerciseNativeHousehold(page, api, manifest, inventory, la
         await password.fill(api.scenario.household.password);
         await keyboardReach(page, page.getByRole('button', { name: 'Verify owner password', exact: true }), `household-${label}-400-submit`, evidence);
         await captureNativeArtifact(page, manifest, inventory, `native-household-${label}-400-rtl`, false);
-        await page.keyboard.press('Enter');
-        await expect(page.getByRole('status').filter({ hasText: 'Management verified for this session' })).toBeVisible();
+        evidence.unlock = await observeOwnerStream(page, api, origin, async () => {
+            await page.keyboard.press('Enter');
+            await expect(page.getByRole('status').filter({ hasText: 'Management verified for this session' })).toBeVisible();
+        });
         evidence.zoom = await page.evaluate(() => ({ width: innerWidth, dpr: devicePixelRatio, clientWidth: document.documentElement.clientWidth, scrollWidth: document.documentElement.scrollWidth }));
         expect(evidence.zoom.width).toBeLessThanOrEqual(320);
         expect(evidence.zoom.scrollWidth).toBeLessThanOrEqual(evidence.zoom.clientWidth + 1);

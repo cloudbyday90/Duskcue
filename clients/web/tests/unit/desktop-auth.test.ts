@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { get } from 'svelte/store';
+import { bindSessionEvents } from '../../src/lib/events/session.js';
+import { fixtureSessionContext } from '../fixtures/household.js';
+import { createApiScenario } from '../fixtures/api.js';
 
 const mocks = vi.hoisted(() => ({
     scope: { isDesktop: true, server: { origin: 'https://first.invalid:48027' }, hasToken: true },
@@ -300,6 +303,82 @@ describe('shared auth desktop persistence', () => {
         auth.resetForServerSelection();
         expect(get(auth)).toMatchObject({ isAuthenticated: false, user: null, loading: false });
         expect(values.has(cacheKey)).toBe(true);
+        expect(mocks.clear).not.toHaveBeenCalled();
+    });
+});
+
+async function readyStream() {
+    const scenario = createApiScenario();
+    const before = fixtureSessionContext(scenario, 'bearer');
+    scenario.household.revision = '1';
+    const context = fixtureSessionContext(scenario, 'bearer');
+    const proof = { context, session_token: 'x'.repeat(48), expires_at: new Date(Date.now() + 300_000).toISOString() };
+    values.set(cacheKey, JSON.stringify(scenario.user));
+    mocks.sessions.mockResolvedValueOnce(before).mockResolvedValue(context);
+    const { auth } = await import('../../src/lib/stores/auth.js');
+    auth.init();
+    expect(await auth.checkSession()).toBe(true);
+    const events = { connect: vi.fn(), disconnect: vi.fn() };
+    const stop = bindSessionEvents(auth, events, before.user_id, before.profile_id);
+    expect(events.connect).toHaveBeenCalledOnce();
+    return { auth, events, before, proof, stop };
+}
+
+describe('native event stream during retained credential replacement', () => {
+    it('closes before dispatch and waits through storage and the authoritative read', async () => {
+        const { auth, events, before, proof, stop } = await readyStream();
+        const storage = deferred();
+        const verification = deferred();
+        mocks.persist.mockReturnValueOnce(storage.promise);
+        mocks.sessions.mockReturnValueOnce(verification.promise);
+        const pending = auth.replaceSession(async () => {
+            expect(events.disconnect).toHaveBeenCalledOnce();
+            return proof;
+        }, before);
+        await vi.waitFor(() => expect(mocks.persist).toHaveBeenCalledOnce());
+        expect(events.connect).toHaveBeenCalledOnce();
+        storage.resolve({});
+        await vi.waitFor(() => expect(mocks.sessions).toHaveBeenCalledTimes(2));
+        expect(events.connect).toHaveBeenCalledOnce();
+        verification.resolve(proof.context);
+        await pending;
+        await auth.checkSession({ revalidate: true });
+        auth.clearError();
+        expect(events.connect).toHaveBeenCalledTimes(2);
+        expect(events.disconnect).toHaveBeenCalledOnce();
+        stop();
+        expect(events.disconnect).toHaveBeenCalledTimes(2);
+    });
+
+    it.each(['storage', 'verification'])('stays disconnected after a failed %s even with a refusal-shaped error', async (kind) => {
+        const { auth, events, before, proof, stop } = await readyStream();
+        const failure = Object.assign(new Error('unconfirmed'), { title: 'OWNER_002' });
+        const clearing = deferred();
+        mocks.clear.mockReturnValueOnce(clearing.promise);
+        (kind === 'storage' ? mocks.persist : mocks.sessions).mockRejectedValueOnce(failure);
+        const pending = auth.replaceSession(async () => proof, before);
+        await vi.waitFor(() => expect(mocks.clear).toHaveBeenCalledOnce());
+        expect(events.disconnect).toHaveBeenCalledOnce();
+        clearing.resolve({});
+        await expect(pending).rejects.toBe(failure);
+        expect(get(auth).isAuthenticated).toBe(false);
+        expect(events.connect).toHaveBeenCalledOnce();
+        stop();
+    });
+
+    it('cannot reconnect the retired server on late persistence', async () => {
+        const { auth, events, before, proof, stop } = await readyStream();
+        const storage = deferred();
+        mocks.persist.mockReturnValueOnce(storage.promise);
+        const pending = auth.replaceSession(async () => proof, before);
+        await vi.waitFor(() => expect(mocks.persist).toHaveBeenCalledOnce());
+        mocks.scope.server = { origin: 'https://second.invalid:48027' };
+        auth.resetForServerSelection();
+        stop();
+        storage.resolve({});
+        await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+        expect(events.connect).toHaveBeenCalledOnce();
+        expect(events.disconnect).toHaveBeenCalledOnce();
         expect(mocks.clear).not.toHaveBeenCalled();
     });
 });

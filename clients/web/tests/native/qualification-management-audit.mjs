@@ -16,7 +16,6 @@ function managementPath(path) {
 export function createManagementAudit(origins, tokens, keyringUrl) {
     if (!/^https?:\/\/ipc\.localhost\/write_session_token$/.test(keyringUrl)) throw new Error('Unexpected native keyring endpoint');
     const keyringWrites = [0, 0];
-    const retired = new Map();
     let selected = 0;
     let setup = false;
     let writes = 0;
@@ -41,11 +40,9 @@ export function createManagementAudit(origins, tokens, keyringUrl) {
         const bearer = headers.authorization;
         if (bearer?.startsWith('Bearer ')) {
             if (url.origin !== origins[selected]) return refuse('wrong server');
-            if (bearer !== `Bearer ${tokens.get(url.origin)}`) {
-                if (path === '/events' && retired.has(url.origin) && bearer === `Bearer ${retired.get(url.origin)}`) return true;
-                return refuse('foreign credential');
-            }
+            if (bearer !== `Bearer ${tokens.get(url.origin)}`) return refuse('foreign credential');
         }
+        if (path === '/events' && (!tokens.get(url.origin) || !bearer?.startsWith('Bearer ') || request.method() !== 'GET')) return refuse('invalid event request');
         if (!managementPath(path) && path !== '/auth/session-context' && path !== '/household-management/status') return true;
         if (url.origin !== origins[selected]) return refuse('wrong server');
         if (!tokens.get(url.origin) || bearer !== `Bearer ${tokens.get(url.origin)}`) return refuse('missing credential');
@@ -139,7 +136,6 @@ export function createManagementAudit(origins, tokens, keyringUrl) {
     }
 
     return {
-        retire(origin) { retired.set(origin, tokens.get(origin)); },
         check, observe, inspect, verifyKeyring, beginSetup, finishSetup, switchServer, holdStatus,
         get keyringWrites() { return keyringWrites[selected]; },
         get reads() { return reads; },
@@ -156,7 +152,6 @@ export function createManagementAudit(origins, tokens, keyringUrl) {
         },
         dispose() {
             held?.finish(true);
-            retired.clear();
         },
     };
 }

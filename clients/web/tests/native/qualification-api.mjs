@@ -22,6 +22,7 @@ export async function installQualificationApi(page, manifest) {
     const authRequests = [];
     const transportRequests = [];
     const transportErrors = [];
+    let heldVerification;
     const headerReads = new Set();
     let observing = true;
     const credentials = { username: 'tonight-native-fixture', password: randomUUID() };
@@ -60,12 +61,17 @@ export async function installQualificationApi(page, manifest) {
         const originAllowed = tokens.has(url.origin);
         if (!originAllowed) throw new Error(`The native client requested an unexpected API origin: ${url.origin}`);
         const json = (body, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+        if (heldVerification && method === 'GET' && path === '/auth/session-context' && url.origin === heldVerification.origin) {
+            const gate = heldVerification;
+            gate.count++;
+            await gate.pending;
+            return json({ status: 503, title: 'OWNER_006' }, 503);
+        }
         if (await events.handle(route)) return;
         if (await viewing.handle(route)) return;
         if (await handleManagementFixture(route, scenario, { authenticated: authorization === `Bearer ${tokens.get(url.origin)}`, transport: 'bearer' })) return;
         if (path === '/auth/session-context' || path.startsWith('/household-management/')) {
             await handleHouseholdFixture(route, scenario, { authenticated: authorization === `Bearer ${tokens.get(url.origin)}`, transport: 'bearer', rotateToken: () => {
-                managementAudit.retire(url.origin);
                 const token = `tonight-fixture-${randomUUID()}`; tokens.set(url.origin, token); return token;
             } });
             return;
@@ -86,7 +92,18 @@ export async function installQualificationApi(page, manifest) {
     return {
         scenario, credentials, tokens, authRequests, transportRequests, transportErrors, media, events, viewing, managementAudit,
         getPlayback: () => playback,
+        holdVerification(origin) {
+            if (heldVerification || !tokens.has(origin)) throw new Error('Invalid verification hold');
+            const { promise, resolve } = Promise.withResolvers();
+            const gate = { origin, pending: promise, count: 0, release() {
+                if (heldVerification === gate) heldVerification = null;
+                resolve();
+            } };
+            heldVerification = gate;
+            return gate;
+        },
         async disposeObservation() {
+            heldVerification?.release();
             managementAudit.dispose();
             observing = false;
             page.off('request', observedRequest);

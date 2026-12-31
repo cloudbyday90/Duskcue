@@ -60,6 +60,9 @@ The [browser job](https://github.com/cloudbyday90/Duskcue/actions/runs/530108932
 
 ## Remaining risks
 
+[Phase 8P](EVENT_CREDENTIAL_ROTATION.md) traced the same-origin rejections below to premature client dispatch. The current native audit rejects every previous bearer, including on the event route. The counts below describe the Phase 8O baseline.
+
+
 On each of the final local and hosted runs, the fixtures rejected five event-stream requests using a preceding same-server credential with HTTP 401. Three were on the primary and two on the switched server. Each final stream authenticated. In both request records, each rejection appears between the owner password request and the authenticated session-context request. The observations alone cannot distinguish an already dispatched request from a fresh connection attempt.
 
 Phase 8P should trace [credential replacement](../../clients/web/src/lib/household/credential-replacement.js), the [layout's connection effect](../../clients/web/src/routes/+layout.svelte) and [event transport](../../clients/web/src/lib/events/transport.js) with redacted ordering markers. Separate dispatch from arrival, test delayed adoption and failure, keep server switching isolated and require one current authenticated stream after success. Preserve rejection of revoked credentials, bounded backoff and the existing deadlines.

@@ -17,6 +17,7 @@
     import { auth, isAuthenticated, currentUser, userHasAnyCapability } from '#lib/stores/auth.js';
     import { notifications } from '#lib/stores/notifications.js';
     import { events } from '#lib/stores/events.js';
+    import { bindSessionEvents } from '#lib/events/session.js';
     import { player } from '#lib/stores/player.js';
     import { viewingPreferences } from '#lib/stores/viewing-preferences.js';
     import { navigationGuard } from '#lib/navigation/guard.js';
@@ -170,7 +171,6 @@
         await player.stop();
         invalidateProfileScopedRequests();
         viewingPreferences.invalidate();
-        events.disconnect();
         return true;
     }
 
@@ -232,15 +232,14 @@
         }
     });
 
+    const eventUserId = $derived($currentUser?.id);
+    const eventProfileId = $derived($currentUser?.active_profile_id);
     $effect(() => {
-        const credentialEpoch = $auth.credential_epoch;
-        if (!authChecked || desktopConnecting) return;
-        if ($isAuthenticated && profileScopeReady) {
-            events.connect();
-            return () => events.disconnect();
-        } else {
-            events.disconnect();
-        }
+        if (!authChecked || desktopConnecting || !profileScopeReady || profileScopeNavigating || switchingProfileId) return;
+        const userId = eventUserId;
+        const profileId = eventProfileId;
+        if (!userId || !profileId) return;
+        return untrack(() => bindSessionEvents(auth, events, userId, profileId));
     });
 
     $effect(() => {
@@ -337,7 +336,6 @@
             closeUserMenu();
             profileStatus = m.tonight_profile_changed();
             publishProfileScopeChange({ userId: $currentUser?.id, profileId: activeProfile.id });
-            events.connect();
             await goto(profileDestination);
             return true;
         } catch (err) {
@@ -442,7 +440,6 @@
         invalidateProfileScopedRequests();
         viewingPreferences.invalidate();
         player.reset({ preserveRelease });
-        events.disconnect();
         profileScopeRevision += 1;
     }
 

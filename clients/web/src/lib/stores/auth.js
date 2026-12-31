@@ -59,9 +59,10 @@ function createAuthStore() {
         error: null,
         credential_epoch: 0,
         credential_pending: false,
+        credential_uncertain: false,
     });
 
-    function set(value) { setState({ credential_epoch: 0, credential_pending: false, ...value }); }
+    function set(value) { setState({ credential_epoch: 0, credential_pending: false, credential_uncertain: false, ...value }); }
     function capture() {
         const user = get({ subscribe }).user;
         return { revision, origin: getDesktopSessionScope().server?.origin || globalThis.location?.origin, userId: user?.id, profileId: user?.active_profile_id, context: sessionContext };
@@ -76,7 +77,7 @@ function createAuthStore() {
         update((state) => {
             const user = { ...state.user, active_profile_id: context.profile_id, profile_selection_required: context.profile_selection_required };
             persistUser(user);
-            return { ...state, user, credential_epoch: (state.credential_epoch || 0) + 1 };
+            return { ...state, user, credential_epoch: (state.credential_epoch || 0) + 1, credential_uncertain: false };
         });
     }
     const replacement = createCredentialReplacement({
@@ -89,8 +90,10 @@ function createAuthStore() {
             return lease;
         },
         current, persist: persistDesktopSession, readContext: apiSessionContext, publish: publishContext,
-        async failed(error, lease) {
-            if (['OWNER_001', 'OWNER_002', 'OWNER_003', 'OWNER_004', 'OWNER_005', 'OWNER_007'].includes(error.title)) return;
+        async failed(error, lease, received) {
+            if (!received && ['OWNER_001', 'OWNER_002', 'OWNER_003', 'OWNER_004', 'OWNER_005'].includes(error?.title)) return;
+            update((state) => ({ ...state, credential_uncertain: true }));
+            if (!received && error?.title === 'OWNER_007') return;
             invalidateProfileScopedRequests();
             if (getDesktopSessionScope().isDesktop) {
                 try { await clearDesktopSession(lease.origin, () => current(lease)); } catch {}
@@ -164,6 +167,9 @@ function createAuthStore() {
             if (context.user_id !== lease.userId || context.profile_id !== lease.profileId || (sessionContext && sessionContext.session_id !== context.session_id)) throw new Error('Session context changed');
             if (sessionContext && sessionContext.context_id !== context.context_id) { revision += 1; invalidateProfileScopedRequests(); }
             sessionContext = context;
+            if (get({ subscribe }).credential_uncertain && !context.profile_selection_required) {
+                update((state) => ({ ...state, credential_uncertain: false }));
+            }
             return { context, lease: capture() };
         },
 
@@ -229,6 +235,7 @@ function createAuthStore() {
                     isAuthenticated: true,
                     loading: false,
                     error: null,
+                    credential_uncertain: false,
                     credential_epoch: (s.credential_epoch || 0) + (changed ? 1 : 0),
                 }));
                 if (revalidate && cached.id !== userId) {

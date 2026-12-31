@@ -120,7 +120,6 @@
     });
 
     onMount(() => {
-        events.connect();
         const offMigrationProgress = events.on('migration_progress', async (payload) => {
             if (!payload || payload.migration_source_id !== selectedMigrationId) return;
             progress = {
