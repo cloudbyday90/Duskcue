@@ -144,7 +144,7 @@
         const unregisterManagement = auth.registerManagementWork(() => managementCommands.pending);
         initializeShell();
         const stopProfileScopeSync = startProfileScopeSync(handleProfileScopeChange);
-        const stopSessionSync = watchSessionChanges(auth, () => getServerOrigin() || page.url.origin);
+        const stopSessionSync = watchSessionChanges(auth, () => getServerOrigin() || page.url.origin, startup.verification);
 
         return () => {
             mounted = false;

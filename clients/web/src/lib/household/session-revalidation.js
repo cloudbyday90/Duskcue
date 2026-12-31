@@ -6,7 +6,7 @@
 
 import { listenSessionChanges } from './session-sync.js';
 
-export function watchSessionChanges(auth, readOrigin) {
+export function watchSessionChanges(auth, readOrigin, startup = null) {
     let active = null;
     let draining = false;
     let paused = false;
@@ -49,7 +49,10 @@ export function watchSessionChanges(auth, readOrigin) {
         if (disposed || paused || local) return;
         const lease = auth.capture();
         const finish = auth.suspendForSessionNotice();
-        if (!finish) return;
+        if (!finish) {
+            startup?.invalidate();
+            return;
+        }
         const previous = active;
         active = { lease, finish, controller: new AbortController() };
         previous?.controller.abort();
@@ -69,6 +72,7 @@ export function watchSessionChanges(auth, readOrigin) {
     function hide() {
         if (paused || disposed) return;
         paused = true;
+        startup?.hide();
         retire();
         releaseHidden = auth.suspendForSessionNotice();
     }
@@ -77,6 +81,7 @@ export function watchSessionChanges(auth, readOrigin) {
         if (!paused || disposed) return;
         paused = false;
         stop = listenSessionChanges(readOrigin, refresh);
+        startup?.show();
         refresh();
         releaseHidden?.(false);
         releaseHidden = null;

@@ -11,7 +11,7 @@ function pending<T>() {
 const desktop = { isDesktop: true, server: { origin: 'http://127.0.0.1:48027' }, requiresServerSelection: false, hasToken: true };
 
 function harness(initializeSession: () => Promise<any>) {
-    const auth = { init: vi.fn(), checkSession: vi.fn(async () => true) };
+    const auth = { init: vi.fn(), capture: () => ({}), isCurrent: () => true, checkSession: vi.fn(async () => true) };
     const onChange = vi.fn((_state: any) => {});
     const readSetup = vi.fn(async () => ({ setup_required: false }));
     const startup = createShellStartup({ auth, onChange, initializeSession, sessionScope: () => desktop, readSetup });

@@ -9,6 +9,7 @@ import { promisify } from 'node:util';
 import { join } from 'node:path';
 import { test, expect } from '@playwright/test';
 import { observe, snapshot } from '../fixtures/event-observer';
+import { verifyDuringStartup } from './startup-peer';
 
 test('actual browser registration, signed unlock, operator recovery and replacement', async ({ page, context }) => {
     const fixture = JSON.parse(await readFile(process.env.DUSKCUE_OWNER_FIXTURE!, 'utf8'));
@@ -44,8 +45,10 @@ test('actual browser registration, signed unlock, operator recovery and replacem
         await cdp.send('WebAuthn.setResponseOverrideBits', { authenticatorId, isBogusSignature: false });
         await page.getByRole('button', { name: 'Check status', exact: true }).click();
         await expect(page.getByRole('button', { name: 'Verify owner passkey', exact: true })).toBeVisible();
-        await page.getByRole('button', { name: 'Verify owner passkey', exact: true }).click();
-        await expect(page.getByRole('status').filter({ hasText: 'Management verified for this session' })).toBeVisible();
+        await verifyDuringStartup(page, async () => {
+            await page.getByRole('button', { name: 'Verify owner passkey', exact: true }).click();
+            await expect(page.getByRole('status').filter({ hasText: 'Management verified for this session' })).toBeVisible();
+        });
         await page.screenshot({ path: test.info().outputPath('real-owner-passkey.png') });
         const operator = await promisify(execFile)(fixture.operator, ['--config', join(fixture.root, 'unused.toml'), 'owner-handoff', '--user', fixture.user.id], {
             env: { ...process.env, DUSKCUE_DATABASE_URL: fixture.databaseUrl, DUSKCUE_ENVIRONMENT: 'production', DUSKCUE_DATA_DIR: join(fixture.root, 'data'), DUSKCUE_CACHE_DIR: join(fixture.root, 'cache') },

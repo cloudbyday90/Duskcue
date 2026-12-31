@@ -211,11 +211,12 @@ function createAuthStore() {
 
         async checkSession({ revalidate = false, expectedContext = null, signal = null } = {}) {
             const ticket = notice;
-            const selection = get({ subscribe }).notice_pending ? selectionRevision : null;
+            const desktop = getDesktopSessionScope();
+            const cookieStartup = !revalidate && !desktop.isDesktop;
+            const selection = cookieStartup || get({ subscribe }).notice_pending ? selectionRevision : null;
             const confirmed = ticket?.confirmed;
             let expectedRevision = revision;
             if (replacement.pending) return revalidate ? { status: 'unavailable', isCurrent: () => revision === expectedRevision } : false;
-            const desktop = getDesktopSessionScope();
             const desktopOrigin = desktop.server?.origin;
             const userId = get({ subscribe }).user?.id || null;
             const origin = desktopOrigin || globalThis.location?.origin;
@@ -247,7 +248,8 @@ function createAuthStore() {
                 const context = await apiSessionContext(signal);
                 if (!current()) return revalidate ? outcome('superseded') : false;
                 let cached = restoreUser();
-                if (cached && (cached.id !== context.user_id || (revalidate && (context.user_id !== userId || (sessionContext && sessionContext.session_id !== context.session_id))))) cached = null;
+                if (cached && (cached.id !== context.user_id || (cookieStartup && cached.id !== userId)
+                    || (revalidate && (context.user_id !== userId || (sessionContext && sessionContext.session_id !== context.session_id))))) cached = null;
                 if (!cached) {
                     if (revalidate && get({ subscribe }).user?.id === context.user_id && (!sessionContext || sessionContext.session_id === context.session_id)) {
                         cached = get({ subscribe }).user;
@@ -291,7 +293,7 @@ function createAuthStore() {
                     return outcome('expired', clearingError || err);
                 }
                 if (err.status === 401) {
-                    persistUser(null);
+                    if (!cookieStartup || restoreUser()?.id === userId) persistUser(null);
                     try { await clearDesktopSession(desktopOrigin, current); } catch (storageError) {
                         if (!current()) return false;
                         set({ user: null, isAuthenticated: false, loading: false, error: storageError });

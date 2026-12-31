@@ -1,5 +1,11 @@
 # Development storage maintenance
 
+## December 31 browser startup verification, Phase 8R
+
+[Browser startup during rotation](../design/EVENT_STARTUP_VERIFICATION.md) produced 11 completed local guard receipts. Eight passed. Two initial test attempts exposed fixture readiness and setup issues. The third reproduced the missing verification against the unchanged application. The final tests and builds passed. Peak sampled process-tree private memory was 2.10 GiB. No memory stop or change to resource limits was needed.
+
+After verifying the owner fixture UUID, temporary paths, PostgreSQL container removal, listener closure and idle guard, cleanup removed five run-specific Playwright directories containing 14 files and 225,728 bytes. The guarded logs, receipts, inventories and reusable builds remain. Host-wide free space changed from 1,198.40 to 1,190.99 GiB including unrelated activity. Both inventories recorded 19 containers, 26 Duskcue image references and two Duskcue volumes. Cleanup left Docker objects, running services, installed profiles and application data intact.
+
 ## December 31 cross-tab event verification, Phase 8Q
 
 [Cross-tab qualification](../design/EVENT_TAB_REVALIDATION.md) produced 26 completed local workloads and one preflight hold. Twenty passed. Six runs exposed the initial stream ordering, teardown loading, a missing test-double property, profile supersession, a fake DevTools timeout and manual-check contention. The final sequence passed. No running workload stopped for memory. The largest observed process tree used 3.88 GiB private memory. The guard held a type check at 93.56 of 103.92 GiB system commit. Headroom returned to 22.6 GiB before the next start. No services or limits changed.

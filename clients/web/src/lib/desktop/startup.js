@@ -6,14 +6,18 @@
 
 import { initializeDesktopSession, getDesktopSessionScope } from './session.js';
 import { getSetupStatus } from '../api/auth.js';
+import { createStartupVerification } from '../household/startup-verification.js';
 
 export function createShellStartup({ auth, onChange, initializeSession = initializeDesktopSession, sessionScope = getDesktopSessionScope, readSetup = getSetupStatus }) {
     let generation = 0;
+    const verification = createStartupVerification();
     let disposed = false;
     let state = { ready: false, desktop: null, setupRequired: false, error: null };
     function publish(update) { state = { ...state, ...update }; if (!disposed) onChange(state); }
 
     async function start() {
+        if (disposed) return null;
+        verification.cancel();
         const token = ++generation;
         const current = () => !disposed && generation === token;
         publish({ ready: false, error: null });
@@ -23,7 +27,8 @@ export function createShellStartup({ auth, onChange, initializeSession = initial
             publish({ desktop });
             if (desktop.requiresServerSelection) return state;
             auth.init();
-            await auth.checkSession();
+            if (desktop.isDesktop) await auth.checkSession();
+            else await verification.verify(auth);
             if (!current()) return null;
             let setupRequired = false;
             try { setupRequired = !!(await readSetup())?.setup_required; } catch {}
@@ -36,5 +41,5 @@ export function createShellStartup({ auth, onChange, initializeSession = initial
         }
     }
 
-    return { start, dispose() { disposed = true; generation += 1; } };
+    return { start, verification, dispose() { disposed = true; generation += 1; verification.cancel(); } };
 }
