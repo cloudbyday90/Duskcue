@@ -36,6 +36,14 @@ The [native trace](../../clients/web/tests/native/qualification-event-rotation.m
 
 The final isolated Windows run on WebView2 159.0.4402.78 completed in 82 seconds. All 19 groups passed, including the original 18. All 46 event-stream requests that reached the fixture authenticated. The report included 52 captures, two cleared credentials, zero page or transport errors, both server reviews with zero writes and verified process cleanup. The 400% zoom and RTL checks stayed enabled. The diagnostic marker scan passed. The Node and static builds, 37 Node tests, 600 Vitest cases and Svelte checks passed. The first type check identified two test typing mistakes, both corrected before the final run.
 
+## Hosted evidence
+
+The [Windows job](https://github.com/cloudbyday90/Duskcue/actions/runs/53020668998/job/164172827263) ran commit [`c22b4d5`](https://github.com/cloudbyday90/Duskcue/commit/c22b4d51c0f38b383b5ff57270daf85b7f6e79a2) on WebView2 131.0.2903.86. It completed all 19 groups in 79.3 seconds of application exercise with 54 captures, zero page or transport errors and both fixture credentials cleared. All 46 stream requests authenticated. The five successful and two refused operations matched local dispatch order. The failed verification produced no stream until explicit sign-in. The archive matched the run, commit, byte count and published SHA-256 digest. All 16 text diagnostics checked were free of synthetic private markers.
+
+
+The [hosted browser suite](https://github.com/cloudbyday90/Duskcue/actions/runs/53020668998/job/164184982540) passed all 181 cases plus the static fallback. The delayed adoption case took 1.7 seconds and the refusal and uncertain recovery case took 4.2 seconds. No retry or flaky result was reported. The shared web checks and both Linux playback jobs passed on the first workflow attempt.
+
+
 ## Remaining limits
 
 Qualification uses real desktop IPC and keyring operations with controlled API responses. It cannot recall a request already on the wire, guarantee delivery of hints during proof, or prove when a separate browser tab learns of a cookie change. The new client behavior adds no replay, retry timer or server grace period. Existing [server shutdown rules](SSE_LIFECYCLE.md) still apply.
