@@ -5,6 +5,7 @@
  */
 
 import { listenSessionChanges } from './session-sync.js';
+import { browserAccount } from './browser-account.js';
 
 export function watchSessionChanges(auth, readOrigin, startup = null) {
     let active = null;
@@ -12,6 +13,7 @@ export function watchSessionChanges(auth, readOrigin, startup = null) {
     let paused = false;
     let releaseHidden;
     let disposed = false;
+    let lastAccountNotice = null;
 
     async function drain() {
         draining = true;
@@ -45,21 +47,28 @@ export function watchSessionChanges(auth, readOrigin, startup = null) {
         }
     }
 
-    function refresh(local = false) {
+    function refresh(local = false, nonce = '') {
         if (disposed || paused || local) return;
         const lease = auth.capture();
-        const finish = auth.suspendForSessionNotice();
+        const account = nonce.startsWith('account.');
+        if (account && (lease.context?.transport === 'bearer' || readOrigin() !== globalThis.location?.origin)) return;
+        if (account && nonce !== 'account.check') {
+            if (lastAccountNotice === nonce) return;
+            lastAccountNotice = nonce;
+        }
+        const finish = auth.suspendForSessionNotice(account);
         if (!finish) {
             startup?.invalidate();
             return;
         }
         const previous = active;
-        active = { lease, finish, controller: new AbortController() };
+        active = { lease: auth.capture(), finish, controller: new AbortController() };
         previous?.controller.abort();
         if (!draining) void drain();
     }
 
     let stop = listenSessionChanges(readOrigin, refresh);
+    const stopAccount = browserAccount.watch((marker) => refresh(false, marker?.startsWith('account.') ? marker : 'account.check'));
 
     function retire() {
         stop();
@@ -82,7 +91,7 @@ export function watchSessionChanges(auth, readOrigin, startup = null) {
         paused = false;
         stop = listenSessionChanges(readOrigin, refresh);
         startup?.show();
-        refresh();
+        refresh(false, browserAccount.check() ? '' : 'account.check');
         releaseHidden?.(false);
         releaseHidden = null;
     }
@@ -92,6 +101,7 @@ export function watchSessionChanges(auth, readOrigin, startup = null) {
     return () => {
         if (disposed) return;
         disposed = true;
+        stopAccount();
         window.removeEventListener('pagehide', hide);
         window.removeEventListener('pageshow', show);
         if (!paused) retire();

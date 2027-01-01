@@ -16,6 +16,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { browserAccount } from '../household/browser-account.js';
 import { writable, derived, get } from 'svelte/store';
 import { buildApiUrl } from '../api/core.js';
 import { createEventTransport, EVENT_SOURCE_CLOSED } from '../events/transport.js';
@@ -33,7 +34,7 @@ export function createEventsStore({ createSource = createEventTransport, eventsU
 
     function makeDispatcher(type, source) {
         return (event) => {
-            if (eventSource !== source) return;
+            if (eventSource !== source || !browserAccount.check()) return;
             if (typeof event.lastEventId === 'string') {
                 update((s) => ({ ...s, lastEventId: event.lastEventId }));
             }
@@ -106,7 +107,7 @@ export function createEventsStore({ createSource = createEventTransport, eventsU
             attachAllListeners(es);
 
             es.onopen = () => {
-                if (eventSource !== es) return;
+                if (eventSource !== es || !browserAccount.check()) return;
                 update((s) => ({ ...s, readyState: 'connected', error: null }));
             };
 

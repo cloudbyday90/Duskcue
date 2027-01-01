@@ -6,7 +6,7 @@ use super::error::CommandError;
 use crate::{
     domains::{auth::AuthError, household_security::types::Scope},
     error::AppError,
-    extractors::{CredentialTransport, extract_session_token},
+    extractors::{CredentialTransport, browser_session, extract_session_token},
     services::playback_admission::{
         AdmissionError,
         observation::{self, Phase, Retirement},
@@ -29,6 +29,7 @@ pub struct CleanupActor {
 pub struct CleanupCredential {
     hash: String,
     transport: CredentialTransport,
+    expected: Option<Uuid>,
 }
 
 impl FromRequestParts<AppState> for CleanupCredential {
@@ -42,7 +43,13 @@ impl FromRequestParts<AppState> for CleanupCredential {
             .iter()
             .map(|byte| format!("{byte:02x}"))
             .collect();
-        Ok(Self { hash, transport })
+        let expected =
+            browser_session::expected(&parts.headers, transport).map_err(|_| Self::expired())?;
+        Ok(Self {
+            hash,
+            transport,
+            expected,
+        })
     }
 }
 
@@ -63,7 +70,8 @@ impl CleanupCredential {
         .bind(idle)
         .fetch_optional(conn)
         .await?;
-        Ok(row.map(|(session, user, profile, version)| Scope {
+        let matched = row.filter(|(session, ..)| self.expected.is_none_or(|id| id == *session));
+        Ok(matched.map(|(session, user, profile, version)| Scope {
             session,
             user,
             profile: profile.unwrap_or(Uuid::nil()),

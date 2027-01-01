@@ -26,6 +26,8 @@ use crate::domains::auth;
 use crate::error::{AppError, FieldError};
 use crate::state::AppState;
 
+pub(crate) mod browser_session;
+
 const DEFAULT_LIMIT: u32 = 20;
 const MAX_LIMIT: u32 = 100;
 const DEFAULT_PAGE: u32 = 1;
@@ -64,6 +66,7 @@ impl FromRequestParts<AppState> for AuthenticatedUser {
         let (token, transport) = extract_session_token(parts)?;
 
         let validated = auth::service::validate_session(&state.pool, &token).await?;
+        browser_session::check(&parts.headers, transport, validated.session.id)?;
 
         let config = state.runtime_config.load();
         if auth::service::is_idle_expired(

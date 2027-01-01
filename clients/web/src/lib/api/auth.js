@@ -16,48 +16,66 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { get, post, del } from './core.js';
+import { get, post, del, getServerOrigin, requiresAuthenticatedMediaSource } from './core.js';
+import { announceSessionChange } from '../household/session-sync.js';
+
+const transition = { sessionIndependent: true, profileScoped: false, cache: 'no-store', redirect: 'error' };
+const signingOut = { signingOut: true, profileScoped: false, cache: 'no-store', redirect: 'error' };
+
+async function issue(path, data, options = transition) {
+    const browser = !getServerOrigin() && !requiresAuthenticatedMediaSource();
+    let changed = true;
+    try {
+        return await post(path, data, options);
+    } catch (error) {
+        changed = !(error.status >= 400 && error.status < 500);
+        throw error;
+    } finally {
+        if (browser && changed) announceSessionChange(globalThis.location?.origin, true);
+    }
+}
 
 export async function setup(data) {
-    return post('/setup', data);
+    return issue('/setup', data, transition);
 }
 
 export async function getSetupStatus() {
-    return get('/setup/status');
+    return get('/setup/status', {}, transition);
 }
 
 export async function loginWithInvite(data) {
-    return post('/auth/invite', data);
+    return issue('/auth/invite', data, transition);
 }
 
 export async function loginWithPassword(data) {
-    return post('/auth/login', data);
+    return issue('/auth/login', data, transition);
 }
 
 export async function logout() {
-    return post('/auth/logout');
+    return post('/auth/logout', undefined, signingOut);
 }
 
 export async function logoutAll() {
-    return post('/auth/logout-all');
+    return post('/auth/logout-all', undefined, signingOut);
 }
 
 export async function startWebauthnAuth(data) {
-    return post('/auth/webauthn/start', data);
+    return post('/auth/webauthn/start', data, transition);
 }
 
 export async function finishWebauthnAuth(data, challengeId) {
-    return post('/auth/webauthn/finish', data, {
+    return issue('/auth/webauthn/finish', data, {
+        ...transition,
         headers: { 'X-Challenge-Id': challengeId },
     });
 }
 
 export async function verifyTotp(data) {
-    return post('/auth/totp', data);
+    return issue('/auth/totp', data, transition);
 }
 
 export async function authenticateWithReauthCode(data) {
-    return post('/auth/reauth', data);
+    return issue('/auth/reauth', data, transition);
 }
 
 export async function requestReauthCode() {
@@ -89,7 +107,7 @@ export async function deleteSession(sessionId) {
 }
 
 export async function signOutEverywhere() {
-    return post('/user/sign-out-everywhere');
+    return post('/user/sign-out-everywhere', undefined, signingOut);
 }
 
 export async function requestUserReauth() {

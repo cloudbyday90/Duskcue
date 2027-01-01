@@ -20,7 +20,6 @@ import { writable, derived } from 'svelte/store';
 import {
     listSessions as apiListSessions,
     deleteSession as apiDeleteSession,
-    signOutEverywhere as apiSignOutEverywhere,
     requestUserReauth as apiRequestReauth,
     requestReauthCode as apiRequestReauthCode,
     listPasskeys as apiListPasskeys,
@@ -28,6 +27,7 @@ import {
     finishPasskeyRegistration as apiFinishPasskeyReg,
     deletePasskey as apiDeletePasskey,
 } from '../api/auth.js';
+import { auth } from './auth.js';
 
 const PREFS_STORAGE_KEY = 'duskcue_prefs';
 
@@ -111,7 +111,7 @@ function createUserStore() {
 
         async signOutEverywhere() {
             try {
-                const result = await apiSignOutEverywhere();
+                const result = await auth.signOutEverywhere();
                 update((s) => ({ ...s, sessions: [], error: null }));
                 return result;
             } catch (err) {

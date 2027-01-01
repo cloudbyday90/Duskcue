@@ -83,9 +83,10 @@
     let parentUnlockErrorLocale = $state('en');
     let unlockingParent = $state(false);
     let activeProfile = $derived(profiles.find((profile) => profile.id === $currentUser?.active_profile_id));
+    const leavingAccount = $derived($auth.account_pending || $auth.signing_out);
     const { start: startProfileScopeSync, publish: publishProfileScopeChange } = createProfileScopeSync({ readContext: () => ({
         serverOrigin: getServerOrigin() || page.url.origin,
-        userId: authChecked && $isAuthenticated ? $currentUser?.id : null,
+        userId: authChecked && $isAuthenticated && !leavingAccount ? $currentUser?.id : null,
     }) });
     setContext('active-profile', () => activeProfile);
     setContext('refresh-profiles', () => loadProfiles());
@@ -126,7 +127,7 @@
     });
 
     $effect(() => {
-        const ready = authChecked && $isAuthenticated;
+        const ready = authChecked && $isAuthenticated && !leavingAccount;
         const userId = ready ? $currentUser?.id : null;
         const origin = desktopSession?.server?.origin || getServerOrigin() || page.url.origin;
         untrack(() => player.setContext({ serverOrigin: origin, userId }));
@@ -218,7 +219,17 @@
     $effect(() => {
         if (!authChecked || desktopConnecting) return;
         const userId = $currentUser?.id;
-        if ($isAuthenticated && userId && profileLoadUserId !== userId) {
+        if (leavingAccount) {
+            untrack(() => {
+                profilesRevision++;
+                scopeNavigationRevision++;
+                profileScopeNavigating = false;
+                switchingProfileId = null;
+                closeUserMenu();
+                viewingPreferences.invalidate();
+                clearProfileState();
+            });
+        } else if ($isAuthenticated && userId && profileLoadUserId !== userId) {
             profileLoadUserId = userId;
             profileScopeReady = false;
             loadProfiles();
@@ -233,7 +244,7 @@
     const eventUserId = $derived($currentUser?.id);
     const eventProfileId = $derived($currentUser?.active_profile_id);
     $effect(() => {
-        if (!authChecked || desktopConnecting || !profileScopeReady || profileScopeNavigating || switchingProfileId) return;
+        if (!authChecked || desktopConnecting || leavingAccount || !profileScopeReady || profileScopeNavigating || switchingProfileId) return;
         const userId = eventUserId;
         const profileId = eventProfileId;
         if (!userId || !profileId) return;
@@ -251,10 +262,11 @@
     });
 
     async function loadProfiles() {
+        if (leavingAccount) return;
         const revision = ++profilesRevision;
         const userId = $currentUser?.id;
         const origin = getServerOrigin();
-        const current = () => mounted && revision === profilesRevision && userId === $currentUser?.id && origin === getServerOrigin() && !desktopConnecting;
+        const current = () => mounted && !leavingAccount && revision === profilesRevision && userId === $currentUser?.id && origin === getServerOrigin() && !desktopConnecting;
         profilesLoading = true;
         try {
             const response = await listProfiles();
@@ -296,17 +308,19 @@
     }
 
     async function selectProfile(profile) {
-        if ((profile.id === $currentUser?.active_profile_id && !profileSelectionRequired) || switchingProfileId || profileTransitionPending) return;
+        const lease = auth.capture();
+        if (leavingAccount || (profile.id === $currentUser?.active_profile_id && !profileSelectionRequired) || switchingProfileId || profileTransitionPending) return;
         profileTransitionPending = true;
         try {
             if (!await navigationGuard.requestProfileTransition()) return;
-            return await commitProfileSelection(profile);
+            if (!auth.isCurrent(lease, true) || leavingAccount) return false;
+            return await commitProfileSelection(profile, lease);
         } finally {
             profileTransitionPending = false;
         }
     }
 
-    async function commitProfileSelection(profile) {
+    async function commitProfileSelection(profile, lease) {
         const canonical = deLocalizeUrl(page.url.href);
         const titleDestination = `${canonical.pathname}${canonical.search}`;
         const destination = canonical.pathname.startsWith('/media/')
@@ -321,12 +335,14 @@
             if (!profileSelectionRequired) {
                 await player.stop();
             }
+            if (!auth.isCurrent(lease, true) || leavingAccount) return false;
             const response = await switchProfile(
                 profile.id,
                 profileSelectionRequired && deviceCanRememberProfile
                     ? { remember_on_device: rememberProfileOnDevice }
                     : {},
             );
+            if (!auth.isCurrent(lease, true) || leavingAccount) return false;
             const activeProfile = response?.active_profile || profile;
             applyProfileResponse(response, activeProfile);
             resetProfileScope();
@@ -337,6 +353,7 @@
             await goto(profileDestination);
             return true;
         } catch (err) {
+            if (!auth.isCurrent(lease, true) || leavingAccount) return false;
             if (err.title === 'PROFILE_012' && profile.profile_type === 'standard') {
                 parentUnlockRequired = true;
                 requestParentUnlock(profile, m.tonight_parent_unlock_expired(), messageLocale('tonight_parent_unlock_expired'));
@@ -356,11 +373,13 @@
     }
 
     async function unlockParentAccess() {
-        if (!parentUnlockTarget || unlockingParent) return;
+        if (!parentUnlockTarget || unlockingParent || leavingAccount) return;
+        const lease = auth.capture();
         unlockingParent = true;
         parentUnlockError = '';
         try {
             await unlockParentProfile({ pin: parentPin });
+            if (!auth.isCurrent(lease, true) || leavingAccount || !parentUnlockTarget) return;
             parentUnlockRequired = false;
             const target = parentUnlockTarget;
             parentPin = '';
@@ -370,6 +389,7 @@
                 document.getElementById('main-content')?.focus();
             }
         } catch (err) {
+            if (!auth.isCurrent(lease, true) || leavingAccount) return;
             parentUnlockError = err.detail || err.message || 'Could not unlock parent access';
             parentUnlockErrorLocale = 'en';
         } finally {
@@ -393,15 +413,17 @@
 
     async function updateRememberedProfile() {
         const profile = activeProfile;
-        if (!profile || switchingProfileId) return;
+        if (!profile || switchingProfileId || leavingAccount) return;
+        const lease = auth.capture();
 
         switchingProfileId = profile.id;
         try {
             const response = await switchProfile(profile.id, {
                 remember_on_device: rememberProfileOnDevice,
             });
-            applyProfileResponse(response, profile);
+            if (auth.isCurrent(lease, true) && !leavingAccount) applyProfileResponse(response, profile);
         } catch (err) {
+            if (!auth.isCurrent(lease, true) || leavingAccount) return;
             rememberProfileOnDevice = rememberedProfileId === profile.id;
             notifications.error(err.detail || err.message || 'Could not update this device preference');
         } finally {
@@ -457,7 +479,7 @@
     }
 
     async function handleProfileScopeChange(event) {
-        if (!$currentUser || event.user_id !== $currentUser.id) return;
+        if (leavingAccount || !$currentUser || event.user_id !== $currentUser.id) return;
         const revision = ++scopeNavigationRevision;
         profileScopeNavigating = true;
         const titleDestination = `${page.url.pathname}${page.url.search}`;
@@ -477,14 +499,13 @@
     }
 
     async function handleLogout() {
-        if (profileTransitionPending || switchingProfileId) return;
-        const userId = $currentUser?.id;
-        const origin = getServerOrigin();
+        if (leavingAccount || profileTransitionPending || switchingProfileId) return;
+        const lease = auth.capture();
         profileTransitionPending = true;
         try {
-            if (!await navigationGuard.requestProfileTransition()) return;
+            if (!await navigationGuard.requestProfileTransition() || !auth.isCurrent(lease, true) || leavingAccount) return;
             try { await player.stop(); } catch {}
-            if (userId !== $currentUser?.id || origin !== getServerOrigin()) return;
+            if (!auth.isCurrent(lease, true) || leavingAccount) return;
             closeUserMenu();
             await auth.logout();
             if (!$isAuthenticated) goto('/auth/login');
@@ -511,6 +532,8 @@
         {/if}
         <DesktopServerSelector server={desktopSession?.server} onbeforeselect={beforeDesktopServerSelect} onselected={desktopServerSelected} onsettled={desktopServerSettled} />
     </div>
+{:else if leavingAccount}
+    <p lang={messageLocale('tonight_loading')} role="status">{m.tonight_loading()}</p>
 {:else if authChecked && ($isAuthenticated || AUTH_ROUTES.some((r) => routePathname.startsWith(r)))}
     <div class="app-shell">
         <a lang={messageLocale('tonight_skip_content')} class="skip-link" href="#main-content" hidden={isPlaybackRoute} inert={isPlaybackRoute}>{m.tonight_skip_content()}</a>

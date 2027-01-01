@@ -18,6 +18,7 @@ use tokio::process::Command;
 async fn real_household_client() -> anyhow::Result<()> {
     database::run(async |db| {
         let actor = actors::actor(&db.pool, "standard", true).await?;
+        let browser = actors::actor(&db.pool, "standard", true).await?;
         anyhow::ensure!(!actor.cookie && !db.password.is_empty(), "owned fixture identity missing");
         let handoff = duskcue::domains::household_security::operator::issue_handoff(&db.pool, actor.user).await?;
         let mut state = db.state();
@@ -31,6 +32,7 @@ async fn real_household_client() -> anyhow::Result<()> {
         let fixture = db.root.join("browser.json");
         tokio::fs::write(&fixture, serde_json::to_vec(&json!({
             "token": actor.token, "handoff": handoff, "password": actors::PASSWORD,
+            "browserUsername": format!("owner-fixture-{}",browser.user),
             "databaseUrl": db.url, "operator": env!("CARGO_BIN_EXE_duskcue"), "root": db.root,
             "user": {"id": actor.user, "username": format!("owner-fixture-{}",actor.user), "display_name":"Owner security fixture", "role":"member", "capabilities":[], "active_profile_id":actor.profile,"profile_selection_required":false}
         }))?).await?;
@@ -53,7 +55,7 @@ async fn real_household_client() -> anyhow::Result<()> {
         anyhow::ensure!(result??.success(), "real owner browser qualification failed");
         let trusted: i64 = sqlx::query_scalar("SELECT count(*) FROM user_passkeys WHERE user_id=$1 AND owner_trusted").bind(actor.user).fetch_one(&db.pool).await?;
         anyhow::ensure!(trusted == 1, "replacement passkey was not persisted and trusted");
-        println!("OWNER_CLIENT_RESULT {}", json!({"resource_id":db.resource,"postgres_image":db.image,"real_postgres":true,"real_browser_webauthn":true,"replacement_recovery":true,"cookie_rotation":true,"trusted_passkeys":trusted}));
+        println!("OWNER_CLIENT_RESULT {}", json!({"resource_id":db.resource,"postgres_image":db.image,"real_postgres":true,"real_browser_webauthn":true,"replacement_recovery":true,"cookie_rotation":true,"trusted_passkeys":trusted,"shared_login":true}));
         Ok(())
     }).await
 }

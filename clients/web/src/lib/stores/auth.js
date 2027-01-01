@@ -25,10 +25,12 @@ import {
     finishWebauthnAuth as apiFinishWebauthnAuth,
     logout as apiLogout,
     logoutAll as apiLogoutAll,
+    signOutEverywhere as apiSignOutEverywhere,
     getSessionContext as apiSessionContext,
 } from '../api/auth.js';
 import { createCredentialReplacement } from '../household/credential-replacement.js';
-import { announceSessionChange } from '../household/session-sync.js';
+import { browserAccount } from '../household/browser-account.js';
+import { accountRevision, announceSessionChange } from '../household/session-sync.js';
 import { invalidateProfileScopedRequests } from '../api/core.js';
 import { getDeviceIdentity } from '../device/identity.js';
 import { persistDesktopSession, clearDesktopSession, getDesktopSessionScope } from '../desktop/session.js';
@@ -64,9 +66,16 @@ function createAuthStore() {
         credential_uncertain: false,
         notice_pending: false,
         signing_out: false,
+        account_pending: false,
     });
 
-    function set(value) { setState({ credential_epoch: 0, credential_pending: false, credential_uncertain: false, notice_pending: false, signing_out: false, ...value }); }
+    function set(value) {
+        if (!value.isAuthenticated) {
+            sessionContext = null;
+            browserAccount.retire();
+        }
+        setState({ credential_epoch: 0, credential_pending: false, credential_uncertain: false, notice_pending: false, signing_out: false, account_pending: false, ...value });
+    }
     function capture() {
         const user = get({ subscribe }).user;
         return { revision, origin: getDesktopSessionScope().server?.origin || globalThis.location?.origin, userId: user?.id, profileId: user?.active_profile_id, context: sessionContext };
@@ -146,7 +155,10 @@ function createAuthStore() {
         await persistDesktopSession(result.session_token, origin, () => revision === expectedRevision && origin === getDesktopSessionScope().server?.origin);
         if (revision !== expectedRevision || origin !== getDesktopSessionScope().server?.origin) throw new DOMException('Authentication changed.', 'AbortError');
         const user = result.user || null;
+        const browser = !getDesktopSessionScope().isDesktop;
+        const marker = accountRevision();
         const context = await apiSessionContext();
+        if (browser && marker !== accountRevision()) throw new DOMException('Authentication changed.', 'AbortError');
         if (revision !== expectedRevision || origin !== getDesktopSessionScope().server?.origin) throw new DOMException('Authentication changed.', 'AbortError');
         if (context.user_id !== user?.id) throw new Error('Session account changed');
         sessionContext = context;
@@ -154,9 +166,74 @@ function createAuthStore() {
             await clearDesktopSession(origin, () => revision === expectedRevision && origin === getDesktopSessionScope().server?.origin);
             throw error;
         }
+        if (browser) browserAccount.accept(context);
         const previous = get({ subscribe });
         const credential_epoch = previous.isAuthenticated ? previous.credential_epoch + 1 : 0;
         set({ user, isAuthenticated: !!user, credential_epoch, loading: false, error: null });
+    }
+
+    async function signIn(submit) {
+        const expected = ++revision;
+        const desktop = getDesktopSessionScope();
+        const origin = desktop.server?.origin;
+        const marker = accountRevision();
+        const live = () => revision === expected && origin === getDesktopSessionScope().server?.origin;
+        update((state) => ({ ...state, loading: true, error: null }));
+        try {
+            const result = await submit(() => {
+                if (!live() || (!desktop.isDesktop && marker !== accountRevision())) {
+                    throw new DOMException('Authentication changed.', 'AbortError');
+                }
+            });
+            await handleSessionResult(result, expected, origin);
+            return result;
+        } catch (error) {
+            if (live()) {
+                if (!desktop.isDesktop && marker !== accountRevision()) {
+                    set({ user: null, isAuthenticated: false, loading: false, error });
+                } else update((state) => ({ ...state, loading: false, error }));
+            }
+            throw error;
+        }
+    }
+
+    async function signOut(submit, propagate = false) {
+        const desktop = getDesktopSessionScope();
+        const browser = !desktop.isDesktop;
+        const initial = get({ subscribe });
+        if (initial.signing_out || (browser && (!initial.isAuthenticated || initial.account_pending || !browserAccount.check()))) {
+            if (propagate) throw new DOMException('Account changed', 'AbortError');
+            return;
+        }
+        const expected = ++revision;
+        const origin = desktop.server?.origin;
+        const marker = accountRevision();
+        const current = () => revision === expected && origin === getDesktopSessionScope().server?.origin;
+        update((state) => ({ ...state, signing_out: true }));
+        let result;
+        let error;
+        let rejectedSession = false;
+        try {
+            result = await submit();
+        } catch (cause) {
+            rejectedSession = cause?.status === 401;
+            if (propagate) error = cause;
+        } finally {
+            if (current()) {
+                try {
+                    if (!browser || (!rejectedSession && marker === accountRevision() && browserAccount.check()
+                        && restoreUser()?.id === initial.user?.id)) persistUser(null);
+                } catch (cause) { error ||= cause; }
+                if (browser) {
+                    browserAccount.retire();
+                    if (marker === accountRevision()) announceSessionChange(globalThis.location?.origin, true);
+                }
+                try { await clearDesktopSession(origin, current); } catch (cause) { error ||= cause; }
+                if (current()) set({ user: null, isAuthenticated: false, loading: false, error: error ?? null });
+            }
+        }
+        if (propagate && error) throw error;
+        return result;
     }
 
     return {
@@ -164,19 +241,31 @@ function createAuthStore() {
         capture,
         isCurrent: current,
         credentialWork: () => replacement.pending,
-        suspendForSessionNotice() {
-            if (!get({ subscribe }).isAuthenticated) return null;
+        suspendForSessionNotice(changedAccount = false) {
+            const state = get({ subscribe });
+            if (!state.isAuthenticated || state.signing_out) return null;
+            const account = changedAccount || state.account_pending;
+            if (account) {
+                browserAccount.retire();
+                invalidateProfileScopedRequests();
+                revision++;
+            }
             const ticket = { confirmed: null };
             notice = ticket;
             const start = revision;
-            update((state) => ({ ...state, notice_pending: true }));
+            update((state) => ({ ...state, notice_pending: true, account_pending: account }));
             return (verified, superseded = false) => {
                 if (ticket !== notice || !get({ subscribe }).notice_pending) return;
+                if (account && !verified) {
+                    set({ user: null, isAuthenticated: false, loading: false, error: null });
+                    return;
+                }
                 const confirmed = superseded && ticket.confirmed?.revision === revision
                     && ticket.confirmed.selection === selectionRevision;
                 update((state) => ({
                     ...state,
                     notice_pending: false,
+                    account_pending: false,
                     loading: start === revision || confirmed ? false : state.loading,
                     credential_uncertain: (!verified && !confirmed) || state.credential_uncertain,
                 }));
@@ -220,6 +309,7 @@ function createAuthStore() {
         async checkSession({ revalidate = false, expectedContext = null, signal = null } = {}) {
             const ticket = notice;
             const desktop = getDesktopSessionScope();
+            const marker = accountRevision();
             const cookieStartup = !revalidate && !desktop.isDesktop;
             const selection = cookieStartup || get({ subscribe }).notice_pending ? selectionRevision : null;
             const confirmed = ticket?.confirmed;
@@ -228,7 +318,7 @@ function createAuthStore() {
             const desktopOrigin = desktop.server?.origin;
             const userId = get({ subscribe }).user?.id || null;
             const origin = desktopOrigin || globalThis.location?.origin;
-            const live = () => !signal?.aborted && ticket === notice && revision === expectedRevision
+            const live = () => !signal?.aborted && (desktop.isDesktop || marker === accountRevision()) && ticket === notice && revision === expectedRevision
                 && (selection === null || (selection === selectionRevision && ticket?.confirmed === confirmed))
                 && desktopOrigin === getDesktopSessionScope().server?.origin;
             const current = () => live()
@@ -268,6 +358,7 @@ function createAuthStore() {
                         return revalidate ? outcome('changed') : false;
                     }
                 }
+                if (!desktop.isDesktop) browserAccount.accept(context);
                 const changed = sessionContext && sessionContext.context_id !== context.context_id;
                 sessionContext = context;
                 if (changed) { expectedRevision = ++revision; invalidateProfileScopedRequests(); }
@@ -296,7 +387,7 @@ function createAuthStore() {
                     let clearingError = null;
                     try { await clearDesktopSession(desktopOrigin, current); } catch (error) { clearingError = error; }
                     if (!current()) return outcome('superseded');
-                    try { persistUser(null); } catch (error) { clearingError ||= error; }
+                    try { if (desktop.isDesktop || restoreUser()?.id === userId) persistUser(null); } catch (error) { clearingError ||= error; }
                     set({ user: null, isAuthenticated: false, loading: false, error: clearingError });
                     return outcome('expired', clearingError || err);
                 }
@@ -314,98 +405,20 @@ function createAuthStore() {
             }
         },
 
-        async setup(data) {
-            const expectedRevision = ++revision;
-            const origin = getDesktopSessionScope().server?.origin;
-            update((s) => ({ ...s, loading: true, error: null }));
-            try {
-                const result = await apiSetup(data);
-                await handleSessionResult(result, expectedRevision, origin);
-                return result;
-            } catch (err) {
-                if (revision === expectedRevision) update((s) => ({ ...s, loading: false, error: err }));
-                throw err;
-            }
-        },
+        setup: (data) => signIn(() => apiSetup(data)),
+        loginWithInvite: (data) => signIn(() => apiLoginInvite(withWebDeviceIdentity(data))),
+        loginWithPassword: (data) => signIn(() => apiLoginPassword(withWebDeviceIdentity(data))),
+        loginWithPasskey: (getCredential) => signIn(async (ensureCurrent) => {
+            const start = await apiStartWebauthnAuth({});
+            ensureCurrent();
+            const credential = await getCredential(start.public_key_options || start);
+            ensureCurrent();
+            return apiFinishWebauthnAuth(withWebDeviceIdentity({ credential }), start.challenge_id);
+        }),
 
-        async loginWithInvite(data) {
-            const expectedRevision = ++revision;
-            const origin = getDesktopSessionScope().server?.origin;
-            update((s) => ({ ...s, loading: true, error: null }));
-            try {
-                const result = await apiLoginInvite(withWebDeviceIdentity(data));
-                await handleSessionResult(result, expectedRevision, origin);
-                return result;
-            } catch (err) {
-                if (revision === expectedRevision) update((s) => ({ ...s, loading: false, error: err }));
-                throw err;
-            }
-        },
-
-        async loginWithPassword(data) {
-            const expectedRevision = ++revision;
-            const origin = getDesktopSessionScope().server?.origin;
-            update((s) => ({ ...s, loading: true, error: null }));
-            try {
-                const result = await apiLoginPassword(withWebDeviceIdentity(data));
-                await handleSessionResult(result, expectedRevision, origin);
-                return result;
-            } catch (err) {
-                if (revision === expectedRevision) update((s) => ({ ...s, loading: false, error: err }));
-                throw err;
-            }
-        },
-
-        async loginWithPasskey(getCredential) {
-            const expectedRevision = ++revision;
-            const origin = getDesktopSessionScope().server?.origin;
-            update((s) => ({ ...s, loading: true, error: null }));
-            try {
-                const startResult = await apiStartWebauthnAuth({});
-                const challengeId = startResult.challenge_id;
-                const options = startResult.public_key_options || startResult;
-                const credential = await getCredential(options);
-                const result = await apiFinishWebauthnAuth(
-                    withWebDeviceIdentity({ credential }),
-                    challengeId,
-                );
-                await handleSessionResult(result, expectedRevision, origin);
-                return result;
-            } catch (err) {
-                if (revision === expectedRevision) update((s) => ({ ...s, loading: false, error: err }));
-                throw err;
-            }
-        },
-
-        async logout() {
-            const expectedRevision = ++revision;
-            update((state) => ({ ...state, signing_out: true }));
-            const origin = getDesktopSessionScope().server?.origin;
-            try {
-                await apiLogout();
-            } catch {
-            }
-            if (revision !== expectedRevision || origin !== getDesktopSessionScope().server?.origin) return;
-            persistUser(null);
-            let error = null;
-            try { await clearDesktopSession(origin, () => revision === expectedRevision && origin === getDesktopSessionScope().server?.origin); } catch (err) { error = err; }
-            if (revision === expectedRevision) set({ user: null, isAuthenticated: false, loading: false, error });
-        },
-
-        async logoutAll() {
-            const expectedRevision = ++revision;
-            update((state) => ({ ...state, signing_out: true }));
-            const origin = getDesktopSessionScope().server?.origin;
-            try {
-                await apiLogoutAll();
-            } catch {
-            }
-            if (revision !== expectedRevision || origin !== getDesktopSessionScope().server?.origin) return;
-            persistUser(null);
-            let error = null;
-            try { await clearDesktopSession(origin, () => revision === expectedRevision && origin === getDesktopSessionScope().server?.origin); } catch (err) { error = err; }
-            if (revision === expectedRevision) set({ user: null, isAuthenticated: false, loading: false, error });
-        },
+        logout: () => signOut(apiLogout),
+        logoutAll: () => signOut(apiLogoutAll),
+        signOutEverywhere: () => signOut(apiSignOutEverywhere, true),
 
         clearError() {
             update((s) => ({ ...s, error: null }));
@@ -418,6 +431,7 @@ function createAuthStore() {
         },
 
         setUser(user) {
+            if (!getDesktopSessionScope().isDesktop && !browserAccount.check()) return;
             const previous = get({ subscribe }).user;
             if (previous?.id !== user?.id) revision += 1;
             if (previous?.active_profile_id !== user?.active_profile_id

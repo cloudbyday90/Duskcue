@@ -17,6 +17,7 @@
  */
 
 import { boundedJson } from './json-body.js';
+import { browserAccount } from '../household/browser-account.js';
 import { retryAfterSeconds } from './retry-after.js';
 
 const API_BASE = '/api/v1';
@@ -167,6 +168,8 @@ export async function request(method, path, options = {}) {
     const url = options.root ? buildRootUrl(path, options.params) : buildApiUrl(path, options.params);
 
     const headers = buildHeaders(options);
+    const account = !bearerToken && !serverOrigin && !options.root && !options.sessionIndependent ? browserAccount.capture() : null;
+    if (account) headers['X-Duskcue-Session'] = account.id;
 
     const hasBody = options.body !== undefined && options.body !== null;
     const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;
@@ -181,10 +184,11 @@ export async function request(method, path, options = {}) {
         method,
         headers,
         credentials: 'same-origin',
-        signal: requestScope.signal,
+        signal: account ? AbortSignal.any([account.signal, requestScope.signal].filter(Boolean)) : requestScope.signal,
     };
     if (options.cache) fetchOptions['cache'] = options.cache;
-    if (options.redirect) fetchOptions['redirect'] = options.redirect;
+    if (account) fetchOptions['redirect'] = 'error';
+    else if (options.redirect) fetchOptions['redirect'] = options.redirect;
     if (hasBody) {
         fetchOptions.body = isFormData ? options.body : JSON.stringify(options.body);
     }
@@ -203,6 +207,7 @@ export async function request(method, path, options = {}) {
             });
         }
 
+        account?.ensure();
         ensureProfileScopeCurrent(profileScoped, requestRevision);
 
         if (options.returnResponse) {
@@ -227,13 +232,16 @@ export async function request(method, path, options = {}) {
                     detail: response.statusText || 'Unknown error',
                 };
             }
+            account?.ensure();
             ensureProfileScopeCurrent(profileScoped, requestRevision);
+            const sessionExpired = response.status === 401 && problem?.title === 'AUTH_005';
             if (options.maxJsonBytes) {
                 requestScope.signal?.throwIfAborted();
                 const title = typeof problem?.title === 'string' && options.problemTitles?.includes(problem.title)
                     ? problem.title : `HTTP_${response.status}`;
                 problem = { status: response.status, title };
             }
+            if (sessionExpired && !options.signingOut) account?.expired();
             const error = new ApiError(problem);
             const retryAfter = response.headers.get('Retry-After');
             if (retryAfter) {
@@ -249,11 +257,13 @@ export async function request(method, path, options = {}) {
         }
         if (options.responseType === 'text') {
             const text = await response.text();
+            account?.ensure();
             ensureProfileScopeCurrent(profileScoped, requestRevision);
             return text;
         }
         if (options.responseType === 'blob') {
             const blob = await response.blob();
+            account?.ensure();
             ensureProfileScopeCurrent(profileScoped, requestRevision);
             return blob;
         }
@@ -261,6 +271,7 @@ export async function request(method, path, options = {}) {
             const body = options.maxJsonBytes
                 ? await boundedJson(response, options.maxJsonBytes, requestScope.signal, options.jsonReviver)
                 : await response.json();
+            account?.ensure();
             ensureProfileScopeCurrent(profileScoped, requestRevision);
             return options.resultMetadata ? responseMetadata(response, body) : body;
         }

@@ -16,7 +16,7 @@ export async function householdRequest(method, path, { body = undefined, context
     const timer = setTimeout(cancel, 15_000);
     try {
         if (body !== undefined && new TextEncoder().encode(JSON.stringify(body)).byteLength > 65_536) throw new Error('Management request exceeds its budget');
-        return await request(method, path, { body, signal: controller.signal, profileScoped, cache: 'no-store', maxJsonBytes, problemTitles,
+        return await request(method, path, { body, signal: controller.signal, profileScoped, sessionIndependent: path === '/auth/session-context', cache: 'no-store', maxJsonBytes, problemTitles,
             headers: context ? { 'X-Session-Context': context.context_id } : {} });
     } finally { clearTimeout(timer); signal?.removeEventListener('abort', cancel); }
 }

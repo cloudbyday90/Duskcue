@@ -74,7 +74,10 @@ fn set_session_cookie(state: &AppState, headers: &mut HeaderMap, token: &str) {
     }
 }
 
-fn clear_session_cookie(state: &AppState, headers: &mut HeaderMap) {
+fn clear_session_cookie(state: &AppState, request: &HeaderMap, headers: &mut HeaderMap) {
+    if crate::extractors::browser_session::bound(request) {
+        return;
+    }
     let config = state.runtime_config.load();
     let is_exposed = matches!(config.auth.network_mode, NetworkMode::Exposed);
     drop(config);
@@ -265,6 +268,7 @@ pub async fn auth_login(
 
 pub async fn auth_logout(
     State(state): State<AppState>,
+    headers: HeaderMap,
     user: AuthenticatedUser,
 ) -> Result<impl IntoResponse, AppError> {
     service::revoke_session(&state.pool, user.session_id, user.user_id).await?;
@@ -273,12 +277,13 @@ pub async fn auth_logout(
         status: axum::http::StatusCode::OK,
     }
     .into_response();
-    clear_session_cookie(&state, response.headers_mut());
+    clear_session_cookie(&state, &headers, response.headers_mut());
     Ok(response)
 }
 
 pub async fn auth_logout_all(
     State(state): State<AppState>,
+    headers: HeaderMap,
     user: AuthenticatedUser,
 ) -> Result<impl IntoResponse, AppError> {
     let count = service::revoke_all_sessions(&state.pool, user.user_id).await?;
@@ -290,7 +295,7 @@ pub async fn auth_logout_all(
         status: axum::http::StatusCode::OK,
     }
     .into_response();
-    clear_session_cookie(&state, response.headers_mut());
+    clear_session_cookie(&state, &headers, response.headers_mut());
     Ok(response)
 }
 
@@ -616,7 +621,7 @@ pub async fn sign_out_everywhere(
         status: axum::http::StatusCode::OK,
     }
     .into_response();
-    clear_session_cookie(&state, response.headers_mut());
+    clear_session_cookie(&state, &headers, response.headers_mut());
     Ok(response)
 }
 

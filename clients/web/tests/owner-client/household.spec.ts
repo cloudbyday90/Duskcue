@@ -6,6 +6,7 @@
 import { readFile } from 'node:fs/promises';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
+import { setTimeout as delay } from 'node:timers/promises';
 import { join } from 'node:path';
 import { test, expect } from '@playwright/test';
 import { observe, snapshot } from '../fixtures/event-observer';
@@ -50,6 +51,7 @@ test('actual browser registration, signed unlock, operator recovery and replacem
             await expect(page.getByRole('status').filter({ hasText: 'Management verified for this session' })).toBeVisible();
         });
         await page.screenshot({ path: test.info().outputPath('real-owner-passkey.png') });
+        await test.step('Replenish the real per-IP request budget before operator recovery', () => delay(6_100));
         const operator = await promisify(execFile)(fixture.operator, ['--config', join(fixture.root, 'unused.toml'), 'owner-handoff', '--user', fixture.user.id], {
             env: { ...process.env, DUSKCUE_DATABASE_URL: fixture.databaseUrl, DUSKCUE_ENVIRONMENT: 'production', DUSKCUE_DATA_DIR: join(fixture.root, 'data'), DUSKCUE_CACHE_DIR: join(fixture.root, 'cache') },
             timeout: 30_000, maxBuffer: 4096, windowsHide: true,
@@ -65,6 +67,10 @@ test('actual browser registration, signed unlock, operator recovery and replacem
         await expect(page.getByRole('status').filter({ hasText: 'Management is locked' })).toBeVisible();
         let finishes = 0;
         const other = await context.newPage();
+        const streams: number[] = [];
+        other.on('response', (response) => {
+            if (new URL(response.url()).pathname === '/api/v1/events') streams.push(response.status());
+        });
         other.on('pageerror', (error) => errors.push(error.message));
         await other.addInitScript((user) => localStorage.setItem('duskcue_user', JSON.stringify(user)), fixture.user);
         await observe(other);
@@ -92,6 +98,7 @@ test('actual browser registration, signed unlock, operator recovery and replacem
             await expect.poll(() => snapshot(other)).toMatchObject({ active: 0, channel: 1, storage: 1 });
             expect((await snapshot(other)).order.slice(-2)).toEqual(['close', 'read']);
         } finally { resume(); }
+        await expect.poll(() => streams).toEqual([200, 200]);
         await expect.poll(() => snapshot(other)).toMatchObject({ created: 2, opened: 2, active: 1, peak: 1 });
         expect(checks).toBe(1);
         await other.unroute('**/api/v1/auth/session-context');

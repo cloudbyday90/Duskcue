@@ -1,5 +1,11 @@
 # Development storage maintenance
 
+## December 31 browser account transitions, Phase 8T
+
+[Account transition qualification](../design/BROWSER_ACCOUNT_TRANSITIONS.md) recorded 16 guarded workloads. Fourteen passed. The other two captured the initial stale stream reproduction and the first real fixture failure. Both final browser runs passed. The peak sampled process tree used 7.58 GiB of private memory. No memory guard stopped a run.
+
+After verifying that the test listener was closed, the guard was idle and both PostgreSQL fixture identities were gone, cleanup checked five ignored Playwright directories against their run identities, paths and contents. It removed 12 files totaling 165,751 bytes and preserved compact logs, receipts and reusable builds. Host free space changed from 1,164.79 to 1,162.53 GiB including concurrent activity. Both inventories recorded 26 Duskcue image references and two Duskcue volumes. The host container count changed from 16 to 17. Cleanup left other projects, services and data untouched.
+
 ## December 31 notification session isolation, Phase 8S
 
 [Notification qualification](../design/NOTIFICATION_SESSION_ISOLATION.md) completed 14 guarded workloads. Ten passed. Four recorded the dev-server startup timeout, the original stale message, the missing authenticated fixture and fake DevTools deadline failures. The final sequence passed. No memory stop occurred. Peak sampled process-tree private memory was 2.22 GiB.

@@ -44,6 +44,8 @@ The [feed session](../../clients/web/src/lib/notifications/session.js) owns the 
 
 A cancelled request can have reached the server. There is no write retry or rollback claim. A later authorized read reconciles state. List, count and stream delivery are separate server operations without a shared snapshot. The client preserves observed deliveries and uses a subsequent count to reconcile timing differences. These guarantees apply to observed session boundaries. A silent change to the browser's shared cookie is outside this client-only guarantee.
 
+[Phase 8T](BROWSER_ACCOUNT_TRANSITIONS.md) extends notification isolation to ordinary browser sign-ins and sign-outs. Protected requests carry the expected session. A peer checks a nonsecret revision before dispatch, and the server refuses stale operations even when notice delivery fails. Automatic browser resource loads have a separate boundary.
+
 ## Local evidence
 
 The [Chromium journeys](../../clients/web/tests/e2e/notification-session.spec.ts) use the running Svelte application with controlled API responses. On the original application, pending list and count requests already cancelled on ordinary logout. A second test loaded the first account's message before logout, signed in to another account in the same document and held its list. Chromium still found one previous message where zero was expected.
