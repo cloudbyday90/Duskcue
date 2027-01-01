@@ -8,6 +8,30 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { preserveMigrationCopyright } from './copyright-migrations.mjs';
+import { declaredRange, preserveSql, requiredRange } from './copyright-notice.mjs';
+
+test('the tracked notice controls both sides of a year boundary', () => {
+    const notice = 'Copyright (C) 2026 Duskcue Contributors';
+    assert.equal(declaredRange(notice), '2026-2026');
+    assert.equal(declaredRange(notice.replace('2026', '2026-2027') + '\r\n'), '2026-2027');
+    for (const invalid of ['', notice + '\n' + notice, notice.replace('2026', '2026-2025'),
+        notice.replace('2026', '2027'), notice.replace('Duskcue', 'Other')]) {
+        assert.throws(() => declaredRange(invalid));
+    }
+});
+
+test('the annual update verifies migration dates without granting the writers access', () => {
+    const file = 'server/migrations/20261028120000_vod_start_settlement.sql';
+    const next = file.replace('2026', '2027');
+    assert.equal(requiredRange(file, '2026-2027'), '2026-2026');
+    assert.equal(requiredRange(next, '2026-2027'), '2026-2027');
+    assert.equal(requiredRange('server/src/example.rs', '2026-2027'), '2026-2027');
+    assert.throws(() => requiredRange(next, '2026-2026'));
+    assert.throws(() => requiredRange('server/migrations/invalid.sql', '2026-2027'));
+    assert.equal(preserveSql(file, ''), true);
+    assert.equal(preserveSql(next.replaceAll('/', '\\'), ''), true);
+    assert.equal(preserveSql('server/src/example.rs', ''), false);
+});
 
 for (const file of ['server/migrations/20261003000000_fix_search_language_configs.sql', 'server/migrations/20261003010000_create_fire_catalog_registry.sql']) {
     test(`preserves exact existing migration bytes: ${file}`, async () => {

@@ -9,10 +9,9 @@
 
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
-import { preserveMigrationCopyright } from './copyright-migrations.mjs';
+import { preserveSql, projectRange } from './copyright-notice.mjs';
 
-const CURRENT_YEAR = new Date().getFullYear();
-const COPYRIGHT_YEAR = `2026-${CURRENT_YEAR}`;
+const COPYRIGHT_YEAR = projectRange();
 const LEGACY_MIGRATION_MAX_VERSION = 20260701050000n;
 
 const FILE_PATTERNS = [
@@ -198,7 +197,7 @@ function getExt(filePath) {
 
 function processFile(filePath) {
   const content = fs.readFileSync(filePath, 'utf8');
-  if (preserveMigrationCopyright(filePath, content)) return 'unchanged';
+  if (preserveSql(filePath, content)) return 'unchanged';
 
   if (!content.includes('Copyright (C)')) {
     const ext = getExt(filePath);

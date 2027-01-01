@@ -8,10 +8,9 @@
  */
 
 import fs from 'node:fs';
-import { preserveMigrationCopyright } from './copyright-migrations.mjs';
+import { preserveSql, projectRange } from './copyright-notice.mjs';
 
-const CURRENT_YEAR = new Date().getFullYear();
-const COPYRIGHT_YEAR = `2026-${CURRENT_YEAR}`;
+const COPYRIGHT_YEAR = projectRange();
 
 const FILE_PATTERNS = [
   'server/src/**/*.rs',
@@ -180,7 +179,7 @@ function hasHeader(content) {
 
 function addHeader(filePath) {
   const content = fs.readFileSync(filePath, 'utf8');
-  if (preserveMigrationCopyright(filePath, content)) return false;
+  if (preserveSql(filePath, content)) return false;
 
   if (hasHeader(content)) {
     return false;

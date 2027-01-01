@@ -10,9 +10,9 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import { preserveMigrationCopyright } from './copyright-migrations.mjs';
+import { projectRange, requiredRange } from './copyright-notice.mjs';
 
-const CURRENT_YEAR = new Date().getFullYear();
-const EXPECTED_PATTERN = `2026-${CURRENT_YEAR}`;
+const range = projectRange();
 const COPYRIGHT_RE = /Copyright \(C\) (\d{4}|\d{4}-\d{4}) Duskcue Contributors/g;
 const LEGACY_MIGRATION_MAX_VERSION = 20260701050000n;
 
@@ -70,12 +70,9 @@ function checkFile(filePath) {
     return { valid: false, reason: 'No copyright header found' };
   }
 
-  if (!firstLines.includes(EXPECTED_PATTERN)) {
-    return { valid: false, reason: `Expected ${EXPECTED_PATTERN}, found ${match[0]}` };
-  }
-
-  if (!firstLines.includes('Duskcue Contributors')) {
-    return { valid: false, reason: 'Expected owner "Duskcue Contributors"' };
+  const expected = requiredRange(filePath, range);
+  if (match.length !== 1 || match[0] !== `Copyright (C) ${expected} Duskcue Contributors`) {
+    return { valid: false, reason: `Expected one ${expected} notice, found ${match.join(', ')}` };
   }
 
   return { valid: true };
@@ -96,7 +93,7 @@ function main() {
     console.error(`\nCopyright compliance check FAILED\n`);
     console.error(`Found ${errors.length} file(s) with outdated/missing copyright headers:\n`);
     errors.forEach(err => console.error(`  - ${err}`));
-    console.error(`\nRun: node scripts/update-copyright.mjs\n`);
+    console.error(`\nSee COPYRIGHT.md for source updates and immutable migration checks.\n`);
     process.exit(1);
   }
 
