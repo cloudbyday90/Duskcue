@@ -10,6 +10,16 @@ This document defines the implementation sequence for Duskcue. Each phase is dep
 
 Follow the Research → Document → Implement methodology in [CONTEXT.md](CONTEXT.md). Before finalizing a feature or domain design, resolve open decisions through [Design review with grill-me](CONTEXT.md#design-review-with-grill-me). Start with `$grill-me` and the phase or plan to examine, or load the [local skill](.agents/skills/grill-me/SKILL.md) directly. Record the confirmed decisions in that phase's authoritative documents before implementing them. Continue already agreed work without repeating settled questions unless new evidence changes the design.
 
+## December 31 browser account transitions, Phase 8T
+
+[Browser account transitions](docs/design/BROWSER_ACCOUNT_TRANSITIONS.md) landed on main in signed commit [`6c4483f`](https://github.com/cloudbyday90/Duskcue/commit/6c4483ff12b9205aa741df5d6b80505ef1243937). The receiving tab suspends its authenticated shell on an ordinary login or logout notice. The server checks the expected browser session against the actual cookie for protected requests. Bound sign-out revokes server authority without allowing a late response to delete a newer cookie. Legacy cookie clearing and native bearer behavior remain available.
+
+The original logout left a peer stream open. The corrected two-tab test closed it before verification. Suppressing both notification channels produced zero writes from the stale click. The PostgreSQL and Chromium fixture held the real sign-out response through a second login, verified that the new cookie survived and rejected four obsolete operations. The first fixture run encountered an early stream close and rate limiting. Pacing between test phases preserved the existing server budgets.
+
+[Hosted results](docs/design/BROWSER_ACCOUNT_TRANSITIONS.md#hosted-evidence) include 195 Chromium journeys, one static fallback, 19 Windows WebView2 groups, both Linux architectures, packaging and Docker validation. The [copyright follow-up](https://github.com/cloudbyday90/Duskcue/commit/feb3706483e47333afb9b8192ea21cf6fd8e60ed) resolved a UTC year-boundary failure without rewriting SQL. Its [check](https://github.com/cloudbyday90/Duskcue/actions/runs/53086700424) passed. [Cleanup](docs/operations/DEVELOPMENT_STORAGE.md#december-31-browser-account-transitions-phase-8t) retained the compact evidence. No release was created.
+
+**Next goal, Phase 8U** — protect browser-managed connections when the shared cookie changes without either a delivered notice or a changed storage marker. Trace EventSource reconnects, artwork and direct media requests outside the common API client. Reproduce the account switch with two real tabs. Require current server authority before showing another account's data, without embedding credentials in URLs or replaying writes. Preserve native bearer isolation, stream limits, playback cleanup and accessibility. Keep [dependency migrations](docs/security/RUST_DEPENDENCY_ROADMAP.md#phase-8k-results-and-migration-criteria) gated on compatible graphs.
+
 ## December 31 notification session isolation, Phase 8S
 
 Completed [notification session isolation](docs/design/NOTIFICATION_SESSION_ISOLATION.md) in signed commit [`2557e1c`](https://github.com/cloudbyday90/Duskcue/commit/2557e1c951b128f22da0baabc7b20d2b4f39e4ea). The shell retires the feed with its verified session. A new owner starts empty with one subscription and one poll timer. Old reads, writes, clicks, cursors and errors cannot update the next view. Bulk operations keep their server-side account scope. The client never replays a write.
@@ -18,7 +28,7 @@ Chromium reproduced a previous account's message during the next login. The new 
 
 [Hosted verification](docs/design/NOTIFICATION_SESSION_ISOLATION.md#hosted-verification) passed 192 Chromium journeys and 19 Windows WebView2 groups. All four workflows passed after one Android-only retry.
 
-**Next goal, Phase 8T** — protect other open tabs during ordinary sign-in, account replacement, sign-out and sign-out everywhere. Trace shared-cookie changes outside owner rotation. Retire old streams, notification work and profile state before another request can act for the wrong account. Use the server session context to verify the result. Test two actual tabs with held replies, missed or duplicated notices, and a newer sign-in during logout. Prevent stale cleanup from clearing a new account's cache. Keep credentials out of messages and never replay a mutation. Keep [dependency migrations](docs/security/RUST_DEPENDENCY_ROADMAP.md#phase-8k-results-and-migration-criteria) gated on compatible graphs.
+The [Phase 8T account transition work](docs/design/BROWSER_ACCOUNT_TRANSITIONS.md) extends this isolation to ordinary browser authentication changes, including a delayed logout and a newer login.
 
 ## December 31 browser startup verification, Phase 8R
 
